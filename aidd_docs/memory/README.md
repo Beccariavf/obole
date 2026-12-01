@@ -13,17 +13,21 @@ sur demande.
 ## Files
 
 <!-- files:start -->
-- `project-brief.md` — ce qu'est Obole, son vocabulaire métier.
-- `architecture.md` — les couches, les décisions et les pièges.
-- `codebase-map.md` — les zones du dépôt, les points d'entrée, les modules du front.
-- `coding-assertions.md` — les portes à passer avant commit et avant push.
-- `testing.md` — la stratégie de test, les outils, la QA navigateur.
-- `vcs.md` — branches, commits français signés, merge `--no-ff`, PR.
-- `backlog.md` — `CHANTIERS.md` fait autorité ; pont vers les plans d'exécution.
-- `api.md` — la surface REST, les contrats, `/api/meta`.
-- `data.md` — yfinance, cache SQLite, pipeline, deux séries de prix.
-- `ecosystem.md` — humain, agent, MCP, git, CI, yfinance.
-- `design.md` — couleurs sémantiques et règles de graphiques.
+- [api.md](api.md)
+- [architecture.md](architecture.md)
+- [backlog.md](backlog.md)
+- [codebase-map.md](codebase-map.md)
+- [coding-assertions.md](coding-assertions.md)
+- [data.md](data.md)
+- [design.md](design.md)
+- [ecosystem.md](ecosystem.md)
+- [project-brief.md](project-brief.md)
+- [testing.md](testing.md)
+- [vcs.md](vcs.md)
+
+Read on demand:
+
+- [internal/decisions/0001-adoption-aidd.md](internal/decisions/0001-adoption-aidd.md)
 <!-- files:end -->
 
 ## Maintaining it

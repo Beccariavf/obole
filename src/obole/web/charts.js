@@ -556,7 +556,10 @@ export const chartsMixin = {
     if (typeof ResizeObserver === "undefined" || !node) return;
     if (this._heroObs && this._heroObsNode === node) return;
     if (this._heroObs) this._heroObs.disconnect();
-    let lastW = node.clientWidth;
+    // Référence = largeur RÉELLEMENT tracée, pas celle du conteneur : si la mise
+    // en page a bougé pendant le `Plotly.react` asynchrone, le premier rappel de
+    // l'observateur (émis à `observe`) doit encore déclencher le redimensionnement.
+    let lastW = node._fullLayout?.width || node.clientWidth;
     this._heroObs = new ResizeObserver((entries) => {
       const w = entries?.[0]?.target?.clientWidth || 0;
       if (!w || Math.abs(w - lastW) < 1) return; // anti-boucle
