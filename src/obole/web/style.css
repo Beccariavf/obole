@@ -251,7 +251,9 @@ body {
 .pf-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 
 /* Carte vedette « Positions » : le résultat mis en avant. */
-.pf-feature { border-color: #BFDBFE; background: linear-gradient(180deg, #F8FAFF, #fff); }
+/* Spécificité `.idx-cat.pf-feature` (0,2,0) : la surface blanche commune de
+   `.idx-cat` est déclarée plus bas ; sans ce poids, elle écraserait le dégradé. */
+.idx-cat.pf-feature { border-color: #BFDBFE; background: linear-gradient(180deg, #F8FAFF, #fff); }
 
 .pf-account-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .pf-account-row .search-input { max-width: 260px; }
@@ -1121,7 +1123,11 @@ select.pf-ctl {
 .idx-head h3 { margin: 0; }
 .idx-hint { font-size: 12px; color: var(--text-soft); margin: 6px 0 12px; line-height: 1.5; }
 .idx-list { margin: 12px 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.idx-cat { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; overflow-x: auto; }
+/* Surface de carte : sans `background`, le bloc laissait voir le fond de page
+   (`--bg`) alors qu'il porte bordure et rayon — la charte dit « fond #F7F8FA,
+   carte blanche » (aidd_docs/memory/design.md). Le dégradé de `.pf-feature` est
+   réaffirmé plus bas avec la même spécificité que cette règle. */
+.idx-cat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; overflow-x: auto; }
 .idx-cat-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .idx-cat-head b { font-size: 14px; }
 .idx-cat-count { font-size: 11px; color: var(--text-soft); margin-right: auto; }
@@ -1252,9 +1258,26 @@ select.pf-ctl {
 /* Panneau de filtres repliable. Il ne défile plus sur lui-même : dans une VUE,
    c'est le document qui défile — une barre interne dans une barre externe est un
    piège au trackpad, et le `45vh` venait de la modale figée. */
+/* Le panneau est une SURFACE blanche posée sur le gris de la vue : les champs,
+   eux, sont gris. L'inverse (champs blancs sur gris) effaçait la frontière
+   saisie / décor — blanc sur blanc dans les groupes, blanc sur gris ailleurs.
+   Les sections sont PLATES (filet + micro-titre) : carte > groupe bordé >
+   en-tête gris > champ bordé faisait quatre surfaces pour un seul niveau, et
+   la bordure `--border` ne se voyait pas sur le blanc (1,24:1). */
 .screen-filters-panel {
-  flex-shrink: 0; border-bottom: 1px solid var(--border); padding-bottom: 8px;
-  margin-bottom: 4px;
+  flex-shrink: 0; border: 1px solid var(--border); border-radius: 14px;
+  padding: 14px 18px 12px; margin-bottom: 8px; background: var(--card);
+}
+.screen-filters-panel .search-input { background: var(--bg); }
+/* Fenêtre de régression : libellé et select sur UNE ligne, select à sa taille
+   utile. Il occupait toute la largeur du panneau pour une valeur à deux
+   chiffres. */
+.screen-filters-panel .idx-form-row {
+  flex-direction: row; align-items: center; gap: 10px; margin-bottom: 2px;
+}
+.screen-filters-panel .idx-form-row label { font-weight: 500; }
+.screen-filters-panel .idx-form-row .search-input {
+  width: 118px; height: 30px; padding: 4px 10px; font-size: 12px;
 }
 /* Accueil du screener : méthode + presets. */
 .screen-home { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 40px 20px; }
@@ -1272,40 +1295,67 @@ select.pf-ctl {
 .screen-preset b { font-size: 13px; color: var(--text); }
 .screen-preset small { font-size: 11px; color: var(--text-soft); line-height: 1.4; }
 .screen-home-cta { padding: 11px 22px; font-size: 14px; }
-.screen-filters { display: flex; align-items: flex-start; gap: 12px; margin: 4px 0 8px; flex-wrap: wrap; }
+.screen-filters { display: flex; align-items: flex-start; gap: 8px 12px; margin: 4px 0 8px; flex-wrap: wrap; }
 /* Second accès au scan, au PIED du panneau de filtres : l'en-tête de la vue
    défile (c'est une page), donc sur un écran court avec tous les groupes
-   dépliés le « Rechercher » de l'en-tête sort de l'écran. */
-.screen-scan-inline { flex: 0 0 auto; }
-/* Design A : groupes thématiques repliables. */
-.screen-groups { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
-.screen-group { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+   dépliés le « Rechercher » de l'en-tête sort de l'écran. Le panneau prend la
+   rangée (100 %), donc ce bouton passe DESSOUS, en action secondaire : deux
+   boutons bleus de même poids se lisaient comme deux actions concurrentes. */
+.screen-scan-inline {
+  flex: 0 0 auto; margin-left: auto;
+  background: transparent; border: 1px solid var(--border); color: var(--text-soft);
+}
+.screen-scan-inline:hover { color: var(--accent); border-color: var(--accent); }
+/* Design A : groupes thématiques repliables, en sections PLATES. */
+.screen-groups { display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; min-width: 0; }
+.screen-group { border: 0; border-radius: 0; overflow: visible; }
+.screen-group + .screen-group { margin-top: 2px; }
 .screen-group-head {
   display: flex; align-items: center; gap: 8px; width: 100%; cursor: pointer;
-  padding: 7px 12px; background: var(--bg); border: none; font-family: inherit;
-  font-size: 12px; font-weight: 600; color: var(--text); text-align: left;
+  padding: 11px 2px 7px; background: transparent; border: none;
+  border-bottom: 1px solid var(--border); border-radius: 0;
+  font-family: inherit; font-size: 11px; letter-spacing: .07em;
+  text-transform: uppercase; font-weight: 600; color: var(--text-soft);
+  text-align: left;
 }
 .screen-group-head:hover { color: var(--accent); }
-.screen-group-caret { color: var(--text-soft); width: 10px; }
+.screen-group-caret { color: var(--text-soft); width: 12px; font-size: 10px; }
 .screen-group-name { flex: 1; }
 .screen-group-badge {
   font-size: 10px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px;
   background: var(--accent); color: #fff; display: inline-flex; align-items: center;
   justify-content: center; font-weight: 600;
 }
-.screen-group-body { padding: 10px 12px; }
+.screen-group-body { padding: 10px 2px 8px; }
+/* Critères compacts : un libellé au-dessus d'une paire de 86 px. Le `auto-fill`
+   garde un pas stable quel que soit le nombre de critères (le `auto-fit`
+   étirait le critère seul du groupe Taille sur toute la largeur). */
 .screen-filter-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px 12px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
+  gap: 12px 16px;
 }
-.screen-filter-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.screen-filter-col .idx-lbl { margin: 0; }
-.screen-filter-pair { display: flex; gap: 5px; }
+.screen-filter-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.screen-filter-col .idx-lbl { margin: 0; font-size: 12px; color: var(--text); }
+.screen-filter-pair { display: flex; gap: 4px; }
 /* Champ avec suffixe « min »/« max » interne : évite de répéter le libellé
-   dans un placeholder (l'ancien « min Capi (Md€) » x10). */
-.screen-filter-field { position: relative; flex: 1; min-width: 0; }
+   dans un placeholder (l'ancien « min Capi (Md€) » x10). Largeur bornée : un
+   champ de 514 px pour « 120 » se lisait comme une barre de recherche. Le
+   trait est plus soutenu que `--border` (1,69:1 au lieu de 1,24:1) : c'est lui
+   qui dessine le champ, le gris intérieur seul ne suffit pas. */
+.screen-filter-field { position: relative; flex: 0 1 86px; max-width: 86px; }
 .screen-filter-field .search-input {
-  width: 100%; min-width: 0; padding: 6px 30px 6px 9px; font-size: 12px;
+  width: 100%; min-width: 0; padding: 6px 26px 6px 9px; font-size: 12px;
+  background: var(--bg); border-color: #C0C8D4;
+}
+/* Pas de molettes de nombre : elles chevauchaient le suffixe min/max. */
+.screen-filter-field .search-input::-webkit-outer-spin-button,
+.screen-filter-field .search-input::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+/* Sur une colonne étroite, la paire occupe la largeur (cible tactile) : à
+   86 px fixes il restait 150 px de vide à droite sur un écran de 390 px. */
+@media (max-width: 640px) {
+  .screen-filter-field { flex: 1 1 0; max-width: none; }
 }
 .screen-filter-suffix {
   position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
