@@ -215,9 +215,9 @@ export const measureMixin = {
       this._measureBindDrag();
     });
 
-    // Zoom / pan purs : la projection change sans redraw → la mesure posée
-    // deviendrait fausse. On l'efface plutôt que de la reprojeter.
-    gd.on("plotly_relayout", () => this._clearMeasure());
+    // Zoom / pan purs : la projection change sans redraw. On rafraîchit la
+    // géométrie (et on efface la mesure posée, plutôt que de la reprojeter).
+    gd.on("plotly_relayout", () => this._setupMeasure());
 
     // Échap efface la mesure, où que soit le focus (une seule écoute globale).
     if (!this._measureWindowWired) {

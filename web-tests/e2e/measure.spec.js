@@ -78,8 +78,31 @@ test("pointeur grossier : rien n'est activé (desktop uniquement)", async ({ pag
   await expect(page.locator(".measure-overlay")).toHaveCount(0);
 });
 
-test("un redessin efface la mesure ; un clic gauche aussi", async ({ page }) => {
+test("après un zoom, la mesure se projette sur l'échelle VISIBLE", async ({ page }) => {
   await loadHero(page, "RI.PA");
+  // Zoom pur (relayout) : la moitié gauche de la plage visible. La projection
+  // pixel→date doit être rafraîchie, sinon le geste snapping retomberait sur
+  // des dates d'avant zoom.
+  const zoom = await page.evaluate(async () => {
+    const gd = document.getElementById("chart");
+    const ax = gd._fullLayout.xaxis;
+    const [lo, hi] = ax.range.map((v) => (typeof v === "number" ? v : Date.parse(v)));
+    const mid = lo + (hi - lo) / 2;
+    await Plotly.relayout(gd, { "xaxis.range": [lo, mid] });
+    return { lo, hi: mid };
+  });
+  await page.waitForTimeout(300);
+  await rightDrag(page, 0.1, 0.5, 0.9, 0.5);
+  const points = await page.evaluate(() => {
+    const d = Alpine.$data(document.querySelector("[x-data]"));
+    const g = d._cursorGeom;
+    return { a: g.xms[d._measureA], b: g.xms[d._measureB] };
+  });
+  expect(points.a).toBeGreaterThanOrEqual(zoom.lo - 1);
+  expect(points.b).toBeLessThanOrEqual(zoom.hi + 1);
+});
+
+test("un redessin efface la mesure ; un clic gauche aussi", async ({ page }) => {  await loadHero(page, "RI.PA");
   await rightDrag(page, 0.2, 0.5, 0.6, 0.5);
   await expect(page.locator(".measure-overlay .mea-seg")).toHaveCount(1);
 
