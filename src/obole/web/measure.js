@@ -88,8 +88,10 @@ export function measureBetween(g, iA, iB) {
 // Variation en %, virgule décimale et signe moins typographique.
 export function fmtMeasurePct(v) {
   if (v == null || Number.isNaN(v)) return "—";
-  const s = Math.abs(v).toFixed(1).replace(".", ",");
-  const sign = v > 0 ? "+" : v < 0 ? MINUS : "";
+  // Le signe suit la valeur ARRONDIE : jamais « −0,0 % » ni « +0,0 % ».
+  const rounded = Math.round(v * 10) / 10;
+  const s = Math.abs(rounded).toFixed(1).replace(".", ",");
+  const sign = rounded > 0 ? "+" : rounded < 0 ? MINUS : "";
   return `${sign}${s} %`;
 }
 
@@ -103,7 +105,10 @@ export function fmtMeasureCagr(v) {
 // Arrondi au mois le plus proche ; jamais de durée négative (A est le plus ancien).
 export function fmtMeasureDuration(years) {
   if (years == null || Number.isNaN(years) || years < 0) return "—";
-  const months = Math.round(years * 12);
+  let months = Math.round(years * 12);
+  // Cohérence avec le seuil du CAGR : sous un an, l'arrondi ne doit pas écrire
+  // « 1 an » (11,5 à 12 mois) alors que le CAGR reste masqué.
+  if (months >= 12 && years < MEASURE_CAGR_MIN_YEARS) months = 11;
   if (months < 1) return "moins d'un mois";
   const y = Math.floor(months / 12);
   const m = months % 12;
@@ -215,8 +220,9 @@ export const measureMixin = {
       this._measureBindDrag();
     });
 
-    // Zoom / pan purs : la projection change sans redraw. On rafraîchit la
-    // géométrie (et on efface la mesure posée, plutôt que de la reprojeter).
+    // Zoom / pan / redimensionnement : Plotly peut remplacer `_fullLayout` sans
+    // repasser par `drawChart`. On rafraîchit la projection (et on efface la
+    // mesure posée, plutôt que de la reprojeter sur une géométrie qui a bougé).
     gd.on("plotly_relayout", () => this._setupMeasure());
 
     // Échap efface la mesure, où que soit le focus (une seule écoute globale).
@@ -236,6 +242,9 @@ export const measureMixin = {
     if (this._measureMove) return;
     this._measureMove = (ev) => {
       if (!this._measureDrag) return;
+      // Filet de sécurité : un `pointerup` manqué (relâchement hors fenêtre)
+      // termine la mesure au premier mouvement sans bouton droit enfoncé.
+      if ((ev.buttons & 2) === 0) { this._measureUp(); return; }
       const i = this._measureIndexAt(ev);
       if (i == null) return;
       this._measureB = i;
@@ -284,7 +293,7 @@ export const measureMixin = {
   _renderMeasure() {
     const g = this._cursorGeom, svg = this._measureSvg, map = this._measureMap;
     if (!g || !svg || !map) return;
-    const { a, b } = { a: this._measureA, b: this._measureB };
+    const a = this._measureA, b = this._measureB;
     if (a == null || b == null) { svg.innerHTML = ""; return; }
     const m = measureBetween(g, a, b);
     if (!m) { svg.innerHTML = ""; return; }

@@ -107,6 +107,9 @@ describe("règle de mesure — formatage français", () => {
     expect(fmtMeasurePct(12.34)).toBe("+12,3 %");
     expect(fmtMeasurePct(-4.5)).toBe("−4,5 %");
     expect(fmtMeasurePct(0)).toBe("0,0 %");
+    // Le signe suit la valeur arrondie : jamais « −0,0 % ».
+    expect(fmtMeasurePct(-0.04)).toBe("0,0 %");
+    expect(fmtMeasurePct(0.04)).toBe("0,0 %");
     expect(fmtMeasurePct(null)).toBe("—");
     expect(fmtMeasurePct(NaN)).toBe("—");
   });
@@ -122,6 +125,10 @@ describe("règle de mesure — formatage français", () => {
     expect(fmtMeasureDuration(1)).toBe("1 an");
     expect(fmtMeasureDuration(2)).toBe("2 ans");
     expect(fmtMeasureDuration(11 / 12)).toBe("11 mois");
+    // Sous le seuil du CAGR, l'arrondi n'écrit jamais « 1 an » (cohérence
+    // durée / CAGR) : 364 et 365 jours restent « 11 mois ».
+    expect(fmtMeasureDuration(364 / 365.25)).toBe("11 mois");
+    expect(fmtMeasureDuration(365 / 365.25)).toBe("11 mois");
     expect(fmtMeasureDuration(0.01)).toBe("moins d'un mois");
     expect(fmtMeasureDuration(0)).toBe("moins d'un mois");
     expect(fmtMeasureDuration(-1)).toBe("—");
@@ -162,5 +169,14 @@ describe("règle de mesure — étiquette", () => {
     const rows = measureLabelRows(measureBetween(short, 0, 1), false);
     expect(rows.some((r) => r.startsWith("CAGR "))).toBe(false);
     expect(measureLabelRows(null, false)).toEqual([]);
+  });
+
+  it("ne dit jamais « 1 an » sans CAGR (cohérence durée / seuil)", () => {
+    const justUnder = geom({ ys: [100, 110], line: [100, 105], days: [0, 365] });
+    const m = measureBetween(justUnder, 0, 1);
+    expect(m.cagr).toBeNull();
+    const rows = measureLabelRows(m, false);
+    expect(rows[0]).toContain("11 mois");
+    expect(rows[0]).not.toContain("1 an");
   });
 });

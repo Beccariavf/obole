@@ -544,7 +544,8 @@ export const chartsMixin = {
         xs, xms: xs.map((d) => Date.parse(d)),
         sigma, ccy, line, up1, lo1, up2, lo2, ys,
         // Série affichée (brute ou ajustée) : lue par la règle de mesure (#35).
-        raw: rawSeries,
+        // Un ratio n'a pas de dividendes : sa série est la série brute affichée.
+        raw: rawSeries || this.isRatio(),
       };
       this._setupCursor();
       // Règle de mesure A→B (#35) : même point d'ancrage que le curseur, et
