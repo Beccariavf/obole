@@ -565,7 +565,11 @@ export const chartsMixin = {
         try {
           // Puis reprojeter l'overlay : `plotly_relayout` seul ne garantit pas
           // d'être émis, et la géométrie du curseur doit suivre la même largeur.
-          Promise.resolve(Plotly.Plots.resize(node)).then(() => this._setupCursor());
+          Promise.resolve(Plotly.Plots.resize(node))
+            .then(() => this._setupCursor())
+            .catch(() => {
+              /* tracé purgé entre-temps (rejet asynchrone de Plotly) */
+            });
         } catch {
           /* tracé purgé entre-temps */
         }
