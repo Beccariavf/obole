@@ -69,7 +69,7 @@ chantier est classé selon ce qu'il risque de casser :
 | 08 | Renforcer le garde-fou Pernod (5 mesures) | 🟡 Q2 | 🟢 | 20 min | **fait** | [→](chantiers/08-gardefou-pernod.md) |
 | 09 | **MCP — surface IA** (projet PRD §12) | 🟡 Q2 | 🟢 | 3 jalons + extensions | **fait** (09.0 → 09.4 ✅) | [→](chantiers/09-mcp.md) |
 | 10 | Consolidation documentaire (source unique de la doc) | 🟡 Q2 | 🟢 | 1-2 sessions | à faire | [→](chantiers/10-consolidation-doc.md) |
-| 11 | Retry SQLite sur `database is locked` | 🔵 Q3 | 🟢 | ½ session | en cours — PR draft | [→](chantiers/11-sqlite-retry.md) |
+| 11 | Retry SQLite sur `database is locked` | 🔵 Q3 | 🟢 | ½ session | **fait** | [→](chantiers/11-sqlite-retry.md) |
 | 12 | Cache `pickle` → format inspectable | ⚪ Q4 | 🟢 | 1 session | **abandonné** | [→](chantiers/12-pickle-q4.md) |
 | 13 | UX du screener (capi, plein écran, filtres, ancre) | 🔵 Q3 | 🟢 | 1 session | **fait** | [→](chantiers/13-screener-ux.md) |
 | 14 | Score composite du screener (classement par compromis) | 🔵 Q3 | 🟠 | 1 session | **fait** | [→](chantiers/14-screener-score.md) |
@@ -100,7 +100,7 @@ chantier est classé selon ce qu'il risque de casser :
 | 32 | **Fiabilité, seconde lecture** (in contre out : le signal sépare-t-il les jours ?) | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/32-momentum-in-out.md) |
 | 33 | **Risque & dynamique** (remplace la Clara Vallis ; table Markovitz → Valorisation) | 🟡 Q2 | 🟢 | 2 sessions | **fait** | [→](chantiers/33-risque-dynamique.md) |
 | 34 | **Graphe « Prix et valorisation » à couches** (couloir, éventail, dividendes en bâtons) | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/34-graphe-valorisation.md) |
-| 35 | **Règle de mesure** (clic droit glissé A→B sur le graphe héro) | 🟡 Q2 | 🟢 | 1 session | en cours | [→](chantiers/35-regle-mesure.md) |
+| 35 | **Règle de mesure** (clic droit glissé A→B sur le graphe héro) | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/35-regle-mesure.md) |
 | — | Screener (J0–J5ter ✅ · J6 Europe restant) | 🔵 Q3 | 🟠 | — | en cours | [→](chantiers/screener.md) |
 
 ### Sous-fiches Portefeuille (#17)
