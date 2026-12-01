@@ -63,6 +63,64 @@ test("clic droit glissé : mesure A→B affichée en direct et conservée au rel
   await expect(page.locator(".measure-overlay .mea-seg")).toHaveCount(0);
 });
 
+test("le menu contextuel natif est supprimé sur le graphe seulement", async ({ page }) => {
+  await loadHero(page, "RI.PA");
+  const result = await page.evaluate(() => {
+    const fire = (el) => el.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+    );
+    return { chart: fire(document.getElementById("chart")), body: fire(document.body) };
+  });
+  // `dispatchEvent` renvoie false quand le défaut a été empêché.
+  expect(result.chart, "menu natif bloqué sur #chart").toBe(false);
+  expect(result.body, "menu natif intact ailleurs").toBe(true);
+});
+
+test("la mention suit la case « Dividendes réinvestis »", async ({ page }) => {
+  await loadHero(page, "RI.PA");
+  await page.getByLabel("Dividendes réinvestis").uncheck();
+  await expect
+    .poll(() => page.evaluate(() => Alpine.$data(document.querySelector("[x-data]")).withDividends))
+    .toBe(false);
+  // Le redraw est déclenché par `$nextTick` : laisse la nouvelle géométrie se poser.
+  await page.waitForTimeout(400);
+  // `uncheck()` amène la case dans la vue (défilement) : on revient au graphe.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  await rightDrag(page, 0.3, 0.5, 0.7, 0.4);
+  const rows = await labelText(page);
+  expect(rows.at(-1), "série brute affichée").toBe("brut");
+});
+
+test("après un redimensionnement, la mesure se projette sur la nouvelle géométrie", async ({
+  page,
+}) => {
+  await loadHero(page, "RI.PA");
+  // Le resize peut REMPLACER `_fullLayout` : sans rafraîchissement, le
+  // glissement suivant snapperait sur la projection d'avant (dates fausses).
+  const before = await page.evaluate(() => document.getElementById("chart")._fullLayout._size.w);
+  await page.setViewportSize({ width: 980, height: 760 });
+  await expect
+    .poll(() => page.evaluate(() => document.getElementById("chart")._fullLayout._size.w))
+    .not.toBe(before);
+  await rightDrag(page, 0.3, 0.5, 0.8, 0.4);
+  const check = await page.evaluate(() => {
+    const d = Alpine.$data(document.querySelector("[x-data]"));
+    const g = d._cursorGeom;
+    const fl = document.getElementById("chart")._fullLayout;
+    const expected = [0.3, 0.8].map((fx) => fl.xaxis.p2c(fl._size.w * fx));
+    return {
+      a: g.xms[d._measureA],
+      b: g.xms[d._measureB],
+      expected,
+      step: g.xms[1] - g.xms[0],
+    };
+  });
+  // Tolérance : un pas de série (le point le plus proche du pixel).
+  expect(Math.abs(check.a - check.expected[0])).toBeLessThanOrEqual(check.step * 1.5);
+  expect(Math.abs(check.b - check.expected[1])).toBeLessThanOrEqual(check.step * 1.5);
+});
+
 test("pointeur grossier : rien n'est activé (desktop uniquement)", async ({ page }) => {
   // Force la requête média tactile avant le chargement de l'app : le garde-fou
   // `coarsePointer` de cursor.js doit empêcher toute couche de mesure.
