@@ -9,6 +9,7 @@ import { screenerMixin } from "../src/obole/web/screener.js";
 import { indicesMixin } from "../src/obole/web/indices.js";
 import { chartsMixin } from "../src/obole/web/charts.js";
 import { cursorMixin } from "../src/obole/web/cursor.js";
+import { measureMixin } from "../src/obole/web/measure.js";
 import { exportMixin } from "../src/obole/web/exportcsv.js";
 import { eventsMixin } from "../src/obole/web/events.js";
 import { settingsMixin } from "../src/obole/web/settings.js";
@@ -38,6 +39,7 @@ const MIXINS = {
   "indices.js": indicesMixin,
   "charts.js": chartsMixin,
   "cursor.js": cursorMixin,
+  "measure.js": measureMixin,
   "exportcsv.js": exportMixin,
   "events.js": eventsMixin,
   "settings.js": settingsMixin,

@@ -750,6 +750,18 @@ select.pf-ctl {
 .cursor-overlay .cur-badge { fill: var(--text); font-size: 12px; font-weight: 500; }
 .cursor-overlay .cur-date-bg { fill: var(--card); stroke: var(--border); }
 .cursor-overlay .cur-date { fill: var(--text-soft); font-size: 11px; font-weight: 500; }
+
+/* Règle de mesure A→B du graphe héro (#35) : clic droit glissé. Couche dédiée
+   au-dessus du curseur ; elle n'intercepte aucun pointeur (gestes sur #chart). */
+.measure-overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; overflow: visible; z-index: 4;
+}
+.measure-overlay .mea-seg { stroke-width: 2; stroke-opacity: .85; }
+.measure-overlay .mea-dot { fill: var(--card); stroke-width: 2.5; }
+.measure-overlay .mea-bg { fill: var(--card); stroke: var(--border); stroke-width: 1; }
+.measure-overlay .mea-text { fill: var(--text); font-size: 11.5px; font-weight: 500; }
+.measure-overlay .mea-text.mea-strong { font-weight: 700; }
 .toggles { display: flex; gap: 16px; padding: 6px 14px 12px; flex-wrap: wrap; }
 .toggles label { font-size: 13px; color: var(--text-soft); display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .toggles label.disabled { opacity: .45; cursor: not-allowed; }

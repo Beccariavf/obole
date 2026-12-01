@@ -352,7 +352,10 @@ export const chartsMixin = {
     // Mode figé (synchro OFF) : règle Obole — droite sur une fenêtre fixe de
     // 20 ans (30 pour les financières) avant aujourd'hui, DIVIDENDES INCLUS.
     // Mode synchro : droite sur la plage visible, série selon la case.
-    const series = (this.syncRegression && !this.withDividends) ? c.price_raw : c.price_adj;
+    // Série AFFICHÉE : brute seulement si synchro active et dividendes décochés.
+    // La règle de mesure (#35) s'y accroche pour sa mention « brut » / « div. réinv. ».
+    const rawSeries = this.syncRegression && !this.withDividends;
+    const series = rawSeries ? c.price_raw : c.price_adj;
     const refReg = this.referenceRegression();
 
     let a, b, sigma, t0;
@@ -540,8 +543,13 @@ export const chartsMixin = {
       this._cursorGeom = {
         xs, xms: xs.map((d) => Date.parse(d)),
         sigma, ccy, line, up1, lo1, up2, lo2, ys,
+        // Série affichée (brute ou ajustée) : lue par la règle de mesure (#35).
+        raw: rawSeries,
       };
       this._setupCursor();
+      // Règle de mesure A→B (#35) : même point d'ancrage que le curseur, et
+      // chaque redessin efface la mesure (elle n'est jamais reprojetée).
+      this._setupMeasure();
     });
   },
 
