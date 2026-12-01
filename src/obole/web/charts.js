@@ -551,7 +551,46 @@ export const chartsMixin = {
       // Règle de mesure A→B (#35) : même point d'ancrage que le curseur, et
       // chaque redessin efface la mesure (elle n'est jamais reprojetée).
       this._setupMeasure();
+      // Largeur provisoire : à l'ouverture d'une fiche (accueil → fiche, rail,
+      // en-tête collant, barre de défilement), le conteneur est mesuré avant que
+      // la mise en page ne soit posée, puis sa largeur change SANS `window.resize`
+      // — et `responsive: true` n'écoute que ce dernier. On observe donc le nœud.
+      this._heroObserve(document.getElementById("chart"));
     });
+  },
+
+  // Un seul observateur pour le héro, rebranché si `#chart` est recréé par
+  // `x-if` (nouvelle fiche). Jamais empilé : `_heroObsNode` garde le nœud courant.
+  _heroObserve(node) {
+    if (typeof ResizeObserver === "undefined" || !node) return;
+    if (this._heroObs && this._heroObsNode === node) return;
+    if (this._heroObs) this._heroObs.disconnect();
+    // Référence = largeur RÉELLEMENT tracée, pas celle du conteneur : si la mise
+    // en page a bougé pendant le `Plotly.react` asynchrone, le premier rappel de
+    // l'observateur (émis à `observe`) doit encore déclencher le redimensionnement.
+    let lastW = node._fullLayout?.width || node.clientWidth;
+    this._heroObs = new ResizeObserver((entries) => {
+      const w = entries?.[0]?.target?.clientWidth || 0;
+      if (!w || Math.abs(w - lastW) < 1) return; // anti-boucle
+      lastW = w;
+      const run = () => {
+        try {
+          // Puis reprojeter l'overlay : `plotly_relayout` seul ne garantit pas
+          // d'être émis, et la géométrie du curseur doit suivre la même largeur.
+          Promise.resolve(Plotly.Plots.resize(node))
+            .then(() => this._setupCursor())
+            .catch(() => {
+              /* tracé purgé entre-temps (rejet asynchrone de Plotly) */
+            });
+        } catch {
+          /* tracé purgé entre-temps */
+        }
+      };
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+      else run();
+    });
+    this._heroObsNode = node;
+    this._heroObs.observe(node);
   },
 
   // --- Sections analytiques : blocs thématiques. Chaque carte porte un `type`
