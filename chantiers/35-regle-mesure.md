@@ -49,7 +49,8 @@ affichée jusqu'à Échap ou un clic gauche. 100 % client, sur le seul graphe h�
 - 4.6 Visuel : segment A–B, deux marqueurs, étiquette lisible maintenue dans le cadre
   (`clamp`/`centerX`). **Bleu = hausse, rouge = chute** (couleurs de `theme.js::C`, jamais de vert).
 - 4.7 La mesure est **effacée** à chaque redessin (période, toggle — dividendes, synchro, log,
-  fenêtre fixe —, ticker) et sur zoom/pan : elle n'est jamais reprojetée.
+  fenêtre fixe —, ticker) et sur tout changement d'échelle (zoom, redimensionnement) : elle
+  n'est jamais reprojetée.
 - 4.8 Le curseur existant continue de fonctionner normalement (couche distincte au-dessus).
 
 ## 5. Critères d'acceptation
@@ -85,4 +86,6 @@ affichée jusqu'à Échap ou un clic gauche. 100 % client, sur le seul graphe h�
 ## 8. Note de reprise
 
 J1–J3 exécutés sur la branche `feat/regle-mesure` : module, tests unitaires, e2e, style scopé et
-documentation en place. Reste à promouvoir la PR brouillon après revue indépendante.
+documentation en place. Revue indépendante passée sans constat bloquant (projection après
+redimensionnement couverte, menu contextuel et mention brute assertés). Reste à promouvoir la PR
+brouillon après relecture humaine.
