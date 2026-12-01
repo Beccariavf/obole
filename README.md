@@ -52,14 +52,17 @@ Tapez un ticker (`RI.PA`, `AAPL`, `BNP.PA`) et cliquez **Analyser**.
 La fiche se navigue par sections — `Résumé`, `Quantitatif`, `Dividende`, `Finance`,
 `Thèse & Société`, `Valorisation` — et l'adresse reflète la section (`#RI.PA/quantitatif`),
 donc un lien est partageable. Autres écrans : **screener** de l'univers français,
-**indices** personnalisés (paniers equal-weight chaînés en total return) et **portefeuille**
-(comptes, transactions, dividendes, positions, performance TWR face à un benchmark, risque).
+**indices** personnalisés (paniers equal-weight chaînés en total return), **portefeuille**
+(comptes, transactions, dividendes, positions, performance TWR face à un benchmark, risque)
+et **watchlist** (3 tiers de conviction, marges de sécurité contre le prix juste enregistré
+ou la droite de référence, fenêtre de confiance par titre).
 
 ## Le MCP : l'IA comme cerveau, Obole comme mémoire
 
 Obole embarque un serveur **MCP** (transport stdio). Une IA cliente peut alors lire les
-analyses, chercher un ticker, lancer un screener, rédiger une thèse — et **écrire** dans le
-portefeuille.
+analyses, chercher un ticker, lancer un screener, rédiger une thèse, lire et classer la
+watchlist, y ajouter/déplacer une valeur — et **écrire** dans le portefeuille. Elle ne peut
+pas définir la fenêtre de confiance ni le prix juste : ce sont des jugements humains.
 
 ```bash
 obole --mcp                        # tous les outils : lecture + écriture
@@ -80,6 +83,29 @@ Exemple de configuration cliente (Claude Desktop) :
     "obole": {
       "command": "obole",
       "args": ["--mcp"]
+    }
+  }
+}
+```
+
+Sans installation du paquet dans le venv (pas de script `obole` sur le PATH), nommez le
+module et le chemin des sources — cette forme marche dans tous les cas, installée ou non :
+
+```bash
+PYTHONPATH=src .venv/bin/python -m obole.mcp.server
+OBOLE_MCP_READ_ONLY=1 PYTHONPATH=src .venv/bin/python -m obole.mcp.server
+```
+
+En configuration cliente, `command` et `env` sont **indissociables** : sans `PYTHONPATH`,
+le serveur meurt à l'import avant de parler le protocole.
+
+```json
+{
+  "mcpServers": {
+    "obole": {
+      "command": "/chemin/absolu/vers/le/depot/.venv/bin/python",
+      "args": ["-m", "obole.mcp.server"],
+      "env": { "PYTHONPATH": "/chemin/absolu/vers/le/depot/src" }
     }
   }
 }

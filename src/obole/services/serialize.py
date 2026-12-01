@@ -2,20 +2,23 @@
 
 Module de **présentation partagé** : il transforme les objets métier en payload JSON
 consommé par le front via l'API HTTP **et** par les outils MCP (`services/` est le
-point d'entrée commun, cf. `web → api → services → engine → data`). Aucune logique
-métier ici : pas de formule, pas de seuil, pas d'appel réseau.
+point d'entrée commun, cf. `web → api → services → engine → data`). Aucune formule
+métier n'est réimplémentée ici : les mesures proviennent de `engine/` (y compris
+les séries de risque), et les prix d'un benchmark sont lus via `data/` par le cas
+d'usage (`services/analysis`), jamais par ce module.
 """
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import TYPE_CHECKING
 
-import numpy as np
 import pandas as pd
 
 from obole import config
 from obole.data import cache
 from obole.data import events as events_data
+from obole.engine import risk as risk_engine
 from obole.models import (
     BasketAnalysis,
     CompanyKind,
@@ -26,8 +29,10 @@ from obole.models import (
     StockAnalysis,
     SummaryCard,
 )
+from obole.services.values import to_values as _vals
 
 if TYPE_CHECKING:
+    from obole.models import WatchlistRun
     from obole.services.screener import ScreenRun
 
 
@@ -126,21 +131,71 @@ def _moving_average(series: pd.Series, window: int) -> pd.Series:
 
 
 def _downsample(series: pd.Series, max_points: int = 1200) -> pd.Series:
-    """Réduit le nombre de points pour un tracé léger (sobriété + perf front)."""
+    """Réduit le nombre de points pour un tracé léger (sobriété + perf front).
+
+    Le **dernier point est toujours conservé** : sans lui, le graphe et les
+    indicateurs live s'arrêtaient quelques séances avant le dernier cours (le
+    marqueur « prix · σ » contredisait l'en-tête, et les KPI live divergeaient
+    des valeurs serveur). Le premier point l'est déjà (`iloc[::step]`).
+    """
     if len(series) <= max_points:
         return series
     step = len(series) // max_points
-    return series.iloc[::step]
+    out = series.iloc[::step]
+    if len(out) and out.index[-1] != series.index[-1]:
+        out = pd.concat([out, series.iloc[[-1]]])
+    return out
 
 
-def _vals(s: pd.Series) -> list:
-    return [
-        None if (v is None or (isinstance(v, float) and np.isnan(v))) else round(float(v), 4)
-        for v in s.to_numpy()
-    ]
+def _risk_payload(
+    adj: pd.Series,
+    raw: pd.Series,
+    grid: pd.Index,
+    benchmark: PriceSeries | None,
+) -> dict:
+    """Séries et instantané de la section « Risque & dynamique » (#33).
+
+    Les mesures sont calculées par `engine/risk.py` sur la **pleine résolution**
+    (chute et volatilité sur l'ajustée, 12-1 sur la brute), PUIS réindexées sur
+    la grille décimée du cours : comme les moyennes mobiles, un calcul mené sur
+    la grille décimée fausserait les fenêtres (60 séances, 252 séances).
+
+    `benchmark` est lu une seule fois par le cas d'usage (`services/analysis`) :
+    absent ou illisible, ses deux champs valent `None` — jamais d'exception.
+    """
+    snapshot = risk_engine.risk_snapshot(adj, raw)
+    drawdown = risk_engine.drawdown_series(adj)
+    vol = risk_engine.realized_vol_series(adj)
+
+    bench_vol = None
+    bench_mom = None
+    if benchmark is not None:
+        bench_snapshot = risk_engine.risk_snapshot(benchmark.adjusted, benchmark.raw)
+        bench_vol = bench_snapshot["vol_pct"]
+        bench_mom = bench_snapshot["mom_12_1_pct"]
+
+    return {
+        # Même longueur et même ordre que `chart.dates` (grille du cours décimé).
+        "drawdown_pct": _vals(drawdown.reindex(grid)),
+        "vol_pct": _vals(vol.reindex(grid)),
+        "vol_threshold_pct": snapshot["vol_threshold_pct"],
+        "now": {
+            "drawdown_pct": snapshot["drawdown_pct"],
+            "peak_date": snapshot["peak_date"],
+            "vol_pct": snapshot["vol_pct"],
+            "vol_percentile": snapshot["vol_percentile"],
+            "bench_vol_pct": bench_vol,
+            "mom_12_1_pct": snapshot["mom_12_1_pct"],
+            "bench_mom_12_1_pct": bench_mom,
+        },
+    }
 
 
-def chart_payload(prices: PriceSeries, fundamentals=None) -> dict:
+def chart_payload(
+    prices: PriceSeries,
+    fundamentals=None,
+    benchmark: PriceSeries | None = None,
+) -> dict:
     """Séries brutes (cours + cours dividendes réinvestis) alignées sur les dates.
 
     La régression et les bandes ±σ sont (re)calculées CÔTÉ CLIENT en JS (cela évite
@@ -152,6 +207,10 @@ def chart_payload(prices: PriceSeries, fundamentals=None) -> dict:
     Les rendements continus (`div_yield`/`sh_yield`, depuis `fundamentals`) suivent
     le MÊME principe : dérivés du cours en pleine résolution, décimés avec le même
     pas -> alignés 1:1 sur `dates`. Le front n'en garde que la stat de fenêtre.
+
+    `risk` (#33) suit encore ce principe : chute, volatilité et 12-1 sont mesurés
+    en pleine résolution par `engine/risk.py`, puis alignés sur `dates`. Le
+    benchmark (`^FCHI`) est fourni par le cas d'usage, jamais lu ici.
     """
     raw = _downsample(prices.raw)
     adj = prices.adjusted.reindex(raw.index)
@@ -169,6 +228,7 @@ def chart_payload(prices: PriceSeries, fundamentals=None) -> dict:
         "ma_long_raw": _vals(ma_long_raw.reindex(raw.index)),
         "ma_short_adj": _vals(ma_short_adj.reindex(raw.index)),
         "ma_long_adj": _vals(ma_long_adj.reindex(raw.index)),
+        "risk": _risk_payload(prices.adjusted, prices.raw, raw.index, benchmark),
     }
     # Rendements continus : décimés sur le MÊME index que le cours (alignement).
     if fundamentals is not None:
@@ -302,11 +362,21 @@ def summarize_index_to_dict(entry: dict) -> dict:
     }
 
 
-def basket_chart_payload(series: pd.Series) -> dict:
+def basket_chart_payload(
+    series: pd.Series,
+    benchmark: PriceSeries | None = None,
+    raw_series: pd.Series | None = None,
+) -> dict:
     """Série d'un indice personnalisé pour le tracé (raw = adj = série de l'indice).
 
     Même format que chart_payload : le front réutilise drawChart tel quel. Pas de
     series_a/series_b : un indice n'a pas de β (pas d'actif de référence).
+
+    `risk` (#33) mesure chute et volatilité sur la série de l'indice (chaînée en
+    total return), puis le 12-1 sur `raw_series` — le même panier chaîné sur les
+    cours **bruts**, sans dividendes. Absente (payload ancien), la série
+    principale tient lieu de repli ; le 12-1 reste alors honnêtement celui de la
+    série affichée. Le 12-1 du benchmark se mesure sur ses cours bruts.
     """
     s = _downsample(series)
     settings = cache.get_settings()
@@ -320,17 +390,25 @@ def basket_chart_payload(series: pd.Series) -> dict:
         "price_adj": vals,
         "ma_short": _vals(ma_short.reindex(s.index)),
         "ma_long": _vals(ma_long.reindex(s.index)),
+        "risk": _risk_payload(
+            series, raw_series if raw_series is not None else series, s.index, benchmark
+        ),
     }
 
 
-def basket_to_dict(analysis: BasketAnalysis, series: pd.Series, include_chart: bool = True) -> dict:
+def basket_to_dict(
+    analysis: BasketAnalysis,
+    series: pd.Series,
+    include_chart: bool = True,
+    benchmark: PriceSeries | None = None,
+) -> dict:
     """Payload d'une fiche indice personnalisé.
 
     `include_chart=False` écarte la série de prix (le graphe) : le dict `chart` n'est
     PAS construit (aucun calcul de moyennes mobiles inutile) — utile aux outils MCP
     qui ne tracent rien.
     """
-    out = {
+    out: dict[str, object] = {
         "kind_payload": "basket",  # le front distingue fiche indice vs action/ratio
         "identity": {
             "name": analysis.name,
@@ -371,7 +449,8 @@ def basket_to_dict(analysis: BasketAnalysis, series: pd.Series, include_chart: b
         "warnings": analysis.warnings,
     }
     if include_chart:
-        out["chart"] = basket_chart_payload(series)
+        chart = basket_chart_payload(series, benchmark=benchmark, raw_series=analysis.raw_series)
+        out["chart"] = chart
     return out
 
 
@@ -541,6 +620,67 @@ def screen_run_to_dict(run: ScreenRun, max_rows: int | None = None) -> dict:
         "tickers_count": run.tickers_count,
         "rows": [screen_row_to_dict(r) for r in rows],
     }
+
+
+# --- Watchlist (#25) ---------------------------------------------------------
+
+# Champs renvoyés par `view="summary"` (outil MCP) : la décision, sans le bruit
+# (secteur, potentiels, avertissements). `view="full"` renvoie la ligne complète
+# et reste STRICTEMENT identique à `POST /api/watchlist/run`.
+_WATCH_SUMMARY_FIELDS = (
+    "ticker",
+    "tier",
+    "name",
+    "price",
+    "fair_price",
+    "fair_price_source",
+    "target_yield",
+    "safety_margin_pct",
+    "margin_good",
+    "ref_start",
+    "ref_is_default",
+    "ref_line",
+    "trend_gap_pct",
+    "z",
+    "ecart_type_pct",
+    "pot_5y_pct",
+    "pot_10y_pct",
+    "pot_5y_source",
+    "pot_10y_source",
+    "error",
+)
+
+
+def watchlist_state_to_dict(state: dict) -> dict:
+    """État de la watchlist -> payload JSON (partagé API ↔ MCP).
+
+    `tiers` vient de `config.WATCH_TIERS`, `items` de la table, `refs` est le
+    dictionnaire `{ticker: date}` des fenêtres de confiance. Aucune valeur n'est
+    recalculée ici : le service a déjà tout lu.
+    """
+    return {
+        "tiers": [dict(t) for t in state.get("tiers", [])],
+        "items": [dict(i) for i in state.get("items", [])],
+        "refs": dict(state.get("refs", {})),
+    }
+
+
+def watchlist_run_to_dict(
+    run: WatchlistRun, *, view: str = "full", max_rows: int | None = None
+) -> dict:
+    """Classement watchlist -> payload JSON (partagé API ↔ MCP).
+
+    `count` = nombre total de lignes (avant `max_rows`) ; `rows` peut être tronqué.
+    `view="summary"` réduit chaque ligne aux champs de décision ; `view="full"`
+    conserve la ligne complète (parité stricte avec la route REST).
+    """
+    if view not in ("full", "summary"):
+        raise ValueError(f"view invalide : {view!r} (attendu : full ou summary)")
+    rows = run.rows if max_rows is None else run.rows[:max_rows]
+    payload = [asdict(r) for r in rows]
+    if view == "summary":
+        payload = [{k: row[k] for k in _WATCH_SUMMARY_FIELDS} for row in payload]
+    return {"generated_at": run.generated_at, "count": len(run.rows), "rows": payload}
 
 
 # --- Portefeuille (#17) ------------------------------------------------------
@@ -753,17 +893,23 @@ def _events_payload(kind: str, ref: str | int) -> list[dict]:
 
 
 def analysis_to_dict(
-    analysis: StockAnalysis, prices: PriceSeries, include_chart: bool = True
+    analysis: StockAnalysis,
+    prices: PriceSeries,
+    include_chart: bool = True,
+    benchmark: PriceSeries | None = None,
 ) -> dict:
     """Payload d'une fiche action.
 
     `include_chart=False` écarte la série de prix (le graphe) — qui pèse ~90 % du
     payload — pour les consommateurs qui ne tracent rien (outils MCP, prompt de
-    thèse). Le dict `chart` n'est alors PAS construit (aucun calcul inutile).
+    thèse). Le dict `chart` (dont `chart.risk`, #33) n'est alors PAS construit.
+
+    `benchmark` = prix du CAC 40 lus par le cas d'usage (`services/analysis`) ;
+    absent, `chart.risk.now.bench_*` vaut `None`.
     """
     ind = analysis.indicators
     ident = analysis.identity
-    out = {
+    out: dict[str, object] = {
         "kind_payload": "stock",  # le front distingue fiche action vs ratio
         "identity": {
             "ticker": ident.ticker,
@@ -806,5 +952,6 @@ def analysis_to_dict(
         "warnings": analysis.warnings,
     }
     if include_chart:
-        out["chart"] = chart_payload(prices, analysis.fundamentals)
+        chart = chart_payload(prices, analysis.fundamentals, benchmark=benchmark)
+        out["chart"] = chart
     return out

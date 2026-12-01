@@ -87,6 +87,20 @@ chantier est classé selon ce qu'il risque de casser :
 | 22 | Document financier CSV exhaustif (toutes les métriques) | 🟡 Q2 | 🟠 | 1 session | **fait** | [→](chantiers/22-csv-comptes.md) |
 | 23 | Import CSV robuste + staging piloté par l'IA | 🟡 Q2 | 🟢 | 2 sessions | **fait** | [→](chantiers/23-import-csv-ia.md) |
 | 24 | **Calendrier du portefeuille en séances** + contexte unique | 🔴 Q3 | 🟠 | 2 sessions | **fait** | [→](chantiers/24-calendrier-portefeuille.md) |
+| 25 | **Watchlist à tiers** + marges de sécurité + fenêtre de confiance + MCP | 🟡 Q2 | 🟠 | 2-3 sessions | **fait** | [→](chantiers/25-watchlist.md) |
+| 25.1 | Watchlist : lier la référence à la performance 5 ans + popover | 🟡 Q2 | 🟠 | 1 session | **fait** | [→](chantiers/25.1-watchlist-reference.md) |
+| 25.2 | Watchlist en total-return + prix juste à 12 % sur la droite | 🟡 Q2 | 🟠 | 1 session | **fait** | [→](chantiers/25.2-watchlist-total-return.md) |
+| 26 | **Watchlist 2.0** : vue cadrans, jeu de convictions, Pot. 5A de valorisation | 🟡 Q2 | 🟠 | 4-5 sessions | **fait** | [→](chantiers/26-watchlist-cadrans-conviction.md) |
+| 26.1 | Watchlist : cadrans compacts (option A) | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/26.1-watchlist-cadrans-compact.md) |
+| 27 | Conviction → tiers par seuils absolus | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/27-conviction-tiers.md) |
+| 28 | **Coquille de navigation** (rail d'espaces + onglets de section) | 🟡 Q2 | 🟢 | 2 sessions | **fait** | [→](chantiers/28-coquille-navigation.md) |
+| 29 | **Espaces en pages** (rail visible et cliquable sur chaque espace) | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/28-coquille-navigation.md#suite--les-espaces-deviennent-des-pages) |
+| 30 | **La Clara Vallis** (onglet Momentum : régime de foule, walk-forward) | 🟡 Q2 | 🟢 | 3-4 sessions | **fait** | [→](chantiers/30-clara-vallis.md) |
+| 31 | **Fiabilité de la Clara Vallis** (jauge simplifiée, chip Réf., backtest buy & hold) | 🟡 Q2 | 🟢 | 2-3 sessions | **fait** | [→](chantiers/31-clara-vallis-fiabilite.md) |
+| 32 | **Fiabilité, seconde lecture** (in contre out : le signal sépare-t-il les jours ?) | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/32-momentum-in-out.md) |
+| 33 | **Risque & dynamique** (remplace la Clara Vallis ; table Markovitz → Valorisation) | 🟡 Q2 | 🟢 | 2 sessions | **fait** | [→](chantiers/33-risque-dynamique.md) |
+| 34 | **Graphe « Prix et valorisation » à couches** (couloir, éventail, dividendes en bâtons) | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/34-graphe-valorisation.md) |
+| 35 | **Règle de mesure** (clic droit glissé A→B sur le graphe héro) | 🟡 Q2 | 🟢 | 1 session | en cours | [→](chantiers/35-regle-mesure.md) |
 | — | Screener (J0–J5ter ✅ · J6 Europe restant) | 🔵 Q3 | 🟠 | — | en cours | [→](chantiers/screener.md) |
 
 ### Sous-fiches Portefeuille (#17)

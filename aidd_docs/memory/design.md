@@ -29,11 +29,166 @@ Le langage visuel : charte, jetons et conventions de graphiques.
 - **Cartes wide** : dividend-kpi, dividend-hist, buyback-hist — les échelles temporelles
   différentes (dividendes 20-40 ans vs rachats 4-5 ans) sont séparées visuellement.
 - **Mini-charts** : 220 px de haut (CSS `.mini-chart`), cohérent avec le layout Plotly.
+- **Watchlist** (#25) : espace plein écran (même gabarit que Screener/Portefeuille), barre
+  de tiers avec compteurs, tableau dense à première colonne gelée. La **source du prix
+  juste** est un badge neutre (`calc` / `droite`) — jamais une couleur de jugement ; la
+  marge et l'écart suivent la polarité bleu/rouge. L'**étoile** du header est l'action
+  d'appartenance (popover des 3 tiers), le **chip de référence** de la barre de période
+  porte la fenêtre de confiance (prix bruts) et ses stats (`z`, σ). Son popover est en
+  **items bloc** (libellé + date sur deux lignes), pas la grille des tiers : une grille
+  16 px/1fr sans colonne de coche cassait les libellés en un mot par ligne. Une fiche qui a
+  une référence s'ouvre en **prix bruts** (vue référence), dividendes décochés.
+  La watchlist est en **total-return** (dividendes réinvestis) : σ/écart/Pot. 5A sont lus
+  sur la droite ajustée ; le prix juste d'une ligne sans valorisation enregistrée est le
+  prix d'entrée à 12 %/an jusqu'à la droite à 5 ans. La légende du tableau le dit
+  explicitement, et rappelle que la fiche garde la droite brute de valorisation.
+  La vue par défaut est un **tableau de bord de trois colonnes de tier** (#26) : cadran de
+  marge moyenne par tier (SVG 180°, bleu/rouge), cartes avec cadran de marge, z, Pot. 5A et
+  sa source, prix juste et sa source, sélecteur de tier, ouverture. Bascule Tableau pour le
+  tri dense.
+  Depuis #26.1, la carte est compacte (118 px, tête de tier 41 px) : mini-cadran 44 px
+  **décoratif**, valeur de marge en texte HTML (un `<text>` SVG serait illisible à cette
+  taille), métriques en 2 colonnes (Prix juste pleine largeur), pied 24 px. Le titre n'est
+  plus un bouton : « Voir » est la seule ouverture ; le ✕ est nommé ; les sections ont un
+  `h4`/`aria-labelledby`. À 390 px, les métriques passent à 1 colonne et l'en-tête de modale
+  se replie. Les règles sont scopées sous `.wl-card`/`.wl-tier-head` (le duel garde ses
+  cadrans). Le **jeu de convictions** est un duel plein écran (deux cartes, VS, progression,
+  12 minimum) puis un résultat (rang, « Tier actuel → suggéré », **indice absolu 0-100**
+  avec le nombre de duels sous le cadran, Δ, compteurs par tier). Depuis #27, le résultat
+  rappelle la **ligne des seuils** (« Tier 1 ≥ 57 · Tier 2 ≥ 43 · indice 0-100, 50 = neutre »),
+  affiche un tier vide avec **zéro** au lieu de le combler, et pose deux badges :
+  **« conservé »** (moins de 2 duels, tier actuel gardé) et **« limite »** (indice à 2 points
+  ou moins d'un seuil — bleu clair, informatif, la règle ne change pas). Le message « Aucun
+  changement » remplace l'action quand les tiers sont confirmés ; « Appliquer les tiers »
+  reste alors désactivé. La modale Paramètres a une section **Conviction** (deux seuils
+  0-100, aperçu « valeur / 100 ») et **une seule paire** Enregistrer / Rétablir pour tous
+  les groupes (`.settings-actions`). À 390 px, la colonne Rang et le nom long s'effacent
+  pour que le tableau tienne dans la largeur.
+- **Monde de Markovitz** (#33) : table de six mesures (σ de bande, z, pente, MM
+  court/long, confiance `1 − R²`) en bas de la section **Valorisation**, dans une
+  carte `wide`. Fenêtres `Réf.`, `1A`, `5A`, `10A`, `20A`, `MAX` (source
+  `/api/meta`) et bascule brut/ajusté ; recalcul client, comme le graphe héro.
+- **Valorisation — graphe à couches** (#34) : carte « Prix et valorisation » de la vue
+  Graphique. **Trois familles de couleurs seulement** : bleu (`C.accent`) pour le cours et
+  le prix juste, ambre (`C.valo`, `#D97706`) pour la valorisation, la projection et
+  l'éventail, **vert (`C.teal`) pour le dividende — couleur de catégorie, jamais un
+  jugement** ; le bleu/rouge ne sert qu'au verdict (couloir, statut, pied). Fenêtre de
+  10 ans + horizon 5 ans (zone future teintée, trait « aujourd'hui »). La valorisation est
+  un **escalier sans remplissage**, le **prix juste un rond creux posé sur « aujourd'hui »**
+  (plus de ligne dans le passé), le scénario central une pointillée ambre reliée au cours.
+  L'éventail (couche Scénarios, **éteinte par défaut**) ouvre croissance −3 pts et
+  multiple −4 ; une valeur hors cadre garde sa pastille « ↑ ». Les pastilles-interrupteurs
+  (couloir, scénarios **quand l'éventail est réellement traçable**, dividende) sont des
+  `<button aria-pressed>` HTML, pas une légende Plotly : un clic redessine sans requête. Le
+  dividende vit dans un étage bas (≈ 20 %), l'année civile en cours est un bâton **creux**,
+  l'axe X est ancré sous cet étage. Le pied remplace la légende CAGR : **trois lignes
+  toujours** (cours sur la fenêtre, métrique depuis son premier exercice, dividende sur ses
+  années **complètes**), « — » quand un CAGR n'est pas calculable. Fenêtre, éventail,
+  plafond d'échelle et seuil de statut viennent de `config.py` via `/api/meta`.
+- **Règle de mesure** (#35) : sur le seul graphe héro, un **clic droit glissé** A→B mesure
+  l'écart entre deux points de la série affichée (variation, CAGR masqué sous un an, dates et
+  durée, prix, positions σ, et sur une chute la hausse de retour). La mesure reste au
+  relâchement et s'efface par Échap ou clic gauche ; tout redessin (période, toggle, ticker)
+  ou changement d'échelle (zoom, redimensionnement) l'efface au lieu de la reprojeter.
+  **Bleu = hausse, rouge = chute**, étiquette tenue dans le cadre (`clamp`/`centerX`). Le
+  curseur vit dans une couche distincte et n'est pas modifié.
+- **Risque & dynamique** (#33) : deux étages empilés à axe X partagé — chute
+  depuis le plus haut (aire neutre gris/ardoise) et volatilité `RISK_VOL_WINDOW`
+  (ligne d'accent). Le seuil d'anomalie est une pointillée neutre ; **seuls** les
+  passages de volatilité au-dessus et le percentile en anomalie sont rouges.
+  Plage propre (`riskStart`/`riskEnd`), puces `1A`/`5A`/`10A`/`20A`/`MAX`,
+  **10 ans par défaut** : elle est indépendante de la plage du héro. Trois lignes
+  factuelles (chute depuis le plus haut, volatilité et percentile face au CAC 40,
+  12-1 hors dividendes) vivent dans l'info-bulle ⓘ de la barre de période.
+  **Aucun verdict, aucune flèche d'achat ou de vente, aucun vert.**
+
+## Navigation (coquille)
+
+- **Deux rangs, deux sens.** Le **rail gauche** sort de la fiche : Analyse, Mes indices,
+  Screener, Portefeuille, Watchlist, puis **Paramètres en pied** (séparé par un filet — ce
+  n'est pas un espace de consultation). Les **onglets horizontaux** au-dessus du contenu
+  changent de section DANS la fiche : Résumé, Quantitatif, Dividende, Finance,
+  Thèse & Société, Valorisation, Risque & dynamique.
+- **Un espace est une PAGE, pas une couche.** Les cinq espaces sont des vues **sœurs** de
+  l'analyse dans `.app-main` (`.app-view.view-<espace>`), sur lesquelles `x-show` bascule :
+  le rail reste donc visible ET cliquable en permanence, et passer d'un espace à l'autre
+  est un clic. Avant, chaque espace était une modale plein écran (98vw) posée sur la
+  fiche : elle recouvrait le rail, donc il fallait fermer pour changer d'espace. Les
+  **couches secondaires** restent des overlays (zoom de graphe, export, événements, import
+  CSV, jeu de conviction, détails du portefeuille) : ce sont des gestes ponctuels, ils
+  doivent recouvrir et rendre la main en se fermant.
+- **Pas de croix dans une vue** : on ne ferme pas une page. On en change (rail) ou on
+  revient à Analyse ; Échap referme l'espace ouvert (`closeAnySpace`), après la couche du
+  dessus s'il y en a une. **Pas de hash d'URL** pour un espace : `parseHash` départage la
+  fiche et la section, et le bouton retour du navigateur ne quitte pas une vue.
+- **Une vue n'impose ni hauteur ni défilement interne** (plus de `96vh`, plus de barre
+  dans la barre) : c'est le DOCUMENT qui défile, comme pour la fiche. Un seul élément
+  collant par vue s'accroche à `--head-top` — le bandeau du portefeuille, l'en-tête du
+  tableau du screener. Le titre de la vue (`.view-head`) est un titre de page ordinaire :
+  il défile. Corollaire mesuré : `.screen-table-wrap` ne doit créer AUCUN conteneur de
+  défilement (`auto` comme `clip` rattachent le `sticky` de l'en-tête à une boîte qui ne
+  défile jamais, l'en-tête partait alors à −763 px) ; la colonne « Entreprise » reste
+  gelée par son propre `sticky left`. **Trade-off assumé** : sans conteneur, un tableau
+  plus large que la fenêtre fait déborder le DOCUMENT en largeur, donc le défilement
+  horizontal emporte aussi le contenu du rail — d'où son `left: 0` (accroche dans les deux
+  axes), mesuré en e2e : `railX` ne bouge plus d'un pixel pendant un défilement X.
+- **Une vue neuve se lit depuis son titre** : `openSpaceEntry` remet le document en haut
+  (`scrollToTop`) à chaque changement d'espace — `x-show` ne touche pas au défilement, et
+  sans ça on arrivait au milieu de la page suivante (titre à y = −568).
+- **Re-cliquer l'entrée déjà active ne fait rien** (sinon : résultats du screener vidés,
+  onglet du portefeuille retombé sur Résumé, et des requêtes inutiles) ; une vue montée
+  **redimensionne ses tracés** (`resizeViewPlots`), car `responsive: true` n'écoute que
+  `window.resize` — mesuré : hôte 378 px, SVG resté à 710 px.
+- **Le retour dans une vue retrace la fiche** : masquée (`display: none`), elle donne une
+  largeur nulle à Plotly ; `openSpaceEntry("analyse")` appelle donc `scheduleRedraw()`.
+- Le rail est **étiqueté (176 px) à partir de 1280 px** de fenêtre ; en dessous il passe en
+  **icônes seules (68 px)** jusqu'à 900 px, puis en **bandeau horizontal**. Le seuil est
+  calculé : à 1280 px le contenu garde assez de largeur pour deux colonnes de graphes,
+  en dessous un rail étiqueté coûterait plus qu'il n'apporte.
+- Le contenu est **fluide, plafonné à 1560 px** (au lieu de 1100 px figés) : la largeur
+  gagnée fait tenir une colonne de plus, elle n'étire pas les tuiles (plancher 380 px).
+- **La recherche est le rang 1 d'un en-tête collant à deux rangs** (recherche, puis
+  onglets de section collés dessous), dans la colonne Analyse — ni dans le rail (le rail
+  porte les *espaces*, pas l'entrée d'une espace), ni en bandeau global (une vue occupant
+  la colonne, une barre globale n'aurait pas de place à elle). C'est ce rang qui
+  **remplit** ce que la recherche laissait de vide à droite : le champ garde 420 px
+  (au-delà, le regard perd le curseur) et les actions (Analyser, ↻, Retour) occupent la
+  droite. Le bouton de retour est **en tête du groupe calé à droite** : il grandit vers la
+  gauche et ne décale jamais « Analyser ». À l'accueil, le rang ne colle pas et devient un
+  **héros centré** (un seul axe avec l'invite). Sous 900 px, plus rien ne colle et le rang
+  passe sur deux lignes.
+- L'entrée active du rail suit l'espace affiché ; au repos c'est **Analyse**. La marque
+  ramène à l'accueil (aucune fiche, aucun espace, champ de recherche vidé).
+- **Un seul espace affiché à la fois** : `openSpaceEntry` referme les autres avant
+  d'ouvrir. Une modale du dessus cachait celle du dessous ; une vue, elle, s'empilerait
+  visiblement (deux vues affichées, deux entrées actives).
+- **Grille de cartes en `flex-wrap`, sans colonnes.** `.charts-grid` répartit les cartes
+  par rangées (`flex: 1 1 380px`, plancher 380 px, `min-width: 0` pour rétrécir sous
+  390 px de fenêtre). Grid a été écarté pour deux raisons mesurées : un
+  `repeat(3, minmax(0,1fr))` forcé dès 1450 px laissait une colonne morte (443 px sur
+  « Dividende par action » et « Payout », 887 px pour la carte seule de « Retour à
+  l'actionnaire »), et `auto-fit` ne corrige que les groupes dont le nombre de cartes est
+  un multiple du nombre de colonnes — 7 cartes en 3+3+1 laissaient encore 807 px à
+  1440 px, et 4 cartes en 3+1 la même chose. Grid ne sait pas étirer une rangée
+  incomplète ; flex si (la carte orpheline s'étire jusqu'au bord).
+  Ce que décide la **taxonomie** (`config.DIVIDEND_GROUPS` / `QUANT_GROUPS`, champ
+  `wide`), c'est quelles cartes sont pleine largeur **par nature** — « Métriques clés »
+  l'est, parce que ses huit chiffres tiennent sur un rang en pleine largeur et sur trois
+  rangs en tuile étroite. Nuance assumée : le flex étire AUSSI la carte orpheline d'un
+  groupe impair (3+3+1 → la dernière occupe la rangée), ce qui est le prix payé pour
+  supprimer la colonne morte. Ce n'est donc pas `wide` qui rend une carte large, c'est
+  `wide` qui la rend large **même quand elle n'est pas seule sur sa rangée**.
 
 ## Accessibility
 
-- Rail de sections : entrée active marquée (`aria-current`), focus visible, navigation
-  clavier.
+- Rail et onglets : entrée active marquée (`aria-current`), focus visible, navigation
+  clavier. Les libellés des onglets sont toujours rendus (jamais une infobulle seule) ; en
+  rail d'icônes, le `<button>` porte un `aria-label` (le nom de l'espace) en plus du
+  `title` (son explication), donc il reste nommable une fois le libellé visuellement
+  retiré — les infobulles n'existent pas au tactile.
+- **Le rail n'est jamais recouvert** : les espaces sont des vues, pas des couches. Le
+  passage d'un espace à l'autre se fait donc au clic comme au clavier (Tab dans le rail) ;
+  Échap reste le raccourci de retour à Analyse.
 - Fenêtre fixe du graphe héro : flèches ←/→ pour déplacer la fenêtre quand la zone est
   focus, `Shift` pour un pas fin.
 - Contraste assuré sur les fonds colorés (bandes σ, matrice de corrélation).

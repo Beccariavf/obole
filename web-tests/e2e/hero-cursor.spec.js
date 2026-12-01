@@ -56,10 +56,14 @@ async function lastPointX(page) {
 
 test("à l'ouverture, le readout est posé sur le dernier point (aucun survol)", async ({ page }) => {
   await loadHero(page, "RI.PA");
-  // Aucune souris sur le graphe : l'overlay doit déjà afficher le dernier point.
+  // Aucune souris sur le graphe : l'overlay doit afficher le dernier point. Il
+  // est posé après le premier rendu Plotly (WebKit en CI peut le poser une
+  // frame après la trace) : on attend sa présence, sans aucun survol.
+  await expect
+    .poll(() => crosshairX(page), { message: "readout de repos présent sans survol" })
+    .not.toBeNull();
   const cx = await crosshairX(page);
   const lx = await lastPointX(page);
-  expect(cx, "readout de repos présent sans survol").not.toBeNull();
   expect(Math.abs(cx - lx), "posé sur le dernier point").toBeLessThan(2);
   const badge = page.locator(".cursor-overlay .cur-badge");
   await expect(badge, "badge prix·σ visible au repos").toBeVisible();
@@ -146,6 +150,49 @@ test("l'infobulle d'une annotation d'événement reste accessible (hovermode:fal
   } finally {
     if (id != null) await request.delete(`/api/events/${id}`);
   }
+});
+
+// Écarts (px) entre la largeur du conteneur, celle du SVG Plotly et celle de
+// l'overlay du curseur (`viewBox`, donc la projection réellement recalculée).
+async function widthsMismatch(page) {
+  return page.evaluate(() => {
+    const stack = document.querySelector(".chart-stack").getBoundingClientRect().width;
+    const svg = document.querySelector("#chart .main-svg").getBoundingClientRect().width;
+    const vb = Number(
+      (document.querySelector(".cursor-overlay")?.getAttribute("viewBox") || "").split(/\s+/)[2],
+    );
+    const round = (v) => Math.round(v * 10) / 10;
+    return { dSvg: round(Math.abs(svg - stack)), dOverlay: round(Math.abs(vb - stack)) };
+  });
+}
+
+test("le tracé et le curseur suivent une largeur changée sans window.resize", async ({ page }) => {
+  // Au premier tracé d'une fiche, le conteneur peut être mesuré avant que la mise
+  // en page ne soit posée ; sa largeur bouge ensuite sans `window.resize` (que
+  // `responsive: true` seul n'écoute pas). On reproduit ce cas en changeant la
+  // largeur d'un ancêtre : Plotly ET l'overlay doivent se recaler.
+  await loadHero(page, "RI.PA");
+  await expect.poll(async () => (await widthsMismatch(page)).dSvg).toBeLessThanOrEqual(2);
+
+  const initial = await page.evaluate(() => {
+    const stack = document.querySelector(".chart-stack");
+    const w = Math.round(stack.getBoundingClientRect().width);
+    stack.style.width = `${Math.round(w * 0.6)}px`;
+    return w;
+  });
+  await expect.poll(async () => (await widthsMismatch(page)).dSvg, { timeout: 5000 })
+    .toBeLessThanOrEqual(2);
+  await expect.poll(async () => (await widthsMismatch(page)).dOverlay, { timeout: 5000 })
+    .toBeLessThanOrEqual(2);
+
+  // Élargit de nouveau (au-delà de la largeur d'origine, sans toucher la fenêtre).
+  await page.evaluate((w) => {
+    document.querySelector(".chart-stack").style.width = `${w + 120}px`;
+  }, initial);
+  await expect.poll(async () => (await widthsMismatch(page)).dSvg, { timeout: 5000 })
+    .toBeLessThanOrEqual(2);
+  await expect.poll(async () => (await widthsMismatch(page)).dOverlay, { timeout: 5000 })
+    .toBeLessThanOrEqual(2);
 });
 
 test("après zoom, la croix reste alignée sur la souris (échelle réelle)", async ({ page }) => {

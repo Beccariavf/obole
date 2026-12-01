@@ -283,6 +283,8 @@ class ScreenResult:
     ecart_type_pct: float | None = None  # volatilité, %
     pot_5y_pct: float | None = None
     pot_10y_pct: float | None = None
+    pot_5y_source: str | None = None  # "valuation" | "regression" | None
+    pot_10y_source: str | None = None  # "regression" aujourd'hui
     trend_bullish: bool | None = None
 
     # Fondamentaux (None si comptes indisponibles).
@@ -312,6 +314,10 @@ class BasketAnalysis:
     [{ticker, name, distance_sigma, pente, trend} : ScoredValue] pour l'affichage,
     le refresh et la navigation. La tendance MM est calculée sur la série
     synthétique (résumé + KPI).
+
+    `raw_series` est le panier chaîné sur les cours **bruts** (dividendes non
+    réinvestis), même méthode que la série ajustée. Il porte le momentum 12-1 de
+    la section Risque (#33) : la série principale reste en total return.
     """
 
     index_id: int
@@ -322,6 +328,64 @@ class BasketAnalysis:
     indicators: Indicators  # seuls les champs prix sont peuplés
     regression: RegressionResult
     warnings: list[str] = field(default_factory=list)
+    raw_series: pd.Series | None = None
+
+
+# --- Watchlist (#25) ---------------------------------------------------------
+# Une ligne de classement : la valeur suivie + SES deux lectures de marge.
+# `fair_price_source` dit d'où vient le prix juste ("saved" = calculatrice,
+# "regression" = droite de référence) ; `margin_good` porte la polarité couleur
+# (bleu > 0, rouge < 0) pour que le front n'ait aucun seuil à connaître.
+@dataclass(frozen=True)
+class WatchlistRow:
+    """Une valeur suivie, réduite à ses champs de classement.
+
+    Depuis #25.2, la ligne est en **total-return** : `z`, `ecart_type_pct`,
+    `trend_gap_pct`, `pente_pct` et les potentiels viennent de la régression
+    ajustée (dividendes réinvestis) et du dernier cours ajusté ; `price` reste le
+    cours brut et `ref_line` est la ligne ajustée ramenée à son échelle.
+    `safety_margin_pct` est la marge contre le prix juste : enregistré
+    (`fair_price_source="saved"`, `target_yield` propre) ou, à défaut, prix
+    d'entrée à 12 %/an jusqu'à la droite à 5 ans (`fair_price_source="regression"`,
+    `target_yield=12`). Dans ce repli, la marge ne coïncide plus avec l'écart.
+    """
+
+    ticker: str
+    tier: int
+    name: str | None = None
+    sector: str | None = None
+    currency: str | None = None
+    price: float | None = None
+
+    fair_price: float | None = None
+    fair_price_source: str | None = None  # "saved" | "regression" | None
+    target_yield: float | None = None  # objectif de la source (12 par défaut sur la ligne)
+    safety_margin_pct: float | None = None
+    margin_good: bool | None = None
+
+    ref_start: str | None = None  # début EFFECTIF de la fenêtre (ISO)
+    ref_is_default: bool = True  # True = fenêtre 20 ans (aucune référence)
+    ref_line: float | None = None
+    trend_gap_pct: float | None = None
+    z: float | None = None
+    ecart_type_pct: float | None = None
+
+    pente_pct: float | None = None
+    pot_5y_pct: float | None = None
+    pot_10y_pct: float | None = None
+    pot_5y_source: str | None = None  # "valuation" | "regression" | None
+    pot_10y_source: str | None = None  # "regression" aujourd'hui
+    trend_bullish: bool | None = None
+    warnings: list[str] = field(default_factory=list)
+    error: str | None = None
+
+
+@dataclass
+class WatchlistRun:
+    """Résultat d'un classement : lignes triées + horodatage du calcul."""
+
+    generated_at: float
+    rows: list[WatchlistRow] = field(default_factory=list)
 
 
 # --- Import piloté (#23) -----------------------------------------------------

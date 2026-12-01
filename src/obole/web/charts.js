@@ -14,6 +14,10 @@ import { CURSOR_MARGIN_R } from "./cursor.js";
 export const NON_CHART_TYPES = new Set(["cagr", "kpi"]);
 
 export const chartsMixin = {
+  // Exposé à Alpine : la modale watchlist affiche le label/couleur de la
+  // position σ via `scored(r.z, 'distance')`. Sans cette propriété, l'expression
+  // Alpine échouait (« scored is not defined ») et le label restait vide.
+  scored,
   fmt(v) { return v == null ? "—" : Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 }); },
 
   fmtCap(v) {
@@ -44,19 +48,64 @@ export const chartsMixin = {
     return 0;
   },
 
+  // Référence persistée (#25.1) : ne s'applique QUE si la fenêtre visible est
+  // exactement celle de la référence, en prix bruts et synchro. Dans ce cas la
+  // droite affichée est la régression serveur (a, b, σ, start) — même source que
+  // la watchlist — au lieu d'un re-fit sur la série décimée.
+  referenceRegression() {
+    const watch = this.data?.watch;
+    const stats = watch?.ref_stats;
+    const start = watch?.ref?.start;
+    if (!start || !stats) return null;
+    if (stats.a == null || stats.b == null || stats.sigma == null || !stats.start) return null;
+    if (!this.syncRegression || this.withDividends) return null;
+    const idx = this.idxForDate(start);
+    if (idx == null) return null;
+    const [s, e] = this.visibleRange();
+    if (s !== idx || e !== this.maxIdx()) return null;
+    return {
+      a: stats.a,
+      b: stats.b,
+      sigma: stats.sigma,
+      start: stats.start,
+      end: stats.end || this.data.chart.dates[this.maxIdx()],
+    };
+  },
+
   // --- Slider de période à deux poignées -----------------------------------
 
   maxIdx() { return this.data ? this.data.chart.dates.length - 1 : 0; },
 
+  // Index du premier point ≥ une date ISO (`AAAA-MM-JJ`). Les dates du payload
+  // sont ISO : la comparaison lexicographique suffit (pas de parsing Date).
+  // Sert à la fenêtre de confiance (#25), partagée avec la watchlist.
+  idxForDate(iso) {
+    if (!iso || !this.data?.chart?.dates) return null;
+    const dates = this.data.chart.dates;
+    for (let i = 0; i < dates.length; i++) {
+      if (dates[i] >= iso) return i;
+    }
+    return null;
+  },
+
   initRange() {
-    // Plage par défaut : 20 dernières années.
     const dates = this.data.chart.dates;
     const n = dates.length;
-    const cutoff = new Date(dates[n - 1]);
-    cutoff.setFullYear(cutoff.getFullYear() - 20);
-    let i0 = 0;
-    for (let i = 0; i < n; i++) { if (new Date(dates[i]) >= cutoff) { i0 = i; break; } }
-    this.rangeStart = i0;
+    const refStart = this.data?.watch?.ref?.start;
+    const refIdx = refStart ? this.idxForDate(refStart) : null;
+    if (refIdx != null) {
+      // La fiche s'ouvre sur la fenêtre de confiance du titre (#25) : la droite
+      // affichée est celle que l'utilisateur a choisi de suivre. Le slider reste
+      // libre ensuite — c'est le « Prix juste » du Résumé qui fige la référence.
+      this.rangeStart = refIdx;
+    } else {
+      // Plage par défaut : 20 dernières années.
+      const cutoff = new Date(dates[n - 1]);
+      cutoff.setFullYear(cutoff.getFullYear() - 20);
+      let i0 = 0;
+      for (let i = 0; i < n; i++) { if (new Date(dates[i]) >= cutoff) { i0 = i; break; } }
+      this.rangeStart = i0;
+    }
     this.rangeEnd = n - 1;
     // « Fenêtre fixe » : on replie la plage sur winYears (extrémité droite).
     if (this.winLocked) {
@@ -218,9 +267,13 @@ export const chartsMixin = {
   // fenêtre de calcul de la droite : en mode figé, la droite couvre tout
   // l'historique mais on lit le cours/σ à l'extrémité de la sous-période zoomée.
 
-  computeLive(a, b, sigma, t0, allDates, series, obsIdx) {
-    const lastPrice = series[obsIdx] ?? this.data.identity.last_price;
-    const tNow = (new Date(allDates[obsIdx]) - t0) / (365.25 * 864e5);
+  computeLive(a, b, sigma, t0, allDates, series, obsIdx, obsOverride = null) {
+    // `obsOverride` (#25.1) : quand la fenêtre affichée EST la référence, on lit
+    // au dernier cours réel (identité + ref_stats.end) et non au dernier point
+    // décimé — la décimée peut avoir quelques séances de retard.
+    const obsDate = obsOverride?.date ?? allDates[obsIdx];
+    const lastPrice = obsOverride?.price ?? series[obsIdx] ?? this.data.identity.last_price;
+    const tNow = (new Date(obsDate) - t0) / (365.25 * 864e5);
     const z = (Math.log(lastPrice) - (a + b * tNow)) / sigma;
     const perf = (Math.exp(b) - 1) * 100;
     const ecart = (Math.exp(sigma) - 1) * 100;
@@ -299,30 +352,46 @@ export const chartsMixin = {
     // Mode figé (synchro OFF) : règle Obole — droite sur une fenêtre fixe de
     // 20 ans (30 pour les financières) avant aujourd'hui, DIVIDENDES INCLUS.
     // Mode synchro : droite sur la plage visible, série selon la case.
-    const series = (this.syncRegression && !this.withDividends) ? c.price_raw : c.price_adj;
+    // Série AFFICHÉE : brute seulement si synchro active et dividendes décochés.
+    // La règle de mesure (#35) s'y accroche pour sa mention « brut » / « div. réinv. ».
+    const rawSeries = this.syncRegression && !this.withDividends;
+    const series = rawSeries ? c.price_raw : c.price_adj;
+    const refReg = this.referenceRegression();
 
-    let calcStart, calcEnd;
-    if (this.syncRegression) {
-      calcStart = i0;
-      calcEnd = i1;
+    let a, b, sigma, t0;
+    if (refReg) {
+      // Fenêtre = référence persistée : la droite est celle que la watchlist
+      // utilise (régression serveur), pas un re-fit de la série décimée.
+      ({ a, b, sigma } = refReg);
+      t0 = new Date(refReg.start);
     } else {
-      calcEnd = allDates.length - 1;
-      calcStart = this.fixedWindowStart(allDates, calcEnd);
-    }
+      let calcStart, calcEnd;
+      if (this.syncRegression) {
+        calcStart = i0;
+        calcEnd = i1;
+      } else {
+        calcEnd = allDates.length - 1;
+        calcStart = this.fixedWindowStart(allDates, calcEnd);
+      }
 
-    const t0 = new Date(allDates[calcStart]);
-    const times = [], prices = [];
-    for (let i = calcStart; i <= calcEnd; i++) {
-      if (series[i] == null || series[i] <= 0) continue;
-      times.push((new Date(allDates[i]) - t0) / (365.25 * 864e5));
-      prices.push(series[i]);
+      t0 = new Date(allDates[calcStart]);
+      const times = [], prices = [];
+      for (let i = calcStart; i <= calcEnd; i++) {
+        if (series[i] == null || series[i] <= 0) continue;
+        times.push((new Date(allDates[i]) - t0) / (365.25 * 864e5));
+        prices.push(series[i]);
+      }
+      ({ a, b, sigma } = olsLog(times, prices));
     }
-    const { a, b, sigma } = olsLog(times, prices);
 
     // --- Indicateurs lus au dernier point VISIBLE (i1), sur la droite ----
     // calculée ci-dessus. En mode figé, la droite est sur la fenêtre 20/30 ans
     // mais on observe le bout de la sous-période zoomée (exploration détaillée).
-    this.computeLive(a, b, sigma, t0, allDates, series, i1);
+    // Vue référence : on lit au dernier cours réel (identité + ref_stats.end).
+    const obs = refReg
+      ? { price: this.data.identity.last_price, date: refReg.end }
+      : null;
+    this.computeLive(a, b, sigma, t0, allDates, series, i1, obs);
 
     // β (amplitude) & ρ (solidité) A~B : recalculés sur la fenêtre VISIBLE [i0, i1]
     // (et non calcStart/calcEnd), pour suivre ce qu'on regarde. Ratio uniquement.
@@ -474,14 +543,59 @@ export const chartsMixin = {
       this._cursorGeom = {
         xs, xms: xs.map((d) => Date.parse(d)),
         sigma, ccy, line, up1, lo1, up2, lo2, ys,
+        // Série affichée (brute ou ajustée) : lue par la règle de mesure (#35).
+        // Un ratio n'a pas de dividendes : sa série est la série brute affichée.
+        raw: rawSeries || this.isRatio(),
       };
       this._setupCursor();
+      // Règle de mesure A→B (#35) : même point d'ancrage que le curseur, et
+      // chaque redessin efface la mesure (elle n'est jamais reprojetée).
+      this._setupMeasure();
+      // Largeur provisoire : à l'ouverture d'une fiche (accueil → fiche, rail,
+      // en-tête collant, barre de défilement), le conteneur est mesuré avant que
+      // la mise en page ne soit posée, puis sa largeur change SANS `window.resize`
+      // — et `responsive: true` n'écoute que ce dernier. On observe donc le nœud.
+      this._heroObserve(document.getElementById("chart"));
     });
+  },
+
+  // Un seul observateur pour le héro, rebranché si `#chart` est recréé par
+  // `x-if` (nouvelle fiche). Jamais empilé : `_heroObsNode` garde le nœud courant.
+  _heroObserve(node) {
+    if (typeof ResizeObserver === "undefined" || !node) return;
+    if (this._heroObs && this._heroObsNode === node) return;
+    if (this._heroObs) this._heroObs.disconnect();
+    // Référence = largeur RÉELLEMENT tracée, pas celle du conteneur : si la mise
+    // en page a bougé pendant le `Plotly.react` asynchrone, le premier rappel de
+    // l'observateur (émis à `observe`) doit encore déclencher le redimensionnement.
+    let lastW = node._fullLayout?.width || node.clientWidth;
+    this._heroObs = new ResizeObserver((entries) => {
+      const w = entries?.[0]?.target?.clientWidth || 0;
+      if (!w || Math.abs(w - lastW) < 1) return; // anti-boucle
+      lastW = w;
+      const run = () => {
+        try {
+          // Puis reprojeter l'overlay : `plotly_relayout` seul ne garantit pas
+          // d'être émis, et la géométrie du curseur doit suivre la même largeur.
+          Promise.resolve(Plotly.Plots.resize(node))
+            .then(() => this._setupCursor())
+            .catch(() => {
+              /* tracé purgé entre-temps (rejet asynchrone de Plotly) */
+            });
+        } catch {
+          /* tracé purgé entre-temps */
+        }
+      };
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+      else run();
+    });
+    this._heroObsNode = node;
+    this._heroObs.observe(node);
   },
 
   // --- Sections analytiques : blocs thématiques. Chaque carte porte un `type`
   //     qui pilote le rendu (combo bar+ligne, multi-séries + seuils, barres,
-  //     courbe longue…) et une `section` qui la rattache à une entrée du rail
+  //     courbe longue…) et une `section` qui la rattache à un onglet
   //     (`sections.js`). La fiche n'affiche qu'une section à la fois : le
   //     filtrage ci-dessous ne renvoie que les blocs de la section active.
 
@@ -512,9 +626,9 @@ export const chartsMixin = {
   },
 
   // Une section a-t-elle du contenu pour la fiche affichée ? Sert à désactiver
-  // les entrées du rail qui n'ont rien à montrer (un ratio/indice n'a pas de
+  // les onglets qui n'ont rien à montrer (un ratio/indice n'a pas de
   // comptes : Quantitatif, Dividende, Finance seraient vides). Avant le
-  // chargement (`data` null), le rail reste complet : on ne sait pas encore.
+  // chargement (`data` null), la barre reste complète : on ne sait pas encore.
   sectionAvailable(id) {
     if (!this.data) return true;
     if (id === "resume") return true;
@@ -526,6 +640,11 @@ export const chartsMixin = {
     if (id === "valorisation") {
       if (typeof this.valuationAvailable === "function" && this.valuationAvailable()) return true;
       return typeof this.valuationGroups === "function" && this.valuationGroups().length > 0;
+    }
+    // Risque & dynamique : le payload porte ses séries précalculées (une action
+    // ou un panier ; un ratio n'en a pas).
+    if (id === "risque") {
+      return typeof this.riskAvailable === "function" && this.riskAvailable();
     }
     return this._groupsFor(id).length > 0;
   },

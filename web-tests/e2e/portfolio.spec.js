@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { defiler } from "./defilement.js";
 
 // Espace Portefeuille (#17.0/#17.1) : le bouton ouvre la modale, les onglets
 // horizontaux pilotent les sections, la saisie recalcule une position brute, et
@@ -72,7 +73,7 @@ test("portefeuille : bandeau de contexte unique (périmètre · période · benc
   await routeEmptyPortfolio(page);
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
 
   // UN SEUL bandeau de contexte dans tout l'espace.
   const context = page.locator(".pf-context");
@@ -146,7 +147,7 @@ test("portefeuille : le bandeau de contexte reste visible pendant le défilement
   for (const kind of ["transactions", "dividends", "positions"]) {
     await page.route(`**/api/portfolio/${kind}**`, (route) => route.fulfill({ json: [] }));
   }
-  // Un résumé long (Top/Flop remplis) rend `.pf-main` réellement défilable.
+  // Un résumé long (Top/Flop remplis) rend la VUE réellement défilable.
   const long = {
     dates: [], period: "1a", period_start: null,
     benchmark: { key: "world", ticker: "CW8.PA", label: "MSCI World" },
@@ -158,24 +159,28 @@ test("portefeuille : le bandeau de contexte reste visible pendant le défilement
   await routeEmptyPortfolio(page, long);
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
   const context = page.locator(".pf-context");
   await expect(context).toBeVisible();
   expect(await context.evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
 
-  // Défilement RÉEL de la zone principale : le bandeau ne bouge pas d'un pixel,
-  // et reste visible en haut de la modale (sinon le contexte se perd en bas
-  // d'un long tableau).
-  const before = await context.boundingBox();
-  const main = page.locator(".pf-main");
-  const scrollable = await main.evaluate((el) => el.scrollHeight > el.clientHeight + 20);
-  if (scrollable) {
-    await main.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-    await page.waitForTimeout(120);
-  }
-  const after = await context.boundingBox();
+  // Défilement RÉEL : dans une vue, c'est le DOCUMENT qui défile (plus de
+  // `.pf-main` à hauteur imposée). Le bandeau se décolle de sa position de flux
+  // puis s'accroche à `--head-top` : il ne bouge plus d'un pixel ensuite, sinon
+  // le contexte se perd en bas d'un long tableau.
+  // Défilement déterministe et attente sur condition (voir defilement.js) :
+  // en CI WebKit, molette et 200 ms fixes ne suffisaient pas.
+  await defiler(page, 700);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const colle = await context.boundingBox();
+  await defiler(page, 400);
+  const encore = await context.boundingBox();
   await expect(context).toBeVisible();
-  expect(Math.round(after.y), "bandeau ancré malgré le défilement").toBe(Math.round(before.y));
+  expect(Math.round(encore.y), "bandeau accroché au défilement").toBe(Math.round(colle.y));
+  expect(
+    Math.abs(Math.round(colle.y) - 16),
+    "accroché à la même hauteur que le rail (--head-top)",
+  ).toBeLessThanOrEqual(1);
 });
 
 test("portefeuille : bouton, onglets et saisie d'une position (décimales)", async ({ page }) => {
@@ -224,28 +229,36 @@ test("portefeuille : bouton, onglets et saisie d'une position (décimales)", asy
 
   await page.goto("/");
 
-  // Le bouton est bien placé entre « Screener » et « ⚙ Paramètres ».
-  const bar = page.locator(".searchbar .btn.ghost");
-  const labels = await bar.evaluateAll((els) => els.map((e) => e.textContent.trim()));
-  const iScreener = labels.indexOf("Screener");
-  const iPortfolio = labels.indexOf("Portefeuille");
-  const iSettings = labels.indexOf("⚙ Paramètres");
-  expect(iPortfolio).toBeGreaterThan(iScreener);
-  expect(iPortfolio).toBeLessThan(iSettings);
+  // Le rail porte les espaces dans l'ordre validé : Paramètres vient en pied,
+  // après Watchlist. La barre de recherche, elle, ne porte plus AUCUN espace.
+  const railIds = await page
+    .locator(".app-rail-btn")
+    .evaluateAll((els) => els.map((e) => e.dataset.space));
+  expect(railIds).toEqual(["analyse", "indices", "screener", "portfolio", "watchlist", "settings"]);
+  await expect(page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" })).toHaveCount(0);
 
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
-  await expect(page.locator(".modal.modal-portfolio h3", { hasText: "Portefeuille" })).toBeVisible();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
+  await expect(page.locator(".app-view.view-portfolio .view-head h3", { hasText: "Portefeuille" })).toBeVisible();
 
-  // L'espace portefeuille est PLEIN ÉCRAN (fiche 00-socle) : la règle CSS
-  // `.modal.modal-portfolio` doit s'appliquer, sinon la modale retombe sur le
-  // `.modal` de base (600px / 80vh) et l'onglet Positions devient illisible.
-  const modal = page.locator(".modal.modal-portfolio");
+  // L'espace portefeuille est une PAGE de la coquille : elle occupe TOUTE la
+  // colonne de contenu (`.app-main`) et le rail reste visible à sa gauche. Une
+  // couche plein écran recouvrirait le rail — c'est précisément ce que la vue
+  // supprime.
+  const modal = page.locator(".app-view.view-portfolio");
   const box = await modal.boundingBox();
-  const vw = await page.evaluate(() => window.innerWidth);
-  const vh = await page.evaluate(() => window.innerHeight);
-  expect(box, "modale portefeuille mesurable").not.toBeNull();
-  expect(box.width, "largeur plein écran").toBeGreaterThan(vw * 0.9);
-  expect(box.height, "hauteur plein écran").toBeGreaterThan(vh * 0.9);
+  const mainBox = await page.locator(".app-main").boundingBox();
+  const railBox = await page.locator(".app-rail").boundingBox();
+  expect(box, "vue portefeuille mesurable").not.toBeNull();
+  expect(box.width, "la vue occupe la colonne de contenu").toBeGreaterThanOrEqual(
+    mainBox.width - 1,
+  );
+  expect(railBox, "rail visible").not.toBeNull();
+  expect(
+    box.x,
+    "la vue commence à droite du rail",
+  ).toBeGreaterThanOrEqual(railBox.x + railBox.width - 1);
+  // Et le rail reste cliquable : c'est lui qui commande le changement d'espace.
+  await expect(page.locator(".app-rail-btn[data-space='analyse']")).toBeVisible();
 
   // Onglets horizontaux : 5 sections, « Résumé » active par défaut (#17.1).
   const tabs = page.locator(".pf-tabs .pf-tab");
@@ -342,7 +355,7 @@ test("portefeuille : changer de contexte ne recharge QUE la section visible", as
   });
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
   await expect(page.locator(".pf-context")).toBeVisible();
 
   // Sur l'onglet Risque, changer de COMPTE ne relance que le risque.
@@ -384,7 +397,7 @@ test("portefeuille : la période choisie survit à un rechargement de page", asy
   await routeEmptyPortfolio(page);
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
   const context = page.locator(".pf-context");
   await expect(context.locator(".period-chip.active")).toHaveText("1A");
 
@@ -396,7 +409,7 @@ test("portefeuille : la période choisie survit à un rechargement de page", asy
   // … et un rechargement complet de la page réapplique 3A (plus de retour à 1A
   // pendant que le benchmark, lui, restait mémorisé).
   await page.reload();
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
   await expect(page.locator(".pf-context .period-chip.active")).toHaveText("3A");
 });
 
@@ -408,7 +421,7 @@ test("portefeuille : la bascule Transaction/Dividende change le formulaire", asy
   await routeEmptyPortfolio(page);
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
   // Le Résumé est la page d'accueil : on bascule sur « Positions » (saisie).
   await page.locator(".pf-tabs .pf-tab[data-pf-section='positions']").click();
   const saisie = page.locator(".pf-saisie");
@@ -443,13 +456,13 @@ test("portefeuille : revenir à « Tous les comptes » recharge sans 422", async
   await routeEmptyPortfolio(page);
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
-  await expect(page.locator(".modal.modal-portfolio .idx-head h3")).toBeVisible();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
+  await expect(page.locator(".app-view.view-portfolio .view-head h3")).toBeVisible();
 
   const selector = page.locator(".pf-context .pf-account-select");
   await selector.selectOption("1"); // compte précis
   await selector.selectOption(""); // retour à « Tous les comptes »
-  await expect(page.locator(".modal.modal-portfolio")).toBeVisible();
+  await expect(page.locator(".app-view.view-portfolio")).toBeVisible();
 
   // Aucune requête ne doit porter `account_id=null` (ou "null").
   expect(requests.some((u) => /account_id=(null|%22null%22)/.test(u))).toBe(false);
@@ -511,7 +524,7 @@ test("portefeuille : le Résumé trace la performance et s'agrandit en plein éc
   });
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
 
   // L'onglet par défaut est « Résumé » (page d'accueil du portefeuille).
   await expect(page.locator(".pf-tabs .pf-tab.active")).toHaveAttribute("data-pf-section", "resume");
@@ -551,6 +564,18 @@ test("portefeuille : le Résumé trace la performance et s'agrandit en plein éc
       };
     });
 
+  // Premier rendu : la carte peut encore prendre sa largeur (polices, grille)
+  // quand Plotly trace ; c'est le ResizeObserver qui recentre. On attend donc
+  // que le donut SOIT centré (délai borné), puis on fige la mesure de départ.
+  await expect
+    .poll(
+      async () => {
+        const g = await donutGeom();
+        return Math.abs(g.dx) <= 2 && Math.abs(g.dy) <= 2 && g.svgW <= g.donutW + 1;
+      },
+      { message: "donut centré au premier rendu", timeout: 5000 },
+    )
+    .toBe(true);
   const before = await donutGeom();
   expect(Math.abs(before.dx), "donut centré horizontalement").toBeLessThanOrEqual(2);
   expect(Math.abs(before.dy), "donut centré verticalement").toBeLessThanOrEqual(2);
@@ -680,7 +705,7 @@ test("portefeuille : la section Risque trace le drawdown et la matrice de corré
   );
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
   await page.locator(".pf-tabs .pf-tab[data-pf-section='risque']").click();
 
   // Bandeau de contexte unique + courbe drawdown + matrice (≥ 2 lignes → heatmap).
@@ -742,7 +767,7 @@ test("portefeuille : le bandeau Risque porte le sélecteur de périmètre (#17.3
   await page.route("**/api/portfolio/risk**", (route) => route.fulfill({ json: risk }));
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
   await page.locator(".pf-tabs .pf-tab[data-pf-section='risque']").click();
 
   // Choisir une étiquette DANS le bandeau de contexte re-scope le risque.
@@ -801,7 +826,7 @@ test("portefeuille : test de corrélation d'un ticker candidat (#17.3)", async (
   );
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
   await page.locator(".pf-tabs .pf-tab[data-pf-section='risque']").click();
 
   // Recherche par NOM : taper un nom affiche des suggestions de tickers.
@@ -891,7 +916,7 @@ test("portefeuille : étiqueter une position crée un portefeuille virtuel (#17.
   );
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
   await page.locator(".pf-tabs .pf-tab[data-pf-section='positions']").click();
 
   // Créer un compte + saisir un achat AVEC étiquette.
@@ -1053,7 +1078,7 @@ test("performance : donut, stats pondérées, mensuels et contribution (#17.4)",
 
   await routePerformance(page);
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
 
   // La Performance est toujours demandée en période MAX (choix produit figé).
   const perfReq = page.waitForRequest(
@@ -1138,7 +1163,7 @@ test("performance : clic ligne -> détail + sélection d'un point d'entrée (#17
 
   await routePerformance(page);
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
   await page.locator(".pf-tabs .pf-tab", { hasText: "Performance" }).click();
 
   // Clic sur une ligne du grand tableau -> fenêtre de détail + graphe tracé.
@@ -1264,7 +1289,7 @@ test("portefeuille : Dividende — TTM par défaut + sélecteur d'année (#17.5)
   }));
 
   await page.goto("/");
-  await page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" }).click();
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
   await page.locator(".pf-tabs .pf-tab[data-pf-section='dividende']").click();
 
   // DEUX contrôles seulement : la chip TTM et le sélecteur d'année. Une chip par

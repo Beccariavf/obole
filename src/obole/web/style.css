@@ -11,9 +11,13 @@
   --neutral: #6B7280;
   --text: #111827;
   --text-soft: #6B7280;
-  /* Teinte « terre de sienne » : série Dividende/Action de la calculatrice de
-     prix juste. Miroir du token `C.brown` de theme.js (charte centralisée). */
+  /* Teinte « terre de sienne » : indice de consensus de la calculatrice de prix
+     juste. Miroir du token `C.brown` de theme.js (charte centralisée). */
   --brown: #B45309;
+  /* Graphe « Prix et valorisation » (#34) : ambre de la valorisation et vert de
+     catégorie du dividende. Miroirs des tokens `C.valo` et `C.teal`. */
+  --valo: #D97706;
+  --teal: #0D9488;
   --radius: 14px;
   --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 16px rgba(16, 24, 40, .04);
   /* Texte posé SUR un aplat `--accent` (chips actives, boutons pleins) : un
@@ -23,6 +27,22 @@
      hériter de `currentColor`, donc la teinte vit ici, dans la couche de
      tokens, et non dans les règles de composant. */
   --chevron-soft: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236B7280' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  /* Géométrie de l'en-tête collant de l'espace Analyse. Une seule vérité :
+     TOUT ce qui doit passer sous l'en-tête se place à partir de ces valeurs,
+     jamais d'un nombre recopié. `--head-top` est aussi le `top` du rail.
+     `--head-h` est la hauteur TOTALE de l'en-tête à deux rangs : c'est elle que
+     consomment le plan de thèse, la barre markdown, la poignée du plan et les
+     ancres internes (`scroll-margin-top`). */
+  --head-top: 16px;
+  --search-h: 41px;
+  --head-gap: 10px;
+  /* Hauteur du rang d'onglets. Mesurée (10 px de padding vertical + 2 px de
+     soulignement + libellé) : elle ne suit pas le contenu, donc elle est à
+     revérifier si `.section-tab` change de padding ou passe sur deux rangs
+     (`.section-tabs` est en `flex-wrap`). Le e2e `entete.spec.js` compare la
+     valeur calculée à celle du CSS pour que la dérive se voie. */
+  --tabs-h: 39px;
+  --head-h: calc(var(--head-top) + var(--search-h) + var(--head-gap) + var(--tabs-h));
 }
 
 * { box-sizing: border-box; }
@@ -45,67 +65,161 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.wrap { max-width: 1100px; margin: 0 auto; padding: 28px 24px 80px; }
+.wrap { max-width: 1560px; margin: 0 auto; padding: 20px 24px 80px; }
 
-/* « Breakout » ciblé (section Valorisation, partie 1) : la section déborde de son
-   conteneur pour étaler le graphe du prix juste (~1120px au lieu de 942px), SANS
-   toucher .wrap ni les autres sections. Le débordement est CALCULÉ et borné :
-   -max(0px, min(180px, (100vw - 1100px)/2 - 24px)). Sur écran étroit (≤ ~1148px)
-   la marge dispo est nulle -> débordement 0 (rendu normal, aucun scroll). */
-.section-breakout {
-  margin-right: calc(-1 * max(0px, min(180px, (100vw - 1100px) / 2 - 24px)));
+/* --- Coquille de navigation ------------------------------------------------
+   Deux rangs de navigation, deux sens distincts :
+   - le rail (`.app-rail`) sort de la fiche : indices, screener, portefeuille,
+     watchlist, paramètres. Il est sticky et toujours visible ;
+   - les onglets (`.section-tabs`) changent de section DANS la fiche.
+
+   Largeurs : le rail est étiqueté (176 px) dès 1280 px de fenêtre, parce que
+   c'est à partir de là que le contenu garde sa largeur utile (1280 − 176 − 48
+   = 1056 px, soit deux colonnes de graphes comme avant). En dessous, un rail
+   étiqueté volerait au contenu plus qu'il n'apporterait : il passe en icônes
+   (68 px) de 900 à 1279 px, puis en bandeau horizontal sous 900 px. */
+.app-shell {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.app-main { min-width: 0; }
+
+.app-rail {
+  /* `left: 0` en plus de `top` : un tableau large fait déborder la page en
+     LARGEUR (le wrapper ne défile pas, sinon l'en-tête de tableau ne collerait
+     plus), et un défilement horizontal emportait le rail hors de l'écran
+     (mesuré : x 24 → −41 px à 1024 px de fenêtre). L'accroche horizontale le
+     garde à portée de clic dans les deux axes. */
+  position: sticky; top: var(--head-top); left: 0;
+  display: flex; flex-direction: column; align-items: stretch;
+  gap: 4px; padding: 10px 8px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  max-height: calc(100vh - 32px);
+  /* Une fenêtre courte ne doit pas rogner le pied de rail (Paramètres) : le rail
+     défile sur lui-même plutôt que de laisser ses dernières entrées hors carte. */
+  overflow-y: auto;
+}
+.app-brand {
+  border: none; background: none; cursor: pointer; padding: 4px 6px 10px;
+  font-weight: 700; font-size: 17px; letter-spacing: -.02em; color: var(--text);
+  text-align: center;
+}
+.app-brand-accent { color: var(--accent); }
+.app-brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+
+.app-rail-nav { display: flex; flex-direction: column; gap: 2px; }
+/* Pied de rail : Paramètres n'est pas un espace de consultation, il est séparé
+   du groupe par un filet et poussé en bas. */
+.app-rail-foot {
+  display: flex; flex-direction: column; gap: 2px;
+  margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border);
+}
+.app-rail-btn {
+  position: relative;
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; width: 100%;
+  border: none; border-radius: 10px; cursor: pointer;
+  background: transparent; color: var(--text-soft);
+  font-size: 13.5px; font-weight: 500; font-family: inherit; text-align: left;
+  transition: background .15s, color .15s;
+}
+.app-rail-btn:hover { background: var(--bg); color: var(--text); }
+.app-rail-btn.active { background: var(--good-bg); color: var(--accent); }
+.app-rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app-rail-ico { display: flex; flex: 0 0 21px; width: 21px; height: 21px; }
+.app-rail-ico svg { width: 100%; height: 100%; }
+.app-rail-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Sous 1280 px : icônes seules. Le libellé, retiré du flux visuel, reste
+   l'infobulle (`title`) et l'intitulé accessible (`aria-label` porte le nom). */
+@media (max-width: 1279px) {
+  .app-shell { grid-template-columns: 68px minmax(0, 1fr); }
+  .app-rail { padding: 10px 6px; align-items: center; }
+  .app-brand { padding: 4px 0 10px; font-size: 15px; }
+  .app-rail-btn { justify-content: center; padding: 10px 0; }
+  .app-rail-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .app-rail-foot { align-items: center; width: 100%; }
+}
+@media (max-width: 899px) {
+  /* Bandeau horizontal : le rail n'a plus la place d'être une colonne. */
+  .app-shell { display: flex; flex-direction: column; gap: 14px; }
+  .app-rail {
+    position: static; flex-direction: row; align-items: center; gap: 6px;
+    max-height: none; padding: 8px 10px; width: 100%;
+    overflow-x: auto;
+  }
+  .app-brand { padding: 0 8px 0 2px; }
+  .app-rail-nav, .app-rail-foot {
+    flex-direction: row; gap: 4px; margin-top: 0; padding-top: 0;
+    border-top: none; padding-left: 8px; border-left: 1px solid var(--border);
+  }
+  .app-rail-btn { width: auto; }
 }
 
-/* --- Fiche entreprise : rail de sections + contenu ------------------------- */
-/* La fiche n'affiche qu'UNE section à la fois. Le rail est un ruban vertical
-   d'icônes compact ; le libellé n'apparaît qu'au survol (infobulle), ce qui
-   évite de consommer de la largeur horizontale. */
+/* --- Onglets de section (dans la fiche) ------------------------------------
+   Rang 2 de l'en-tête : ils collent SOUS la recherche, à une hauteur calculée
+   depuis la géométrie du rang (`--search-h`), pas depuis un nombre nu. Comme la
+   recherche, ils sont opaques et passent au-dessus du contenu. */
+.section-tabs {
+  position: sticky;
+  top: calc(var(--head-top) + var(--search-h) + var(--head-gap));
+  z-index: 14;
+  display: flex; flex-wrap: wrap; gap: 2px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  margin: 4px 0 18px;
+}
+.section-tab {
+  position: relative;
+  display: flex; align-items: center; gap: 7px;
+  padding: 10px 14px; margin-bottom: -1px;
+  border: none; border-bottom: 2px solid transparent; background: none;
+  font-family: inherit; font-size: 13.5px; font-weight: 500;
+  color: var(--text-soft); cursor: pointer;
+  transition: color .12s;
+}
+.section-tab:hover { color: var(--text); }
+.section-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.section-tab.disabled { opacity: .38; cursor: not-allowed; }
+.section-tab.disabled:hover { color: var(--text-soft); }
+.section-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.section-tab-ico { display: flex; width: 17px; height: 17px; }
+.section-tab-ico svg { width: 100%; height: 100%; }
+.section-tab-label { white-space: nowrap; }
+.section-tab-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent); flex: 0 0 6px;
+}
+@media (max-width: 720px) {
+  /* Les icônes se retirent avant les libellés : c'est le sens des onglets. */
+  .section-tab-ico { display: none; }
+  .section-tab { padding: 9px 10px; font-size: 13px; }
+}
+
+/* Le « breakout » de la section Valorisation a disparu avec son motif : il
+   élargissait la section de 180 px pour étaler le graphe du prix juste, mais le
+   contenu est désormais déjà étalé (1560 px) à la largeur où il s'appliquait.
+   Garder la marge aurait produit un débordement nul partout, c'est-à-dire un
+   réglage mort. La section garde donc la largeur de sa colonne. */
+
+/* --- Fiche entreprise : contenu (les onglets portent la navigation) -------- */
+/* La fiche n'affiche qu'UNE section à la fois. Depuis la coquille de
+   navigation, le choix de section vit dans la barre d'onglets (`.section-tabs`)
+   au-dessus du contenu : ce bloc ne garde que la mise en page de la colonne. */
 .fiche-layout { display: flex; gap: 20px; align-items: flex-start; }
 .fiche-main { flex: 1; min-width: 0; }
 
-.rail {
-  position: sticky; top: 16px;
-  width: 56px; flex: 0 0 56px;
-  display: flex; flex-direction: column; align-items: center;
-  gap: 4px; padding: 10px 0;
-  background: var(--card); border: 1px solid var(--border);
-  border-radius: var(--radius); box-shadow: var(--shadow);
-}
-.rail-nav { display: flex; flex-direction: column; gap: 4px; }
-.rail-btn {
-  position: relative; width: 40px; height: 40px;
-  display: flex; align-items: center; justify-content: center;
-  border: none; border-radius: 10px; cursor: pointer;
-  background: transparent; color: var(--text-soft);
-  transition: background .15s, color .15s;
-}
-.rail-btn:hover { background: var(--bg); color: var(--text); }
-.rail-btn.active { background: var(--good-bg); color: var(--accent); }
-.rail-btn.disabled { opacity: .32; cursor: not-allowed; }
-.rail-btn.disabled:hover { background: transparent; color: var(--text-soft); }
-.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.rail-ico { display: flex; width: 21px; height: 21px; }
-.rail-ico svg { width: 100%; height: 100%; }
-/* Pastille d'existence (#21) : signale qu'une thèse est enregistrée pour ce
-   titre, sans ouvrir la section. Coin supérieur droit, couleur d'accent. */
-.rail-dot {
-  position: absolute; top: 6px; right: 6px;
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--accent); border: 1.5px solid var(--card);
-}
-/* Infobulle : libellé au survol / focus clavier, sans occuper de place. */
-.rail-tip {
-  position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%);
-  background: var(--text); color: #fff; font-size: 12px; font-weight: 500;
-  padding: 5px 10px; border-radius: 8px; white-space: nowrap;
-  opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 30;
-  box-shadow: var(--shadow);
-}
-.rail-btn:hover .rail-tip, .rail-btn:focus-visible .rail-tip { opacity: 1; }
-
 /* --- Espace Portefeuille (#17.0) ------------------------------------------- */
-/* Espace distinct (modale plein écran) avec onglets horizontaux internes. */
-.pf-main { flex: 1; min-width: 0; overflow-y: auto; }
+/* Vue de la coquille (plus une modale) avec onglets horizontaux internes. Le
+   document défile : `.pf-main` n'impose plus de scrollbar, sinon deux barres se
+   disputeraient la même hauteur. */
+.pf-main { flex: 1; min-width: 0; }
 
 /* Onglets horizontaux : remplacent le rail vertical (libellés lisibles). */
 .pf-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; flex-shrink: 0; }
@@ -137,7 +251,9 @@ body {
 .pf-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 
 /* Carte vedette « Positions » : le résultat mis en avant. */
-.pf-feature { border-color: #BFDBFE; background: linear-gradient(180deg, #F8FAFF, #fff); }
+/* Spécificité `.idx-cat.pf-feature` (0,2,0) : la surface blanche commune de
+   `.idx-cat` est déclarée plus bas ; sans ce poids, elle écraserait le dégradé. */
+.idx-cat.pf-feature { border-color: #BFDBFE; background: linear-gradient(180deg, #F8FAFF, #fff); }
 
 .pf-account-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .pf-account-row .search-input { max-width: 260px; }
@@ -235,13 +351,13 @@ body {
 .pf-risk-controls { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* --- Bandeau de CONTEXTE unique du portefeuille -----------------------------
    Périmètre · Période · Benchmark : SEUL endroit où vivent ces contrôles.
-   Collant en haut de `.pf-main` pour rester lisible pendant le défilement
-   d'un long tableau. Les groupes apparaissent selon les capacités de la
-   section (`SECTIONS_CONTROLS`) : un contrôle sans objet n'est pas rendu.
-   Trois hauteurs n'existaient avant (chips 26 px, selects 44 px, boutons 34 px) :
-   une seule désormais, 34 px, pour tous les contrôles du bandeau. */
+   Collant à la même hauteur que le rail (`--head-top`) pour rester lisible
+   pendant le défilement d'un long tableau. Les groupes apparaissent selon les
+   capacités de la section (`SECTIONS_CONTROLS`) : un contrôle sans objet n'est
+   pas rendu. Trois hauteurs n'existaient avant (chips 26 px, selects 44 px,
+   boutons 34 px) : une seule désormais, 34 px, pour tous les contrôles. */
 .pf-context {
-  position: sticky; top: 0; z-index: 6;
+  position: sticky; top: var(--head-top); z-index: 6;
   display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap;
   padding: 10px 16px; margin-bottom: 14px;
   background: var(--card); border: 1px solid var(--border);
@@ -496,21 +612,77 @@ select.pf-ctl {
   .pf-ctl { flex: 1 1 auto; }
 }
 
-/* --- Barre de recherche --- */
+/* --- Barre de recherche : rang 1 de l'en-tête de l'espace Analyse ----------
+   Elle COLLE (elle flottait : elle disparaissait au défilement alors que le
+   rail, moins sollicité, restait fixe). Le champ garde sa largeur de saisie
+   (420 px) et le reste du rang appartient aux actions : c'est ce qui remplit
+   les ~400 px de vide qui s'allongeaient à droite du champ.
+   `is-hero` : à l'accueil il n'y a rien à coller (et un héros collé en haut de
+   page n'en serait plus un) — le rang redevient un bloc statique centré. */
 .searchbar {
+  position: sticky; top: var(--head-top); z-index: 15;
   display: flex; gap: 10px; align-items: center;
-  margin-bottom: 28px;
+  min-height: calc(var(--search-h) + var(--head-gap));
+  /* Le joint entre les deux rangs est dans la BOÎTE du rang (`padding`) et non
+     dans une marge : une marge n'est pas peinte, et les titres de cartes
+     défilaient dans les 10 px de `--head-gap` (mesuré : `elementFromPoint` y
+     renvoyait un `H3`). Le `padding` garde le rang opaque jusqu'au rang suivant.
+     La hauteur totale du rang reste `--search-h + --head-gap`, ce dont dépend le
+     `top` des onglets. */
+  padding: 0 0 var(--head-gap); margin: 0;
+  background: var(--bg);
 }
-.searchbar .logo { font-weight: 700; font-size: 20px; letter-spacing: -.02em; }
-.searchbar .logo span { color: var(--accent); }
-.search-wrap { position: relative; flex: 1; max-width: 420px; }
+/* `min-width: 260px` : un libellé de retour long écrasait le champ jusqu'à
+   203 px (mesuré à 960 px), donc sous la largeur où le placeholder tient. Le
+   plancher protège la saisie ; c'est l'argument inverse de celui du 420 px. */
+.search-wrap { position: relative; flex: 0 1 420px; min-width: 260px; }
 .search-input {
-  width: 100%;
+  width: 100%; height: var(--search-h);
   padding: 11px 16px; border: 1px solid var(--border); border-radius: 10px;
   background: var(--card); font-size: 15px; outline: none;
   transition: border-color .15s, box-shadow .15s;
 }
 .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--good-bg); }
+
+/* Actions du rang, calées à droite. Le groupe étant aligné sur le bord droit et
+   l'action principale étant la DERNIÈRE, sa position ne dépend d'aucun voisin :
+   les deux actions conditionnelles (retour, ↻) sont en tête et font grandir le
+   groupe vers la gauche. Mesuré : « Analyser » restait à 1264 px chargé et à
+   1321 px en chargement tant que « ↻ » venait après lui. Aucune largeur morte
+   n'est réservée à droite. */
+.search-actions {
+  display: flex; align-items: center; gap: 10px;
+  margin-left: auto; flex: 0 0 auto;
+}
+
+/* Accueil : un seul axe de centrage. Avant, le champ restait collé à gauche
+   pendant que l'invite `.empty` était centrée — deux axes pour une même page.
+   La classe s'éteint dès `loading` : `load()` remet `data = null`, donc la
+   garder jusqu'à la fiche ferait REBONDIR le champ au centre à chaque
+   rechargement (mesuré : « Analyser » passait de 1321 à 823 px), ce qui est
+   pire que le saut unique de l'aller. */
+.searchbar.is-hero {
+  position: static;
+  flex-direction: column; align-items: center; gap: 12px;
+  padding: 0; margin: 72px 0 0;
+}
+.searchbar.is-hero .search-wrap { flex: 0 0 auto; width: 100%; max-width: 420px; min-width: 0; }
+.searchbar.is-hero .search-actions { margin-left: 0; }
+.searchbar.is-hero .search-actions .btn { min-width: 160px; justify-content: center; }
+
+/* Repli mobile — APRÈS les règles de base, sinon `position: static` perdrait à
+   spécificité égale et le rang resterait collé sous 900 px. Deux rangs collants
+   mangeraient la hauteur utile d'un écran court, et le bandeau de rail est de
+   toute façon déjà en haut de page. */
+@media (max-width: 899px) {
+  .searchbar { position: static; flex-wrap: wrap; }
+  .section-tabs { position: static; }
+  /* Téléphone : le rang ne tient pas sur une ligne (champ + trois actions
+     dépassent 342 px de colonne). Le champ prend la largeur, les actions
+     passent dessous — plutôt qu'un débordement horizontal de 14 px. */
+  .searchbar .search-wrap { flex: 1 1 100%; }
+  .searchbar .search-actions { margin-left: 0; width: 100%; }
+}
 
 .suggestions {
   position: absolute; top: calc(100% + 6px); left: 0; right: 0;
@@ -580,6 +752,18 @@ select.pf-ctl {
 .cursor-overlay .cur-badge { fill: var(--text); font-size: 12px; font-weight: 500; }
 .cursor-overlay .cur-date-bg { fill: var(--card); stroke: var(--border); }
 .cursor-overlay .cur-date { fill: var(--text-soft); font-size: 11px; font-weight: 500; }
+
+/* Règle de mesure A→B du graphe héro (#35) : clic droit glissé. Couche dédiée
+   au-dessus du curseur ; elle n'intercepte aucun pointeur (gestes sur #chart). */
+.measure-overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; overflow: visible; z-index: 4;
+}
+.measure-overlay .mea-seg { stroke-width: 2; stroke-opacity: .85; }
+.measure-overlay .mea-dot { fill: var(--card); stroke-width: 2.5; }
+.measure-overlay .mea-bg { fill: var(--card); stroke: var(--border); stroke-width: 1; }
+.measure-overlay .mea-text { fill: var(--text); font-size: 11.5px; font-weight: 500; }
+.measure-overlay .mea-text.mea-strong { font-weight: 700; }
 .toggles { display: flex; gap: 16px; padding: 6px 14px 12px; flex-wrap: wrap; }
 .toggles label { font-size: 13px; color: var(--text-soft); display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .toggles label.disabled { opacity: .45; cursor: not-allowed; }
@@ -621,7 +805,13 @@ select.pf-ctl {
 .ds-input::-webkit-slider-thumb:active { cursor: grabbing; }
 
 /* --- KPI grid --- */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+/* Plafond de 5 colonnes : au-delà, les tuiles s'aplatissent et les libellés
+   passent à la ligne. Le contenu élargi ne doit pas les étirer. */
+.kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+}
+@media (min-width: 1400px) { .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .kpi { padding: 16px 18px; }
 .kpi .k-title { font-size: 12px; color: var(--text-soft); margin-bottom: 8px; }
 .kpi .k-value { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
@@ -663,7 +853,7 @@ select.pf-ctl {
    /api/meta et lues par le layout Plotly). Les conteneurs CSS doivent coïncider
    avec le layout, sinon Plotly laisse du blanc (conteneur plus haut que le tracé)
    ou déborde. On les fige en variables, alignées sur config.py :
-   hero 440 / mini 200 / dividend_hero 300 / detail 420. */
+   hero 440 / mini 200 / dividend_hero 300 / detail 420 / risk 420. */
 :root {
   --chart-h-hero: 440px;
   --chart-h-mini: 200px;
@@ -679,13 +869,27 @@ select.pf-ctl {
   --chart-h-pf-dividends: 300px;
   --chart-h-pf-div-conc: 300px;
   --chart-h-detail: 420px;
+  --chart-h-risk: 420px;
   /* Hauteur max du menu flottant des points d'entrée/sortie (modale détail) :
      au-delà, la liste défile — elle ne grandit jamais au-delà du graphe. */
   --pf-entry-menu-h: 260px;
 }
-.charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
+/* Grille des cartes : FLEX en retour à la ligne, pas GRID.
+   Grid est incapable d'étirer une rangée incomplète : une carte seule sur trois
+   colonnes laissait 807 px de vide (mesuré), et un `repeat(3)` forcé produisait
+   exactement le même trou. `auto-fit` ne sauve que les groupes dont le nombre de
+   cartes est un multiple du nombre de colonnes.
+   Flex règle les deux cas d'un coup : les cartes se partagent la rangée
+   (`flex: 1 1 380px`, donc 380 px minimum — c'est ce qui décide du nombre de
+   colonnes) et une carte orpheline S'ÉTIRE jusqu'au bord. `flex-basis: 100%`
+   pour `wide`, qui remplace `grid-column: 1 / -1`.
+   Le plancher reste 380 px, mais `flex-shrink: 1` + `min-width: 0` le laissent
+   rétrécir sous 380 px de conteneur — sinon la grille imposait cette largeur à
+   la colonne et débordait à 390 px de fenêtre. */
+.charts-grid { display: flex; flex-wrap: wrap; gap: 14px; }
+.charts-grid > .card.mini { flex: 1 1 380px; min-width: 0; }
+.charts-grid > .card.mini.wide { flex-basis: 100%; }
 .mini { padding: 14px 16px; }
-.mini.wide { grid-column: 1 / -1; }
 .mini h3 { font-size: 13px; margin: 0 0 8px; font-weight: 600; }
 .mini h3 .info-btn {
   display: inline-block; cursor: pointer; font-size: 14px; color: var(--text-soft);
@@ -772,6 +976,53 @@ select.pf-ctl {
 .period-chip:hover { border-color: var(--accent); color: var(--accent); }
 .period-chip.active { color: #fff; background: var(--accent); border-color: var(--accent); }
 .period-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* --- Table « monde de Markovitz » (#33, section Valorisation) --- */
+.mkw-card { padding: 14px 16px; }
+.mkw-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+}
+.mkw-series { display: flex; gap: 14px; font-size: 12px; color: var(--text-soft); }
+.mkw-series label { display: inline-flex; align-items: center; gap: 5px; }
+.mkw-series label.disabled { opacity: .45; }
+.mkw-table-wrap { overflow-x: auto; }
+.mkw-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mkw-table th, .mkw-table td {
+  padding: 8px 10px; text-align: left; border-top: 1px solid var(--border);
+}
+.mkw-table thead th {
+  border-top: 0; font-size: 11px; color: var(--text-soft); font-weight: 600;
+  text-transform: uppercase; letter-spacing: .03em; white-space: nowrap;
+}
+.mkw-table tbody td { font-variant-numeric: tabular-nums; }
+/* Sous 640 px, la table défile DANS sa carte (le conteneur porte l'overflow) au
+   lieu d'imposer sa largeur max-content à toute la page. */
+@media (max-width: 640px) {
+  .mkw-card { width: calc(100vw - 32px); max-width: 100%; }
+  .mkw-table { min-width: 560px; }
+}
+
+/* --- Section « Risque & dynamique » (#33) --- */
+.risk-card { padding: 14px 16px; }
+.risk-toolbar {
+  display: flex; align-items: center; justify-content: flex-end;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 10px;
+}
+/* Conteneur = hauteur du layout Plotly (source unique config.CHART_HEIGHT_RISK). */
+.risk-chart { width: 100%; height: var(--chart-h-risk); }
+.risk-lines { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.risk-line { margin: 0; font-size: 13px; color: var(--text); }
+/* Rouge réservé à l'anomalie de volatilité (percentile au-dessus du seuil). */
+.risk-line .bad { color: var(--bad); font-weight: 600; }
+/* Note de lecture logée dans l'info-bulle ⓘ de la barre de période. */
+.risk-toolbar .info-btn {
+  margin-left: auto; cursor: pointer; font-size: 14px; color: var(--text-soft);
+  user-select: none; vertical-align: middle;
+}
+.risk-toolbar .info-btn:hover, .risk-toolbar .info-btn:focus-visible { color: var(--accent); }
+.info-panel .risk-lines { margin-top: 0; }
+.info-panel .risk-line { font-size: 12px; }
 .detail-range { font-size: 12px; color: var(--text-soft); }
 .detail-toolbar-right { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .detail-cagr {
@@ -812,7 +1063,32 @@ select.pf-ctl {
 /* Overlay empilé : s'ouvre PAR-DESSUS une autre modale (ex. la mini-fenêtre
    « ticker libre » ouverte depuis la modale Portefeuille). */
 .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
-.modal .chip.warn { font-size: 11px; margin-left: 8px; }
+/* `code` et le badge ⚠ vivaient sous `.modal` : les VUES ont quitté ce
+   conteneur, donc les mêmes règles sont portées aussi par `.app-view`, sinon
+   `<code>` retombait en monospace nu (sans fond, sans padding) et le badge
+   d'erreur perdait sa taille et sa marge — une régression invisible pour des
+   tests qui ne regardent que la structure. */
+.modal code,
+.app-view code { font-size: 11px; background: var(--bg); padding: 2px 6px; border-radius: 4px; }
+.modal .chip.warn,
+.app-view .chip.warn { font-size: 11px; margin-left: 8px; }
+/* Couches SECONDAIRES plein écran : le zoom de graphe, le jeu de conviction et
+   les détails du portefeuille recouvrent la vue et doivent occuper l'écran. Ce
+   sont les SEULES modales dans ce cas — les espaces, eux, sont des vues
+   (`.app-view`), donc le gabarit 98vw/96vh ne sert plus qu'ici. */
+.modal.modal-conviction,
+.modal.modal-detail,
+.modal.modal-pf-detail {
+  max-width: 98vw; width: 98vw; height: 96vh; max-height: 96vh; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.modal.modal-detail,
+.modal.modal-pf-detail {
+  max-width: 92vw; width: 92vw; height: auto; max-height: 92vh; overflow: auto;
+}
+.modal-conviction .idx-head,
+.modal-detail .idx-head,
+.modal-pf-detail .idx-head { flex-shrink: 0; }
 
 /* Tableau d'aperçu de l'import */
 .import-table-wrap { max-height: 300px; overflow-y: auto; margin: 12px 0; }
@@ -832,41 +1108,38 @@ select.pf-ctl {
 .import-draft-actions { margin-left: auto; display: flex; gap: 8px; }
 .import-draft-error { font-size: 12px; color: #991b1b; margin: 8px 0 0; }
 
+/* --- Vues d'espace (pages de la coquille) ---------------------------------
+   Un espace n'est PLUS une couche posée sur la fiche : c'est une vue SŒUR, dans
+   `.app-main`, sur laquelle `x-show` bascule. Le rail reste donc visible ET
+   cliquable en permanence — c'est ce que la coquille gagne.
+   Conséquence de mise en page : une vue n'impose aucune hauteur (ni 96vh ni
+   scrollbar interne). C'est le DOCUMENT qui défile, comme pour la fiche. Le
+   titre d'une vue est donc un titre de page ordinaire : il défile. Ce qui doit
+   rester lisible pendant le défilement (bandeau du portefeuille, en-tête de
+   tableau) s'accroche à `--head-top`, la même valeur que le rail — une seule
+   vérité plutôt qu'une cascade `top: 0` puis `--view-head-h`. */
+.app-view { min-width: 0; }
+.view-head {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 0 0 8px; margin: 0 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.view-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.view-head .idx-head-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.view-head .idx-head-actions .btn { white-space: nowrap; }
+/* Les graphes d'une vue se tracent dans un conteneur VISIBLE : ici tout est
+   visible, donc aucune règle de hauteur n'est nécessaire. */
+
 /* --- Indices personnalisés ------------------------------------------------- */
-/* Espaces PLEIN ÉCRAN (screener UX #13, portefeuille #17.0, indices) : même
-   gabarit de mise en page. La classe HTML (`modal-screen` / `modal-portfolio` /
-   `modal-indices`) distingue les espaces (et leurs sélecteurs e2e) ; la règle de
-   layout est commune, donc factorisée pour qu'une correction profite à tous. */
-.modal.modal-screen,
-.modal.modal-portfolio,
-.modal.modal-indices,
-.modal.modal-detail,
-.modal.modal-pf-detail {
-  max-width: 98vw; width: 98vw; height: 96vh; max-height: 96vh; overflow: hidden;
-  display: flex; flex-direction: column;
-}
-.modal.modal-detail,
-.modal.modal-pf-detail {
-  max-width: 92vw; width: 92vw; height: auto; max-height: 92vh; overflow: auto;
-}
-.modal-screen .idx-head,
-.modal-portfolio .idx-head,
-.modal-indices .idx-head,
-.modal-detail .idx-head,
-.modal-pf-detail .idx-head,
-.modal-screen .idx-hint,
-.modal-portfolio .idx-hint { flex-shrink: 0; }
-/* Corps scrollable des indices : l'en-tête et son état restent fixes, seul le
-   contenu (catégories + formulaire) défile. */
-.modal-indices .idx-body { flex: 1; min-height: 0; overflow-y: auto; }
-/* Les filtres et le header restent fixes ; seul le tableau scrolle en Y/X. */
-.modal-screen .idx-list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.modal-screen .screen-table-wrap { flex: 1; min-height: 0; overflow: auto; }
 .idx-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .idx-head h3 { margin: 0; }
 .idx-hint { font-size: 12px; color: var(--text-soft); margin: 6px 0 12px; line-height: 1.5; }
 .idx-list { margin: 12px 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.idx-cat { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; overflow-x: auto; }
+/* Surface de carte : sans `background`, le bloc laissait voir le fond de page
+   (`--bg`) alors qu'il porte bordure et rayon — la charte dit « fond #F7F8FA,
+   carte blanche » (aidd_docs/memory/design.md). Le dégradé de `.pf-feature` est
+   réaffirmé plus bas avec la même spécificité que cette règle. */
+.idx-cat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; overflow-x: auto; }
 .idx-cat-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .idx-cat-head b { font-size: 14px; }
 .idx-cat-count { font-size: 11px; color: var(--text-soft); margin-right: auto; }
@@ -886,7 +1159,7 @@ select.pf-ctl {
 .idx-error { color: var(--bad); font-size: 12px; }
 .idx-head-actions { display: flex; gap: 8px; align-items: center; }
 
-/* --- Panneau Paramètres (mesures techniques) ------------------------------ */
+/* --- Panneau Paramètres (mesure technique + conviction #27) --------------- */
 .settings-field { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .settings-field label { flex: 1; font-size: 13px; color: var(--text); }
 .settings-field input[type="number"] {
@@ -895,6 +1168,10 @@ select.pf-ctl {
 }
 .settings-field input[type="number"]:focus { outline: none; border-color: var(--accent); }
 .settings-preview { font-size: 12px; font-weight: 600; color: var(--accent); min-width: 44px; text-align: right; }
+/* Actions communes aux sections de la modale : une seule paire Enregistrer /
+   Rétablir, séparée des champs par un filet. */
+.settings-actions { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.settings-actions .idx-head-actions { justify-content: flex-end; }
 
 /* --- Événements (annotations datées des graphiques) ------------------------ */
 .event-form-row { display: flex; gap: 10px; }
@@ -951,10 +1228,22 @@ select.pf-ctl {
 .member-row:hover { background: var(--bg); }
 
 /* Screener : tableau triable + filtres */
-.screen-table-wrap { width: 100%; max-width: 100%; overflow: auto; margin: 12px 0; border-radius: 8px; min-width: 0; }
+.screen-table-wrap {
+  width: 100%; max-width: 100%; margin: 12px 0; border-radius: 8px; min-width: 0;
+  /* AUCUN défilement propre : dans une vue, c'est le document qui défile, et
+     `overflow-y: auto` (ou même `clip`, qui crée un conteneur pour l'axe
+     vertical) rattachait le `sticky` de l'en-tête à une boîte qui ne défile
+     jamais — l'en-tête ne collait donc à rien. Sans défilement propre, le
+     tableau peut dépasser en largeur : la vue entière défile horizontalement,
+     et la colonne « Entreprise » reste gelée par son propre `sticky left`. */
+  overflow: visible;
+}
 .screen-table-wrap .screen-table { width: max-content; min-width: 100%; }
 /* En-tête épinglée pendant le défilement vertical (libellés toujours visibles). */
-.screen-table thead th { position: sticky; top: 0; z-index: 2; background: var(--card); box-shadow: 0 1px 0 var(--border); }
+.screen-table thead th {
+  position: sticky; top: var(--head-top); z-index: 2;
+  background: var(--card); box-shadow: 0 1px 0 var(--border);
+}
 /* UX #13 : la 1re colonne « Entreprise » est GELÉE au scroll horizontal.
    Sans elle, en regardant PER/P/B/FCF/Qualité à droite, on ne sait plus quelle
    ligne on lit. z-index > thead pour rester lisible aussi en coin (haut-gauche). */
@@ -978,14 +1267,32 @@ select.pf-ctl {
   background: var(--good-bg); color: var(--accent); border: 1px solid #BFDBFE;
 }
 .screen-chip-clear { padding: 2px 9px !important; font-size: 11px !important; }
-/* Panneau de filtres repliable. Scrollable si la grille dépasse la hauteur
-   (viewport court) : la modale est figée en 96vh et ne défile pas. */
+/* Panneau de filtres repliable. Il ne défile plus sur lui-même : dans une VUE,
+   c'est le document qui défile — une barre interne dans une barre externe est un
+   piège au trackpad, et le `45vh` venait de la modale figée. */
+/* Le panneau est une SURFACE blanche posée sur le gris de la vue : les champs,
+   eux, sont gris. L'inverse (champs blancs sur gris) effaçait la frontière
+   saisie / décor — blanc sur blanc dans les groupes, blanc sur gris ailleurs.
+   Les sections sont PLATES (filet + micro-titre) : carte > groupe bordé >
+   en-tête gris > champ bordé faisait quatre surfaces pour un seul niveau, et
+   la bordure `--border` ne se voyait pas sur le blanc (1,24:1). */
 .screen-filters-panel {
-  flex-shrink: 0; border-bottom: 1px solid var(--border); padding-bottom: 8px;
-  margin-bottom: 4px; max-height: 45vh; overflow-y: auto;
+  flex-shrink: 0; border: 1px solid var(--border); border-radius: 14px;
+  padding: 14px 18px 12px; margin-bottom: 8px; background: var(--card);
+}
+.screen-filters-panel .search-input { background: var(--bg); }
+/* Fenêtre de régression : libellé et select sur UNE ligne, select à sa taille
+   utile. Il occupait toute la largeur du panneau pour une valeur à deux
+   chiffres. */
+.screen-filters-panel .idx-form-row {
+  flex-direction: row; align-items: center; gap: 10px; margin-bottom: 2px;
+}
+.screen-filters-panel .idx-form-row label { font-weight: 500; }
+.screen-filters-panel .idx-form-row .search-input {
+  width: 118px; height: 30px; padding: 4px 10px; font-size: 12px;
 }
 /* Accueil du screener : méthode + presets. */
-.screen-home { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 20px; }
+.screen-home { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 40px 20px; }
 .screen-home h4 { margin: 0; font-size: 18px; font-weight: 600; }
 .screen-home-lead { max-width: 560px; margin: 0; font-size: 13px; color: var(--text-soft); line-height: 1.6; }
 .screen-home-lead code { font-size: 12px; }
@@ -1000,36 +1307,67 @@ select.pf-ctl {
 .screen-preset b { font-size: 13px; color: var(--text); }
 .screen-preset small { font-size: 11px; color: var(--text-soft); line-height: 1.4; }
 .screen-home-cta { padding: 11px 22px; font-size: 14px; }
-.screen-filters { display: flex; align-items: flex-start; gap: 12px; margin: 4px 0 8px; flex-wrap: wrap; }
-/* Design A : groupes thématiques repliables. */
-.screen-groups { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
-.screen-group { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.screen-filters { display: flex; align-items: flex-start; gap: 8px 12px; margin: 4px 0 8px; flex-wrap: wrap; }
+/* Second accès au scan, au PIED du panneau de filtres : l'en-tête de la vue
+   défile (c'est une page), donc sur un écran court avec tous les groupes
+   dépliés le « Rechercher » de l'en-tête sort de l'écran. Le panneau prend la
+   rangée (100 %), donc ce bouton passe DESSOUS, en action secondaire : deux
+   boutons bleus de même poids se lisaient comme deux actions concurrentes. */
+.screen-scan-inline {
+  flex: 0 0 auto; margin-left: auto;
+  background: transparent; border: 1px solid var(--border); color: var(--text-soft);
+}
+.screen-scan-inline:hover { color: var(--accent); border-color: var(--accent); }
+/* Design A : groupes thématiques repliables, en sections PLATES. */
+.screen-groups { display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; min-width: 0; }
+.screen-group { border: 0; border-radius: 0; overflow: visible; }
+.screen-group + .screen-group { margin-top: 2px; }
 .screen-group-head {
   display: flex; align-items: center; gap: 8px; width: 100%; cursor: pointer;
-  padding: 7px 12px; background: var(--bg); border: none; font-family: inherit;
-  font-size: 12px; font-weight: 600; color: var(--text); text-align: left;
+  padding: 11px 2px 7px; background: transparent; border: none;
+  border-bottom: 1px solid var(--border); border-radius: 0;
+  font-family: inherit; font-size: 11px; letter-spacing: .07em;
+  text-transform: uppercase; font-weight: 600; color: var(--text-soft);
+  text-align: left;
 }
 .screen-group-head:hover { color: var(--accent); }
-.screen-group-caret { color: var(--text-soft); width: 10px; }
+.screen-group-caret { color: var(--text-soft); width: 12px; font-size: 10px; }
 .screen-group-name { flex: 1; }
 .screen-group-badge {
   font-size: 10px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px;
   background: var(--accent); color: #fff; display: inline-flex; align-items: center;
   justify-content: center; font-weight: 600;
 }
-.screen-group-body { padding: 10px 12px; }
+.screen-group-body { padding: 10px 2px 8px; }
+/* Critères compacts : un libellé au-dessus d'une paire de 86 px. Le `auto-fill`
+   garde un pas stable quel que soit le nombre de critères (le `auto-fit`
+   étirait le critère seul du groupe Taille sur toute la largeur). */
 .screen-filter-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px 12px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
+  gap: 12px 16px;
 }
-.screen-filter-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.screen-filter-col .idx-lbl { margin: 0; }
-.screen-filter-pair { display: flex; gap: 5px; }
+.screen-filter-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.screen-filter-col .idx-lbl { margin: 0; font-size: 12px; color: var(--text); }
+.screen-filter-pair { display: flex; gap: 4px; }
 /* Champ avec suffixe « min »/« max » interne : évite de répéter le libellé
-   dans un placeholder (l'ancien « min Capi (Md€) » x10). */
-.screen-filter-field { position: relative; flex: 1; min-width: 0; }
+   dans un placeholder (l'ancien « min Capi (Md€) » x10). Largeur bornée : un
+   champ de 514 px pour « 120 » se lisait comme une barre de recherche. Le
+   trait est plus soutenu que `--border` (1,69:1 au lieu de 1,24:1) : c'est lui
+   qui dessine le champ, le gris intérieur seul ne suffit pas. */
+.screen-filter-field { position: relative; flex: 0 1 86px; max-width: 86px; }
 .screen-filter-field .search-input {
-  width: 100%; min-width: 0; padding: 6px 30px 6px 9px; font-size: 12px;
+  width: 100%; min-width: 0; padding: 6px 26px 6px 9px; font-size: 12px;
+  background: var(--bg); border-color: #C0C8D4;
+}
+/* Pas de molettes de nombre : elles chevauchaient le suffixe min/max. */
+.screen-filter-field .search-input::-webkit-outer-spin-button,
+.screen-filter-field .search-input::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+/* Sur une colonne étroite, la paire occupe la largeur (cible tactile) : à
+   86 px fixes il restait 150 px de vide à droite sur un écran de 390 px. */
+@media (max-width: 640px) {
+  .screen-filter-field { flex: 1 1 0; max-width: none; }
 }
 .screen-filter-suffix {
   position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
@@ -1201,12 +1539,49 @@ select.pf-ctl {
   .val-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Légende CAGR sous le graphique de la calculatrice. */
-.val-cagr-legend {
-  display: flex; flex-wrap: wrap; gap: 18px; justify-content: center;
-  margin-top: 6px; font-size: 12px; color: var(--text-soft);
+/* Carte « Prix et valorisation » (#34) : en-tête (titre + statut), pastilles-
+   interrupteurs HTML (pas de légende Plotly), pied de CAGR et notes. Trois
+   familles de couleurs seulement : bleu (cours, prix juste), ambre
+   (valorisation, projection, éventail), vert (dividende, couleur de catégorie). */
+.val-hero-head { display: flex; flex-direction: column; gap: 2px; }
+.val-hero-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.val-hero-status { margin: 0; font-size: 12px; color: var(--text-soft); }
+.val-hero-status b { font-weight: 600; }
+.val-hero-status b.good { color: var(--accent); }
+.val-hero-status b.bad { color: var(--bad); }
+
+.val-layers { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.val-layer {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border-radius: 999px; border: 1px solid transparent;
+  font-size: 12px; color: var(--text); white-space: nowrap;
 }
-.val-cagr-item b { color: var(--text); font-weight: 600; margin-right: 3px; }
+.val-layer .val-sw { width: 14px; height: 10px; border-radius: 2px; flex: none; }
+.val-layer .val-sw-price { height: 2px; background: var(--accent); }
+.val-layer .val-sw-valo { height: 3px; background: var(--valo); }
+.val-layer .val-sw-corridor { background: linear-gradient(90deg, rgba(37, 99, 235, .25) 50%, rgba(220, 38, 38, .22) 50%); }
+.val-layer .val-sw-scenarios { background: rgba(217, 119, 6, .18); border: 1px dashed var(--valo); }
+.val-layer .val-sw-dividend { background: var(--teal); }
+.val-toggle { background: none; cursor: pointer; font-family: inherit; }
+.val-toggle:hover { border-color: var(--border); }
+.val-toggle.on { border-color: #BFD3FE; background: var(--good-bg); color: #1E3A8A; }
+
+.val-chart { margin-top: 4px; }
+
+.val-foot {
+  display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px;
+  color: var(--text-soft); border-top: 1px solid #F1F2F4;
+  margin-top: 4px; padding: 8px 0 2px;
+}
+.val-foot b { font-weight: 600; }
+.val-foot b.good { color: var(--accent); }
+.val-foot b.bad { color: var(--bad); }
+.val-foot b.neutral { color: var(--text-soft); }
+
+.val-warn {
+  margin: 6px 0 0; font-size: 12px; color: #92400E;
+  background: #FFFBEB; border-radius: 6px; padding: 4px 8px;
+}
 
 /* Matrice (heatmap) — colonnes resserrées pour tenir en pleine largeur (les 15
    multiples visibles d'un coup, sans scroll horizontal). */
@@ -1330,7 +1705,11 @@ select.pf-ctl {
 /* Onglet : chevron seul (la largeur de la bande fait foi). `sticky` => il reste
    atteignable à n'importe quelle hauteur de lecture. */
 .thesis-pin {
-  position: sticky; top: 16px;
+  /* Collé sous l'en-tête à deux rangs (recherche + onglets) et non plus sous
+     rien : à `top: 16px` il glissait SOUS les rangs collants et devenait
+     inaccessible. Même géométrie que le plan et la barre markdown. */
+  position: sticky;
+  top: var(--head-h);
   width: var(--thesis-pad-x); height: 30px; padding: 0;
   display: flex; align-items: center; justify-content: center;
   border: 1px solid var(--border); border-right: none; border-radius: 8px 0 0 8px;
@@ -1347,6 +1726,25 @@ select.pf-ctl {
 .thesis-edge:hover .thesis-pin-lbl { opacity: 1; }
 .thesis-edge:hover .thesis-pin { color: var(--accent); border-color: var(--accent); }
 .thesis-pin:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Pas d'en-tête collant en dessous de 900 px (cf. le repli de `.searchbar`) :
+   les éléments collés de la fiche retrouvent leur ancrage simple. Ce bloc est
+   placé APRÈS les définitions concernées — à spécificité égale, c'est l'ordre du
+   fichier qui tranche ; dans le bloc mobile du haut, ces règles perdaient et le
+   `top` restait calculé (mesuré : 106 px à 720 px au lieu de 16). */
+@media (max-width: 899px) {
+  .thesis-pin,
+  .thesis-plan,
+  .md-toolbar { top: var(--head-top); }
+  /* Sans en-tête collant, il n'y a plus rien à dégager au-dessus des ancres. */
+  .md-body > :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: var(--head-top); }
+}
+
+/* Ancres internes de la thèse : `scrollIntoView({block:'start'})` les plaque en
+   haut de la fenêtre, donc SOUS l'en-tête collant (mesuré : titre à 36 px sur
+   « Synthèse », à −107 px sur « Fondement de la thèse ») — le sommaire semblait
+   inerte. La marge remet le titre sous les deux rangs. Les titres rendus par
+   `markdown.js` vivent dans `.md-body`. */
+.md-body > :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: var(--head-h); }
 /* Plan AFFICHÉ : l'onglet reste faiblement visible hors survol — sans lui, on
    perdrait le seul moyen de refermer (défaut d'origine). Le chevron s'inverse. */
 .thesis-pin.open { opacity: .45; }
@@ -1477,7 +1875,10 @@ select.pf-ctl {
 .md-toolbar {
   display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
   padding-bottom: 8px; border-bottom: 1px solid var(--border); margin-bottom: 10px;
-  position: sticky; top: 0; background: var(--bg); z-index: 2;
+  /* Sous l'en-tête collant, comme le plan et la poignée : à `top: 0` elle
+     passait dessous (mesuré à 1024×600 : 6 points de contrôle sur 7 renvoyaient
+     un autre élément). */
+  position: sticky; top: var(--head-h); background: var(--bg); z-index: 2;
 }
 .md-toolbar .spacer { flex: 1; }
 .md-toolbar button, .md-file {
@@ -1558,9 +1959,12 @@ select.pf-ctl {
   color: var(--text-soft); text-decoration: line-through;
 }
 
-/* --- Plan latéral (colonnes larges) ----------------------------------- */
+/* Plan latéral (colonnes larges). Il vit dans la colonne de contenu, donc il
+   passe SOUS l'en-tête collant à deux rangs — sinon ses premières entrées
+   (mesuré : « 1. Pitch d'Investissement », top 90) disparaissent dessous et
+   deviennent non cliquables. Même géométrie que la poignée. */
 .thesis-plan {
-  position: sticky; top: 16px; margin-top: 14px;
+  position: sticky; top: var(--head-h); margin-top: 14px;
   display: none; flex-direction: column; gap: 2px;
   border-left: 2px solid var(--border); padding-left: 12px;
 }
@@ -1665,4 +2069,303 @@ select.pf-ctl {
   .pf-div-table-card th:nth-child(2), .pf-div-table-card td:nth-child(2),
   .pf-div-table-card th:nth-child(8), .pf-div-table-card td:nth-child(8),
   .pf-div-table-card th:nth-child(9), .pf-div-table-card td:nth-child(9) { display: none; }
+}
+
+
+/* --- Watchlist (#25) ------------------------------------------------------- */
+/* Étoile de la fiche : action, pas section. Le popover est ancré dessous. */
+.header-watch { position: relative; margin-left: auto; align-self: flex-end; }
+.watch-star {
+  font-size: 13px; font-weight: 600; color: var(--text-soft);
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 8px 12px; cursor: pointer; white-space: nowrap;
+}
+.watch-star:hover { border-color: var(--accent); color: var(--accent); }
+.watch-star.active { color: var(--accent); border-color: var(--accent); background: var(--good-bg); }
+.watch-pop, .watch-ref-pop {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 30;
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: var(--shadow); padding: 8px; width: 292px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.watch-pop-title {
+  font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--text-soft); padding: 6px 8px 4px;
+}
+.watch-pop-item {
+  display: grid; grid-template-columns: 16px 1fr; align-items: baseline; gap: 2px 6px;
+  text-align: left; background: none; border: none; border-radius: 8px;
+  padding: 7px 8px; cursor: pointer; font-size: 13px; color: var(--text);
+}
+.watch-pop-item:hover { background: var(--bg); }
+.watch-pop-item.active { background: var(--good-bg); color: var(--accent); }
+.watch-pop-item:disabled { opacity: .45; cursor: not-allowed; }
+.watch-pop-item.danger { color: var(--bad); }
+.watch-pop-item.danger:hover { background: var(--bad-bg); }
+.watch-pop-check { color: var(--accent); }
+.watch-pop-label { font-weight: 600; }
+.watch-pop-hint { grid-column: 2; font-size: 11px; color: var(--text-soft); line-height: 1.35; }
+.watch-pop-error { margin: 4px 8px 2px; font-size: 11px; color: var(--bad); }
+
+/* Fenêtre de confiance : contrôle compact à droite du libellé de période. */
+.period-label { display: flex; align-items: center; gap: 8px; }
+.watch-ref { position: relative; margin-left: auto; }
+.watch-ref-btn {
+  font-size: 12px; color: var(--text-soft); background: var(--card);
+  border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; cursor: pointer;
+}
+.watch-ref-btn:hover { border-color: var(--accent); color: var(--accent); }
+.watch-ref-btn.set { color: var(--accent); border-color: var(--accent); background: var(--good-bg); }
+.watch-ref-pop { width: 320px; }
+/* Items du popover de référence : layout BLOC (la grille 16px/1fr des items de
+   tiers n'a pas de colonne « coche » ici, elle cassait les libellés en un mot
+   par ligne). La définition tient sur deux lignes : libellé + date. */
+.watch-pop-item.watch-ref-item { display: block; padding: 8px 10px; }
+.watch-ref-define { display: block; font-weight: 600; font-size: 13px; }
+.watch-ref-date { display: block; font-size: 11.5px; color: var(--text-soft); margin-top: 1px; }
+.watch-ref-hint { margin: 0 8px 6px; font-size: 11.5px; line-height: 1.4; color: var(--text-soft); }
+.watch-ref-stats {
+  margin: 4px 8px 2px; padding-top: 6px; border-top: 1px solid var(--border);
+  font-size: 11px; color: var(--text-soft); display: flex; gap: 6px;
+}
+
+/* Modale : barre de tiers + tableau dense (même langage que le screener). */
+.wl-tiers { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 2px; }
+.wl-tier-btn {
+  font-size: 12.5px; color: var(--text-soft); background: var(--card);
+  border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.wl-tier-btn:hover { border-color: var(--accent); color: var(--accent); }
+.wl-tier-btn.active { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.wl-count {
+  font-size: 10.5px; font-weight: 700; min-width: 16px; text-align: center;
+  border-radius: 999px; padding: 1px 5px; background: var(--bg); color: var(--text-soft);
+}
+.wl-tier-btn.active .wl-count { background: rgba(255, 255, 255, .22); color: var(--on-accent); }
+.wl-coverage {
+  margin-left: auto; display: flex; align-items: center; gap: 12px;
+  font-size: 11.5px; color: var(--text-soft);
+}
+.wl-hide-fallback { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.wl-generated { white-space: nowrap; }
+.wl-table td { vertical-align: middle; }
+.wl-cell-stack { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.wl-hint { font-size: 10.5px; color: var(--text-soft); }
+.wl-src {
+  align-self: flex-start; font-size: 9.5px; font-weight: 700; letter-spacing: .03em;
+  text-transform: uppercase; border-radius: 5px; padding: 0 4px; line-height: 14px;
+}
+.wl-src-saved { color: var(--accent); background: var(--good-bg); }
+.wl-src-regression, .wl-src-none { color: var(--text-soft); background: var(--bg); }
+.wl-src-valuation { color: var(--accent); background: var(--good-bg); }
+.wl-view-toggle {
+  display: inline-flex; border: 1px solid var(--border); border-radius: 8px;
+  overflow: hidden; background: var(--card);
+}
+.wl-view-toggle .btn {
+  border: 0; border-radius: 0; background: transparent; color: var(--text);
+  height: 28px; padding: 3px 10px; font-size: 12px;
+}
+.wl-view-toggle .btn.active { background: var(--accent); color: var(--on-accent); }
+.wl-view-toggle .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Vue cadrans (#26) : trois colonnes de tier, un demi-cercle de marge par tier
+   et par carte. La grille se replie en 2 puis 1 colonne ; la carte reste
+   lisible sans dépendre d'un graphique externe. */
+.wl-board {
+  margin: 12px 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px; align-content: start;
+}
+.wl-board.wl-board-single { grid-template-columns: 1fr; }
+.wl-tier-col {
+  border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  background: var(--card);
+  background: color-mix(in srgb, var(--card) 65%, var(--bg));
+}
+.wl-dial { width: 100%; max-width: 116px; height: auto; display: block; margin: 0 auto; }
+.wl-dial-card { max-width: 92px; }
+.wl-dial-track { fill: none; stroke: var(--border); stroke-width: 8; stroke-linecap: round; }
+.wl-dial-value { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke .15s; }
+.wl-dial-value.good { stroke: var(--good); }
+.wl-dial-value.bad { stroke: var(--bad); }
+.wl-dial-value.neutral { stroke: var(--text-soft); }
+.wl-dial-text { font-size: 13px; font-weight: 700; fill: var(--text); }
+.wl-dial-card .wl-dial-text { font-size: 12px; }
+.wl-dial-label { display: block; font-size: 10px; color: var(--text-soft); margin-top: -2px; }
+
+.wl-tier-head {
+  display: flex; justify-content: space-between; gap: 8px;
+  align-items: center; border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+.wl-tier-name { margin: 0; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.wl-tier-hint { font-size: 11px; color: var(--text-soft); }
+.wl-tier-dial { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; text-align: left; }
+.wl-tier-dial .wl-dial { width: 58px; flex: 0 0 58px; max-width: 58px; }
+.wl-tier-dial-texts { display: flex; flex-direction: column; gap: 1px; min-width: 0; white-space: nowrap; }
+.wl-tier-dial .wl-dial-text { font-size: 15px; line-height: 1.1; white-space: nowrap; }
+.wl-tier-dial .wl-dial-label { margin-top: 0; font-size: 9.5px; white-space: nowrap; }
+
+/* Carte compacte (#26.1) : le mini-cadran est décoratif, la marge est du texte. */
+.wl-card {
+  border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 6px; background: var(--card);
+}
+.wl-card.row-error { opacity: .7; }
+.wl-card-head {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 24px;
+  align-items: center; gap: 8px; min-height: 28px;
+}
+.wl-dial-mini { width: 44px; height: 26px; }
+.wl-card-title {
+  display: flex; flex-direction: column; gap: 1px; align-items: flex-start;
+  min-width: 0; color: var(--text);
+}
+.wl-card-title .screen-ticker { line-height: 1.15; }
+.wl-card-title .screen-name {
+  font-size: 10.5px; line-height: 1.2; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wl-card-margin { display: flex; flex-direction: column; align-items: flex-end; gap: 0; white-space: nowrap; }
+.wl-card-margin > span { font-size: 12px; font-weight: 700; line-height: 1.15; }
+.wl-card-margin .good { color: var(--good); }
+.wl-card-margin .bad { color: var(--bad); }
+.wl-card-margin .neutral { color: var(--text); }
+.wl-card-margin small { font-size: 9px; font-weight: 400; line-height: 1.1; color: var(--text-soft); }
+.wl-card .wl-card-x {
+  width: 24px; height: 24px; padding: 0; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 12px;
+}
+.wl-card-metrics {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 10px; font-size: 11px; line-height: 1.35;
+}
+.wl-card-metric { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.wl-card-metric:nth-child(3) { grid-column: 1 / -1; }
+.wl-card .wl-card-k { min-width: 54px; }
+.wl-card .wl-src { font-size: 9px; line-height: 12px; }
+.wl-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.wl-card .wl-tier-select { height: 24px; font-size: 11px; }
+.wl-card-foot .btn.small { height: 24px; padding: 2px 10px; font-size: 11.5px; }
+.wl-card .wl-tier-select:focus-visible,
+.wl-card-foot .btn:focus-visible,
+.wl-card-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wl-tier-empty {
+  color: var(--text-soft); font-size: 11.5px; text-align: center; padding: 14px 0;
+  border: 1px dashed var(--border); border-radius: 8px;
+}
+
+@media (max-width: 520px) {
+  .wl-card-metrics { grid-template-columns: 1fr; }
+  .wl-card-metric:nth-child(3) { grid-column: auto; }
+}
+.wl-tier-empty {
+  color: var(--text-soft); font-size: 11.5px; text-align: center; padding: 14px 0;
+  border: 1px dashed var(--border); border-radius: 8px;
+}
+@media (max-width: 1100px) {
+  .wl-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wl-board.wl-board-single { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .wl-board { grid-template-columns: 1fr; }
+}
+.wl-tier-select {
+  font-size: 12px; color: var(--text); background: var(--card);
+  border: 1px solid var(--border); border-radius: 7px; padding: 3px 4px; cursor: pointer;
+}
+.wl-empty { padding: 26px 8px; text-align: center; color: var(--text-soft); }
+.wl-empty p { margin: 4px 0; }
+.wl-legend {
+  margin: 10px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--text-soft);
+  border-top: 1px solid var(--border); padding-top: 8px;
+}
+@media (max-width: 1000px) {
+  .wl-coverage { margin-left: 0; width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+}
+
+/* --- Jeu de convictions (#26) --------------------------------------------- */
+.cv-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+.cv-progress-row { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--text-soft); }
+.cv-progress { flex: 1; height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; }
+.cv-progress-bar { height: 100%; background: var(--accent); transition: width .2s; }
+.cv-prompt { text-align: center; font-size: 16px; color: var(--text-soft); margin: 8px 0; }
+.cv-duel {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 14px; align-items: center; align-content: center; margin: 8px 0;
+  flex: 1; min-height: 0;
+}
+.cv-side { min-width: 0; }
+.cv-side:first-of-type { grid-column: 1; }
+.cv-side:last-of-type { grid-column: 3; }
+.cv-vs { grid-column: 2; grid-row: 1; font-size: 13px; font-weight: 800; color: var(--text-soft); }
+.cv-card {
+  display: flex; flex-direction: column; gap: 10px; align-items: stretch;
+  width: 100%; padding: 16px; background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 14px; cursor: pointer;
+  text-align: left; transition: border-color .15s, transform .15s, background .15s;
+}
+.cv-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.cv-card.picked { border-color: var(--good); background: var(--good-bg); }
+.cv-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cv-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.cv-card-dial { display: block; text-align: center; }
+.cv-card-metrics { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.cv-metric { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.cv-choice { align-self: flex-start; font-weight: 700; color: var(--accent); font-size: 13px; }
+.cv-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; flex-wrap: wrap; }
+.cv-result-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Ligne des seuils (#27) : rappelle la règle appliquée au-dessus du tableau. */
+.cv-thresholds {
+  margin: 0; font-size: 12px; font-weight: 600; color: var(--text-soft);
+  font-feature-settings: "tnum" 1;
+}
+.cv-count { font-size: 12px; color: var(--text-soft); }
+.cv-result { flex: 1; min-height: 0; overflow: auto; }
+.cv-result-table td { vertical-align: middle; }
+.cv-score { width: 86px; }
+.cv-score .wl-dial { max-width: 82px; }
+.cv-dial-value { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; }
+/* Couverture sous le cadran : nombre de duels réellement joués. */
+.cv-duels { display: block; font-size: 11px; color: var(--text-soft); font-feature-settings: "tnum" 1; }
+.cv-tiers { white-space: nowrap; font-feature-settings: "tnum" 1; }
+.cv-arrow { color: var(--text-soft); margin: 0 4px; }
+/* Δ + badges « conservé » (couverture insuffisante) et « limite » (bruit). */
+.cv-delta { white-space: nowrap; }
+.cv-badge {
+  display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em;
+  background: var(--border); color: var(--text-soft);
+}
+.cv-badge-limit { background: var(--good-bg); color: var(--accent); }
+.cv-tier-summary { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+.cv-tier-summary b { color: var(--text); font-feature-settings: "tnum" 1; }
+.cv-sep { color: var(--text-soft); }
+@media (max-width: 800px) {
+  .cv-duel { grid-template-columns: 1fr; }
+  .cv-side:first-of-type, .cv-side:last-of-type { grid-column: 1; }
+  .cv-vs { display: none; }
+  /* Résultat lisible à 390 px : le nom long disparaît (le ticker suffit), la
+     colonne Rang s'efface (l'ordre du tableau la donne déjà) et le cadran se
+     resserre ; la table reste dans la largeur, sans coupe. */
+  .cv-result-table { font-size: 11px; }
+  .cv-result-table th:first-child,
+  .cv-result-table td:first-child { display: none; }
+  .cv-result-table .screen-name { display: none; }
+  .cv-result-table th, .cv-result-table td { padding-left: 3px; padding-right: 3px; }
+  .cv-score { width: 56px; }
+  .cv-score .wl-dial { max-width: 54px; }
+  .cv-badge { margin-left: 3px; padding: 1px 4px; }
+  .cv-duels { font-size: 10px; }
+  /* Le compteur du header est déjà répété dans le pied ; à 390 px il se coupe
+     et s'intercale dans le titre. On le masque, le pied garde l'information. */
+  .cv-count { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-dial-value, .cv-progress-bar, .cv-card { transition: none; }
+  .cv-card:hover { transform: none; }
 }

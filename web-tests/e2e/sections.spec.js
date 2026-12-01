@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { defiler } from "./defilement.js";
 
 // Refonte #16 : la fiche n'affiche qu'une section à la fois, pilotée par le
-// rail vertical (icône + libellé au survol) et par le deep-link `#TICKER/section`.
+// ruban d’onglets horizontaux (libellés lisibles) et par le deep-link `#TICKER/section`.
 
-test("fiche RI.PA : le rail pilote la section affichée", async ({ page }) => {
+test("fiche RI.PA : les onglets pilotent la section affichée", async ({ page }) => {
   await page.goto("/");
 
   const search = page.locator(".searchbar .search-wrap input.search-input");
@@ -11,10 +12,10 @@ test("fiche RI.PA : le rail pilote la section affichée", async ({ page }) => {
   await search.press("Enter");
   await expect(page.locator(".header")).toBeVisible();
 
-  // Le rail expose les 6 sections dans l'ordre validé (identifiants stables,
+  // Le ruban expose les 7 sections dans l’ordre validé (identifiants stables,
   // indépendants du libellé d'infobulle qui peut être enrichi).
-  const rail = page.locator(".rail .rail-btn");
-  await expect(rail).toHaveCount(6);
+  const rail = page.locator(".section-tabs .section-tab");
+  await expect(rail).toHaveCount(7);
   expect(await rail.evaluateAll((els) => els.map((e) => e.dataset.section))).toEqual([
     "resume",
     "quantitatif",
@@ -22,10 +23,11 @@ test("fiche RI.PA : le rail pilote la section affichée", async ({ page }) => {
     "finance",
     "these",
     "valorisation",
+    "risque",
   ]);
 
   // À l'ouverture, c'est « Résumé » qui est actif : le graphe héro est là.
-  await expect(page.locator(".rail-btn.active")).toHaveAttribute("data-section", "resume");
+  await expect(page.locator(".section-tab.active")).toHaveAttribute("data-section", "resume");
   await expect(page.locator(".hero")).toBeVisible();
   await expect(page.locator("#chart svg").first()).toBeVisible();
   await expect(page.locator(".kpi").first()).toBeVisible();
@@ -34,21 +36,21 @@ test("fiche RI.PA : le rail pilote la section affichée", async ({ page }) => {
   await expect(page).toHaveURL(/#RI\.PA\/resume$/);
 
   // Bascule sur « Quantitatif » : le héro disparaît, les blocs de comptes apparaissent.
-  await page.locator(".rail-btn[data-section='quantitatif']").click();
-  await expect(page.locator(".rail-btn.active")).toHaveAttribute("data-section", "quantitatif");
+  await page.locator(".section-tab[data-section='quantitatif']").click();
+  await expect(page.locator(".section-tab.active")).toHaveAttribute("data-section", "quantitatif");
   await expect(page).toHaveURL(/#RI\.PA\/quantitatif$/);
   await expect(page.locator(".hero")).toBeHidden();
   await expect(page.locator(".section h2", { hasText: "Croissance & flux" })).toBeVisible();
   await expect(page.locator(".section h2", { hasText: "Structure financière" })).toBeVisible();
 
   // Bascule sur « Dividende ».
-  await page.locator(".rail-btn[data-section='dividende']").click();
+  await page.locator(".section-tab[data-section='dividende']").click();
   await expect(page).toHaveURL(/#RI\.PA\/dividende$/);
   await expect(page.locator(".section h2", { hasText: "Dividende" })).toBeVisible();
 
   // Bouton « retour » du navigateur : revient sur Quantitatif, sans recharger.
   await page.goBack();
-  await expect(page.locator(".rail-btn.active")).toHaveAttribute("data-section", "quantitatif");
+  await expect(page.locator(".section-tab.active")).toHaveAttribute("data-section", "quantitatif");
   await expect(page.locator(".hero")).toBeHidden();
 });
 
@@ -56,7 +58,7 @@ test("fiche RI.PA : le deep-link ouvre directement la bonne section", async ({ p
   await page.goto("/#RI.PA/valorisation");
 
   await expect(page.locator(".header")).toBeVisible();
-  await expect(page.locator(".rail-btn.active")).toHaveAttribute("data-section", "valorisation");
+  await expect(page.locator(".section-tab.active")).toHaveAttribute("data-section", "valorisation");
   // La section Résumé (graphe héro) n'est pas affichée.
   await expect(page.locator(".hero")).toBeHidden();
   await expect(page.locator(".section h2", { hasText: "Valorisation" })).toBeVisible();
@@ -70,36 +72,72 @@ test("fiche RI.PA : le deep-link ouvre directement la bonne section", async ({ p
     .toBeGreaterThan(0);
 });
 
+test("un ancien lien #TICKER/momentum retombe sur Résumé, sans erreur (#33)", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/#RI.PA/momentum");
+  await expect(page.locator(".header")).toBeVisible();
+  // L'onglet n'existe plus : le hash est normalisé sur la section par défaut.
+  await expect(page.locator(".section-tab.active")).toHaveAttribute("data-section", "resume");
+  await expect(page).toHaveURL(/#RI\.PA\/resume$/);
+  expect(errors).toEqual([]);
+});
+
 test("fiche RI.PA : le rafraîchissement ne quitte pas la section courante", async ({ page }) => {
   await page.goto("/#RI.PA/quantitatif");
   await expect(page.locator(".header")).toBeVisible();
-  await expect(page.locator(".rail-btn.active")).toHaveAttribute("data-section", "quantitatif");
+  await expect(page.locator(".section-tab.active")).toHaveAttribute("data-section", "quantitatif");
 
   // Bouton ↻ : les données sont rechargées, mais la section consultée est gardée.
   await page.locator(".searchbar .btn.ghost[title='Rafraîchir les données']").click();
   await expect(page.locator(".header")).toBeVisible();
-  await expect(page.locator(".rail-btn.active")).toHaveAttribute("data-section", "quantitatif");
+  await expect(page.locator(".section-tab.active")).toHaveAttribute("data-section", "quantitatif");
   await expect(page).toHaveURL(/#RI\.PA\/quantitatif$/);
 });
 
-test("fiche RI.PA : le rail est un bloc compact d'icônes, sans en-tête", async ({ page }) => {
+test("fiche RI.PA : les onglets sont un ruban horizontal de libellés lisibles", async ({ page }) => {
   await page.goto("/#RI.PA/quantitatif");
   await expect(page.locator(".header")).toBeVisible();
 
-  // Le libellé vertical « Analyse de l'entreprise » a été retiré : il décalait
-  // les icônes vers le bas et créait un vide en haut du rail.
-  await expect(page.locator(".rail-cap")).toHaveCount(0);
+  const tabs = await page.locator(".section-tabs").boundingBox();
+  const first = await page.locator(".section-tab").first().boundingBox();
+  const last = await page.locator(".section-tab").last().boundingBox();
 
-  const rail = await page.locator(".rail").boundingBox();
-  const first = await page.locator(".rail-btn").first().boundingBox();
-  const last = await page.locator(".rail-btn").last().boundingBox();
+  // Ruban HORIZONTAL : tous les onglets partagent la même ligne, et le ruban est
+  // plus large que haut. C'est le renversement du rail vertical.
+  expect(tabs.width).toBeGreaterThan(tabs.height * 4);
+  expect(last.y).toBeCloseTo(first.y, 0);
+  expect(last.x).toBeGreaterThan(first.x);
+  // Le premier onglet est dans le ruban (padding + bordure incluses).
+  expect(first.y).toBeGreaterThanOrEqual(tabs.y - 1);
+  expect(first.y + first.height).toBeLessThanOrEqual(tabs.y + tabs.height + 1);
 
-  // Le premier bouton touche le haut du rail (padding 10px + bordure).
-  expect(first.y - rail.y).toBeLessThan(14);
-  // Bloc compact : 6 icônes de 40px + 5 gaps de 4px + 2×10px de padding + bordures.
-  expect(rail.height).toBeCloseTo(6 * 40 + 5 * 4 + 20 + 2, 0);
-  // Dernier bouton contenu dans le rail.
-  expect(last.y + last.height).toBeLessThanOrEqual(rail.y + rail.height);
+  // Les libellés sont VISIBLES, sans survol : c'est l'exigence de la refonte.
+  const labels = await page
+    .locator(".section-tab-label")
+    .evaluateAll((els) =>
+      els.map((e) => ({ text: e.textContent.trim(), w: e.getBoundingClientRect().width })),
+    );
+  expect(labels).toHaveLength(7);
+  for (const l of labels) {
+    expect(l.text, "libellé vide").not.toBe("");
+    expect(l.w, `libellé « ${l.text} » non rendu`).toBeGreaterThan(0);
+  }
+});
+
+test("la barre de recherche ne porte plus aucun espace", async ({ page }) => {
+  await page.goto("/#RI.PA/resume");
+  await expect(page.locator(".header")).toBeVisible();
+
+  // Les espaces ont déménagé dans le rail : la barre ne garde que la recherche
+  // et ses actions de fiche (Analyser, ↻, retour éventuel).
+  for (const label of ["Mes indices", "Screener", "Portefeuille", "Watchlist", "Paramètres"]) {
+    await expect(page.locator(".searchbar button", { hasText: label })).toHaveCount(0);
+  }
+  await expect(page.locator(".searchbar button", { hasText: "Analyser" })).toHaveCount(1);
+
+  // Le rail, lui, porte les six entrées (5 espaces + Paramètres en pied).
+  await expect(page.locator(".app-rail-btn")).toHaveCount(6);
 });
 
 test("un ratio désactive les sections sans comptes", async ({ page }) => {
@@ -110,9 +148,9 @@ test("un ratio désactive les sections sans comptes", async ({ page }) => {
   await expect(page.locator(".header")).toBeVisible();
 
   // Un ratio n'a ni comptes ni dividendes : seul « Résumé » reste disponible.
-  await expect(page.locator(".rail-btn[data-section='resume']")).toBeEnabled();
-  for (const id of ["quantitatif", "dividende", "finance", "these", "valorisation"]) {
-    await expect(page.locator(`.rail-btn[data-section='${id}']`)).toBeDisabled();
+  await expect(page.locator(".section-tab[data-section='resume']")).toBeEnabled();
+  for (const id of ["quantitatif", "dividende", "finance", "these", "valorisation", "risque"]) {
+    await expect(page.locator(`.section-tab[data-section='${id}']`)).toBeDisabled();
   }
 });
 
@@ -120,10 +158,10 @@ test("la section « Thèse & Société » est accessible pour une action (#21)",
   // Elle a été livrée au chantier #21 : plus « à venir », plus de repli sur Résumé.
   await page.goto("/#RI.PA/these");
   await expect(page.locator(".header")).toBeVisible();
-  await expect(page.locator(".rail-btn.active")).toHaveAttribute("data-section", "these");
+  await expect(page.locator(".section-tab.active")).toHaveAttribute("data-section", "these");
   await expect(page).toHaveURL(/#RI\.PA\/these$/);
 
-  const these = page.locator(".rail-btn[data-section='these']");
+  const these = page.locator(".section-tab[data-section='these']");
   await expect(these).toBeEnabled();
   await expect(these).toHaveAttribute("title", "Thèse & Société");
 
@@ -417,8 +455,8 @@ test("le plan de la thèse se replie et se souvient de son état (#21.2)", async
     await expect(page.locator("#thesis-plan")).toBeVisible();
     const hauteurDoc = await page.locator(".thesis-main").evaluate((el) => el.scrollHeight);
     expect(hauteurDoc).toBeGreaterThan(1000);      // il y a bien de quoi défiler
-    await page.mouse.wheel(0, 400);
-    await page.waitForTimeout(200);
+    // Défilement déterministe, attente sur condition (voir defilement.js).
+    await defiler(page, 400);
     const scrolled = await page.evaluate(() => window.scrollY);
     expect(scrolled).toBeGreaterThan(0);
     // L'onglet est toujours épinglé au bord droit, à hauteur de fenêtre.
@@ -453,8 +491,407 @@ test("une fiche sans comptes explique l'indisponibilité par le manque de donné
   await search.fill("CW8.PA / SPY");
   await search.press("Enter");
   await expect(page.locator(".header")).toBeVisible();
-  await expect(page.locator(".rail-btn[data-section='quantitatif']")).toHaveAttribute(
+  await expect(page.locator(".section-tab[data-section='quantitatif']")).toHaveAttribute(
     "title",
     "Quantitatif — aucune donnée pour ce titre",
   );
+});
+
+test("coquille : le rail est sticky, actif par espace, et Paramètres est en pied", async ({ page }) => {
+  await page.goto("/#RI.PA/resume");
+  await expect(page.locator(".header")).toBeVisible();
+
+  // Sticky : une fois le rail collé (défilement engagé), il ne bouge plus à
+  // l'écran, même quand la page continue de descendre. Mesurer avant le premier
+  // défilement comparerait la position de flux à la position collée — deux états
+  // différents, et un écart de `top` attendu.
+  await defiler(page, 600);
+  const colle = await page.locator(".app-rail").boundingBox();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(colle.y).toBeGreaterThanOrEqual(0);
+  await defiler(page, 400);
+  const colle2 = await page.locator(".app-rail").boundingBox();
+  expect(Math.abs(colle2.y - colle.y)).toBeLessThanOrEqual(1);
+  expect(colle2.y).toBeGreaterThanOrEqual(0);
+
+  // Au repos, c'est « Analyse » qui est actif — la fiche est l'état par défaut.
+  await expect(page.locator(".app-rail-btn[data-space='analyse']")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  // Paramètres vit en pied de rail : après Watchlist, et séparé par un filet.
+  const boxes = await page.evaluate(() => {
+    const b = (s) => document.querySelector(s).getBoundingClientRect();
+    return {
+      watch: b(".app-rail-btn[data-space='watchlist']").bottom,
+      settings: b(".app-rail-btn[data-space='settings']").top,
+      border: getComputedStyle(document.querySelector(".app-rail-foot")).borderTopWidth,
+    };
+  });
+  expect(boxes.settings).toBeGreaterThan(boxes.watch);
+  expect(boxes.border).not.toBe("0px");
+
+  // Cliquer la marque ramène à l'accueil : plus de fiche, plus de hash.
+  await page.locator(".app-brand").click();
+  await expect(page.locator(".header")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("coquille : repli responsive du rail et largeur du contenu", async ({ page }) => {
+  await page.goto("/#RI.PA/resume");
+  await expect(page.locator(".header")).toBeVisible();
+
+  const mesure = () =>
+    page.evaluate(() => {
+      const rail = document.querySelector(".app-rail");
+      const main = document.querySelector(".app-main");
+      const labels = [...document.querySelectorAll(".app-rail-label")];
+      return {
+        rail: Math.round(rail.getBoundingClientRect().width),
+        railH: Math.round(rail.getBoundingClientRect().height),
+        railDir: getComputedStyle(rail.parentElement).display,
+        main: Math.round(main.getBoundingClientRect().width),
+        labelsVisibles: labels.filter((l) => l.getBoundingClientRect().width > 1).length,
+        deborde:
+          document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+
+  // Le redimensionnement déclenche le redraw Plotly (`responsive: true`) : un
+  // scroll horizontal transitoire apparaît le temps d'une frame. On interroge
+  // donc `expect.poll` — la propriété vérifiée est « finit par tenir », pas
+  // « tient dans la milliseconde qui suit le resize ».
+  const attendreStable = async (prop, attendu, nom) => {
+    await expect
+      .poll(async () => (await mesure())[prop], { timeout: 5000, message: nom })
+      .toBe(attendu);
+  };
+  const attendreDebordementNul = (nom) =>
+    expect
+      .poll(async () => (await mesure()).deborde, { timeout: 5000, message: nom })
+      .toBe(false);
+
+  // ≥ 1280 px : rail étiqueté, tous les libellés rendus.
+  for (const w of [1600, 1440, 1280]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await attendreStable("rail", 176, `@${w}px`);
+    expect((await mesure()).labelsVisibles, `@${w}px : libellés visibles`).toBe(6);
+    await attendreDebordementNul(`@${w}px : débordement`);
+  }
+
+  // 1279–900 px : icônes seules (libellés retirés du flux visuel), contenu préservé.
+  for (const w of [1279, 1100, 900]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await attendreStable("rail", 68, `@${w}px`);
+    expect((await mesure()).labelsVisibles, `@${w}px : libellés masqués`).toBe(0);
+    await attendreDebordementNul(`@${w}px : débordement`);
+  }
+
+  // < 900 px : bandeau horizontal, aucun débordement.
+  for (const w of [899, 720, 390]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await attendreDebordementNul(`@${w}px : débordement`);
+    const m = await mesure();
+    expect(m.railH, `@${w}px : bandeau horizontal`).toBeLessThan(90);
+    expect(m.rail, `@${w}px : bandeau pleine largeur`).toBeGreaterThan(250);
+  }
+
+  // Le contenu exploite la largeur : ≥ 1300 px à 1600 px de fenêtre.
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await attendreStable("rail", 176, "@1600px");
+  expect((await mesure()).main).toBeGreaterThanOrEqual(1300);
+});
+
+// --- Espaces en pages (coquille) -------------------------------------------
+//
+// Les cinq espaces ne sont plus des modales plein écran posées SUR la fiche :
+// ce sont des vues sœurs dans `.app-main`, sur lesquelles `x-show` bascule. Le
+// rail reste donc visible ET cliquable — c'est tout l'objet du chantier, et ce
+// que ces mesures verrouillent : une modale 98vw recouvrirait le rail, une vue
+// non.
+
+const ESPACES = [
+  ["indices", ".app-view.view-indices"],
+  ["screener", ".app-view.view-screener"],
+  ["portfolio", ".app-view.view-portfolio"],
+  ["watchlist", ".app-view.view-watchlist"],
+  ["settings", ".app-view.view-settings"],
+];
+
+test("espaces : chaque espace est une vue, sans overlay, avec le rail cliquable", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".app-rail")).toBeVisible();
+
+  for (const [id, selecteur] of ESPACES) {
+    await page.locator(`.app-rail-btn[data-space='${id}']`).click();
+    const vue = page.locator(selecteur);
+    await expect(vue, `${id} : vue visible`).toBeVisible();
+
+    // 1. Aucune couche plein écran pour un espace : le fond n'est pas assombri
+    //    et la fiche a bien cédé la place. `x-show` laisse les autres blocs dans
+    //    le DOM en `display: none` : on ne compte que les VISIBLES.
+    const overlaysVisibles = await page.evaluate(
+      () =>
+        [...document.querySelectorAll(".modal-overlay")].filter(
+          (el) => el.getBoundingClientRect().height > 0,
+        ).length,
+    );
+    expect(overlaysVisibles, `${id} : aucune modale ouverte`).toBe(0);
+
+    // 2. Le rail reste à sa place et à portée de clic.
+    const rail = await page.locator(".app-rail").boundingBox();
+    expect(rail, `${id} : rail mesurable`).not.toBeNull();
+    await expect(page.locator(".app-rail-btn[data-space='analyse']")).toBeVisible();
+
+    // 3. La vue commence à DROITE du rail : elle ne le recouvre pas.
+    const box = await vue.boundingBox();
+    expect(box.x, `${id} : vue à droite du rail`).toBeGreaterThanOrEqual(
+      rail.x + rail.width - 1,
+    );
+
+    // 4. Aucune croix de fermeture dans l'en-tête de la vue.
+    await expect(
+      vue.locator(".view-head button", { hasText: "✕" }),
+      `${id} : pas de croix (on sort par le rail)`,
+    ).toHaveCount(0);
+  }
+
+  // « Analyse » ramène la fiche, et l'analyse redevient visible.
+  await page.locator(".app-rail-btn[data-space='analyse']").click();
+  await expect(page.locator(".app-view.view-analyse")).toBeVisible();
+  await expect(page.locator(".app-view.view-settings")).toBeHidden();
+});
+
+test("espaces : un clic de rail bascule directement d'une vue à l'autre", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".app-rail-btn[data-space='screener']").click();
+  await expect(page.locator(".app-view.view-screener")).toBeVisible();
+
+  // Changement direct : la vue précédente cède la place sans fermeture préalable.
+  await page.locator(".app-rail-btn[data-space='watchlist']").click();
+  await expect(page.locator(".app-view.view-watchlist")).toBeVisible();
+  await expect(page.locator(".app-view.view-screener")).toBeHidden();
+
+  // Et l'entrée active du rail suit l'espace affiché.
+  await expect(page.locator(".app-rail-btn[data-space='watchlist']")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.locator(".app-rail-btn[data-space='screener']")).toHaveAttribute(
+    "aria-current",
+    "false",
+  );
+});
+
+test("espaces : la vue défile avec le document, sans hauteur imposée", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".app-rail-btn[data-space='settings']").click();
+  const vue = page.locator(".app-view.view-settings");
+  await expect(vue).toBeVisible();
+
+  // Pas de `96vh` hérité de la modale : une page n'impose pas sa hauteur.
+  const style = await vue.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { height: cs.height, overflowY: cs.overflowY, maxHeight: cs.maxHeight };
+  });
+  expect(style.maxHeight, "aucune hauteur maximale imposée").toBe("none");
+  expect(style.overflowY, "la vue ne défile pas sur elle-même").not.toBe("auto");
+
+  // Le document défile bien à la place (le rail, lui, reste collé).
+  const defilable = await page.evaluate(
+    () => document.documentElement.scrollHeight > window.innerHeight + 20,
+  );
+  if (defilable) {
+    // On mesure APRÈS le premier défilement : avant, le rail est encore à sa
+    // position de flux (20 px de padding de page), pas encore collé à 16 px.
+    await defiler(page, 600);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    const colle = await page.locator(".app-rail").boundingBox();
+    await defiler(page, 400);
+    const encore = await page.locator(".app-rail").boundingBox();
+    expect(Math.round(encore.y), "rail collé pendant le défilement de la vue").toBe(
+      Math.round(colle.y),
+    );
+    expect(Math.abs(Math.round(colle.y) - 16), "rail à --head-top").toBeLessThanOrEqual(1);
+  }
+});
+
+test("espaces : Échap revient à Analyse, la marque quitte tout", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".app-rail-btn[data-space='screener']").click();
+  await expect(page.locator(".app-view.view-screener")).toBeVisible();
+
+  // Échap referme l'espace : c'est le clavier qui sort d'une vue, comme il
+  // sortait d'une modale avant ce chantier.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".app-view.view-screener")).toBeHidden();
+  await expect(page.locator(".app-view.view-analyse")).toBeVisible();
+
+  // La marque ramène à l'accueil (aucune fiche, aucun espace).
+  await page.locator(".app-rail-btn[data-space='watchlist']").click();
+  await expect(page.locator(".app-view.view-watchlist")).toBeVisible();
+  await page.locator(".app-brand").click();
+  await expect(page.locator(".app-view.view-watchlist")).toBeHidden();
+  await expect(page.locator(".app-view.view-analyse")).toBeVisible();
+});
+
+test("espaces : le graphe héro garde sa largeur au retour d'un espace", async ({ page }) => {
+  await page.goto("/#RI.PA/resume");
+  await expect(page.locator("#chart svg").first()).toBeVisible();
+
+  const largeur = () =>
+    page.evaluate(() => {
+      const svg = document.querySelector("#chart svg");
+      const hote = document.querySelector("#chart");
+      return {
+        svg: Math.round(svg.getBoundingClientRect().width),
+        hote: Math.round(hote.getBoundingClientRect().width),
+      };
+    });
+
+  const avant = await largeur();
+  expect(avant.svg, "graphe tracé à la largeur de son conteneur").toBeGreaterThan(
+    avant.hote - 8,
+  );
+
+  // Passer par une vue masque la fiche (`display: none`) : Plotly voit alors une
+  // largeur nulle. Sans redessin au retour, le graphe revient à cette mesure.
+  await page.locator(".app-rail-btn[data-space='settings']").click();
+  await expect(page.locator(".app-view.view-settings")).toBeVisible();
+  await page.locator(".app-rail-btn[data-space='analyse']").click();
+  await expect(page.locator(".app-view.view-analyse")).toBeVisible();
+  await expect(page.locator("#chart svg").first()).toBeVisible();
+
+  await expect
+    .poll(async () => (await largeur()).svg, { timeout: 10_000 })
+    .toBeGreaterThan(avant.hote - 8);
+});
+
+test("espaces : ouvrir une vue repart du haut, re-cliquer ne détruit rien", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+
+  // 1. On ouvre une vue, on descend, puis on change d'espace : la page suivante
+  //    se lit DEPUIS SON TITRE. `x-show` ne touche pas au défilement du
+  //    document, donc sans `scrollTo(0,0)` on arrivait au milieu (titre hors
+  //    écran, mesuré à y = −568).
+  await page.locator(".app-rail-btn[data-space='settings']").click();
+  await expect(page.locator(".app-view.view-settings")).toBeVisible();
+  await defiler(page, 500);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  await page.locator(".app-rail-btn[data-space='watchlist']").click();
+  await expect(page.locator(".app-view.view-watchlist")).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY), "vue ouverte en haut de page").toBe(0);
+  const titre = await page.locator(".app-view.view-watchlist .view-head h3").boundingBox();
+  expect(titre.y, "titre de la vue visible").toBeGreaterThan(0);
+
+  // 2. Re-cliquer l'entrée DÉJÀ active ne relance ni réinitialisation ni appel
+  //    réseau : sur le Screener, cela vidait les résultats et revenait à
+  //    l'accueil. Le geste est un réflexe (« où suis-je ? »).
+  await page.route("**/api/screener/run", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        source: "test",
+        count: 3,
+        tickers_count: 3,
+        rows: ["RI.PA", "AI.PA", "MC.PA"].map((ticker, i) => ({
+          ticker,
+          name: `Titre ${i}`,
+          market_cap: 2e9,
+          z: -1,
+          pente_pct: 6,
+          ecart_type_pct: 22,
+          pot_5y_pct: 30,
+          pot_10y_pct: 60,
+          trend_bullish: 1,
+          roe_pct: 12,
+          per: 14,
+          p_b: 1.4,
+          p_fcf: 12,
+          fcf_yield_pct: 5,
+          quality_score: 60,
+          colors: {},
+        })),
+      }),
+    }),
+  );
+  await page.locator(".app-rail-btn[data-space='screener']").click();
+  const vue = page.locator(".app-view.view-screener");
+  await expect(vue).toBeVisible();
+  await vue.locator(".screen-home").waitFor();
+  await vue.locator(".screen-preset").first().click();
+  await expect(vue.locator(".screen-table")).toBeVisible({ timeout: 15_000 });
+  const lignes = await vue.locator(".screen-table tbody tr").count();
+  expect(lignes).toBe(3);
+
+  await page.locator(".app-rail-btn[data-space='screener']").click();
+  await page.waitForTimeout(300);
+  expect(
+    await vue.locator(".screen-table tbody tr").count(),
+    "re-clic : les résultats sont conservés",
+  ).toBe(lignes);
+  await expect(vue.locator(".screen-home"), "re-clic : pas de retour à l'accueil").toBeHidden();
+});
+
+test("espaces : les graphes d'une vue se remettent à l'échelle à l'entrée", async ({ page }) => {
+  // Correctif de test pré-existant : la base e2e n'a aucun portefeuille seedé,
+  // donc `#pf-summary-plot` n'avait rien à tracer et le test échouait sur la
+  // base comme sur les branches. On mocke un résumé minimal NON VIDE pour que
+  // le graphe existe — l'intention testée reste le redimensionnement à l'entrée.
+  const summary = {
+    dates: ["2025-01-02", "2025-02-03", "2025-03-03", "2025-04-01"],
+    period: "1a",
+    period_start: null,
+    benchmark: { key: "world", ticker: "CW8.PA", label: "MSCI World" },
+    portfolio: [100, 101, 103, 104],
+    benchmark_curve: [100, 100.5, 101.5, 102],
+    kpis: {},
+    accounts: [],
+    holdings: [],
+    account: null,
+    top: [],
+    flop: [],
+    warnings: [],
+  };
+  await page.route("**/api/portfolio/summary**", (route) => route.fulfill({ json: summary }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
+  const trace = page.locator("#pf-summary-plot");
+  await expect(trace.locator("svg").first()).toBeVisible({ timeout: 30_000 });
+
+  const mesure = () =>
+    page.evaluate(() => {
+      const hote = document.querySelector("#pf-summary-plot");
+      const svg = hote?.querySelector("svg");
+      return {
+        hote: Math.round(hote?.getBoundingClientRect().width || 0),
+        svg: Math.round(svg?.getBoundingClientRect().width || 0),
+      };
+    });
+  const large = await mesure();
+  expect(large.svg, "tracé à la largeur de l'hôte").toBeGreaterThan(large.hote - 8);
+
+  // La fenêtre rétrécit PENDANT que la vue est masquée : `responsive: true`
+  // n'écoute que `window.resize`, donc rien ne corrige la largeur du SVG. Sans
+  // redimensionnement à l'entrée, le tracé reste à 710 px dans un hôte de
+  // 378 px et la carte déborde.
+  await page.locator(".app-rail-btn[data-space='analyse']").click();
+  await expect(page.locator(".app-view.view-analyse")).toBeVisible();
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.locator(".app-rail-btn[data-space='portfolio']").click();
+  await expect(page.locator(".app-view.view-portfolio")).toBeVisible();
+
+  await expect
+    .poll(async () => {
+      const m = await mesure();
+      return m.svg > 0 && Math.abs(m.svg - m.hote) < 8;
+    }, { timeout: 10_000 })
+    .toBe(true);
 });

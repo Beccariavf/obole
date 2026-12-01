@@ -121,7 +121,7 @@ HEALTH_FAILURE_WINDOW_S = 300
 # Une base d'une version antérieure est mise à niveau automatiquement à la
 # première ouverture de la base ; `PRAGMA user_version` porte la version
 # réellement appliquée.
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 # --- Méthode « droite d'Obole » ---------------------------------------------
 # Horizons pour le potentiel annualisé.
@@ -131,11 +131,42 @@ POTENTIAL_HORIZONS = (5, 10)
 TREND_MA_SHORT = 11
 TREND_MA_LONG = 200
 
+# Seuils de l'indice de conviction (#27) sur l'échelle 0-100. 57 et 43 sont les
+# milieux des ancres Elo 1600 / 1500 / 1400 : à couverture suffisante, ils
+# reproduisent les tiers d'avant, sans quota. Réglables dans Paramètres.
+CONVICTION_TIER1_MIN = 57
+CONVICTION_TIER2_MIN = 43
+
 # Fenêtre de régression « non synchronisée » (règle Obole, dividendes inclus) :
 # 30 ans pour les financières (banques/assurances), 20 ans pour les autres.
 # « Des droites trop longues peuvent mal renseigner sur les évolutions futures. »
 REGRESSION_YEARS_DEFAULT = 20
 REGRESSION_YEARS_FINANCIAL = 30
+
+# Nombre minimal de points pour qu'une régression soit fiable. SOURCE UNIQUE :
+# `engine.regression.fit_log_regression` l'applique, et le front/MCP le lisent
+# via `/api/meta` (`watch.min_ref_points`) pour désactiver une action en amont.
+REGRESSION_MIN_POINTS = 30
+
+# --- Table « monde de Markovitz » (#33) --------------------------------------
+# Fenêtres du sélecteur (années ; 0 = maximum). La table est recalculée côté
+# client depuis le cours : ces fenêtres sont la seule constante serveur,
+# exposée par `/api/meta` sous la clé `markowitz`.
+MARKOWITZ_TABLE_WINDOWS = (1, 5, 10, 20, 0)
+
+# --- Watchlist (#25) ---------------------------------------------------------
+# Trois rangs FIXES : une valeur appartient à un seul tier. Les libellés et les
+# aides vivent ici (source unique) et sont servis par `/api/meta` — le front et
+# le MCP n'en dupliquent aucun.
+WATCH_TIERS: tuple[dict[str, str | int], ...] = (
+    {"id": 1, "label": "Tier 1", "hint": "Conviction la plus forte — à acheter en priorité"},
+    {"id": 2, "label": "Tier 2", "hint": "À suivre de près"},
+    {"id": 3, "label": "Tier 3", "hint": "Veille — opportunité à confirmer"},
+)
+# Garde-fou de volume : la watchlist déclenche N analyses à la demande (pool
+# borné du screener). Au-delà, on refuse l'ajout plutôt que de laisser un scan
+# runaway se former par accumulation.
+WATCHLIST_MAX_ITEMS = 200
 
 # --- Portefeuille : benchmarks (#17.1) ---------------------------------------
 # Liste curée d'ETF UCITS cotés en EUR (historique long vérifié sur Yahoo), pour
@@ -360,10 +391,28 @@ SETTING_DEFS: dict[str, SettingDef] = {
         "label": "Taux sans risque (pb/an)",
         "group": "technique",
     },
+    # Seuils de l'indice de conviction (#27), sur l'échelle 0-100 dérivée du
+    # rating Elo (50 = neutre). Défauts = milieux des ancres 1600/1500/1400 :
+    # 57 pour le Tier 1, 43 pour le Tier 2. Contrainte croisée Tier 1 > Tier 2
+    # vérifiée par `cache.set_settings` (422 côté API), pas ici.
+    "conviction_tier1_min": {
+        "default": CONVICTION_TIER1_MIN,
+        "min": 0,
+        "max": 100,
+        "label": "Seuil Tier 1",
+        "group": "conviction",
+    },
+    "conviction_tier2_min": {
+        "default": CONVICTION_TIER2_MIN,
+        "min": 0,
+        "max": 100,
+        "label": "Seuil Tier 2",
+        "group": "conviction",
+    },
 }
 # Ordre d'affichage des groupes dans la modale Paramètres. `portefeuille` est
 # volontairement absent : son réglage vit dans la section Résumé du portefeuille.
-SETTING_GROUPS = ["technique"]
+SETTING_GROUPS = ["technique", "conviction"]
 
 # --- Seuils de labels (calibrés, PRD §5) -------------------------------------
 # Chaque liste : (borne_sup_exclue, label). Le dernier capte le reste (None).
@@ -777,10 +826,13 @@ DIVIDEND_GROUPS = [
         "title": "Rendement",
         "cards": [
             # Dividend Yield = carte mise en avant (pleine largeur, hauteur héro de
-            # section). Les autres cartes restent en colonne simple (2 par ligne,
-            # comme le Quantitatif) : le front ne décide pas, il lit `wide`.
+            # section). « Métriques clés » l'est aussi : ses huit chiffres (yield et
+            # payout TTM, années d'augmentation et sans baisse, CAGR 5A et 10A,
+            # fréquence, dernier paiement) tiennent sur UN rang en pleine largeur,
+            # contre trois rangs en colonne simple (283 px de haut). Le front ne
+            # décide pas, il lit `wide`.
             {"type": "yield", "title": "Dividend Yield", "series": "div_yield", "wide": True},
-            {"type": "kpi", "title": "Métriques clés"},
+            {"type": "kpi", "title": "Métriques clés", "wide": True},
             {"type": "yield", "title": "Shareholder Yield", "series": "sh_yield"},
         ],
     },
@@ -1015,6 +1067,18 @@ VALUATION_TARGET_YIELD_DEFAULT = 12.0
 VALUATION_PERIODS = (5, 10, 15, 20)
 VALUATION_PERIOD_DEFAULT = 10
 
+# Graphe « Prix et valorisation » (#34) : fenêtre affichée (années d'historique
+# + horizon de projection), ouverture de l'éventail (croissance en points de
+# %/an, multiple en points), plafond d'échelle relatif au plus haut cours visible
+# et seuil d'écart cours/valorisation au-delà duquel le statut s'écrit en
+# multiple (« cours ×N ») plutôt qu'en pourcentage. Source unique servie par
+# /api/meta : le front ne code aucune de ces valeurs en dur.
+VALUATION_CHART_YEARS = 10
+VALUATION_FAN_GROWTH_SPAN = 3.0
+VALUATION_FAN_MULTIPLE_SPAN = 4.0
+VALUATION_CHART_Y_CAP = 2.2
+VALUATION_GAP_RATIO_LIMIT = 100.0
+
 
 # Bases de valorisation de la calculatrice. Chaque entrée :
 #   key      : identifiant stable (front + persistance)
@@ -1173,6 +1237,7 @@ CHART_HEIGHT_PORTFOLIO_DIV_CONC = (
 CHART_HEIGHT_PORTFOLIO_DIV_CONC_ROW = 34  # hauteur d'une barre + son espacement
 CHART_HEIGHT_PORTFOLIO_DIV_CONC_PAD = 40  # marges haute et basse du tracé
 CHART_HEIGHT_DETAIL = 420  # modale de zoom plein écran
+CHART_HEIGHT_RISK = 420  # deux étages empilés de la section Risque & dynamique (#33)
 
 # --- Recherche : priorité des bourses principales (vs OTC/pink sheets) ------
 # Plus l'indice est petit, plus l'exchange est prioritaire dans les suggestions.
@@ -1180,6 +1245,24 @@ EXCHANGE_PRIORITY = ["PAR", "NMS", "NYQ", "NGM", "LSE", "GER", "AMS", "MIL", "MC
 
 # --- Détection type d'entreprise (schéma de comptes) -------------------------
 FINANCIAL_SECTORS = {"Financial Services", "Banques", "Banks", "Insurance", "Assurance"}
+
+# --- Risque & dynamique (#33) ------------------------------------------------
+# Volatilité sur 60 séances (~3 mois) : réagit au régime courant sans mesurer
+# le bruit d'une seule séance.
+RISK_VOL_WINDOW = 60
+# Un pic de volatilité n'est « anormal » qu'au-dessus du 90e centile de son
+# propre historique : le seuil est relatif au titre, jamais absolu.
+RISK_VOL_ANOMALY_PCTILE = 90
+# ~2 ans de séances : sous ce minimum, un centile n'a pas de sens statistique.
+RISK_VOL_MIN_POINTS = 504
+# Momentum 12-1 : la tendance d'un an, en sautant le dernier mois pour écarter
+# le retournement de court terme.
+RISK_MOM_LOOKBACK = 252
+RISK_MOM_SKIP = 21
+# CAC 40 : référence de marché pour situer la volatilité et le 12-1 du titre.
+RISK_BENCHMARK = "^FCHI"
+# Plage affichée par défaut du graphique de l'onglet Risque (puces 1A…Max).
+RISK_DEFAULT_YEARS = 10
 
 # --- Screener : univers français (J1) ---------------------------------------
 # Univers FR de CONFIANCE (CAC 40 + grandes valeurs Euronext Paris, tickers

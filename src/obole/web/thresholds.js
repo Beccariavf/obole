@@ -32,7 +32,7 @@ export let DIVIDEND_DEFAULT_WINDOW_YEARS = 0;
 export let DIVIDEND_MIN_WINDOW_YEARS = 0;
 // Hauteurs de tracé (standard UI, source unique config.py via /api/meta) : le CSS
 // et le layout Plotly doivent coïncider. Aucune valeur écrite en dur côté JS.
-export let CHART_HEIGHTS = { hero: 440, mini: 200, dividend_hero: 300, valuation_hero: 560, portfolio_resume: 360, portfolio_donut: 320, portfolio_drawdown: 300, portfolio_corr: 460, portfolio_corr_test: 110, portfolio_monthly: 300, portfolio_contrib: 300, portfolio_dividends: 300, portfolio_div_conc: 300, portfolio_div_conc_row: 34, portfolio_div_conc_pad: 40, detail: 420 };
+export let CHART_HEIGHTS = { hero: 440, mini: 200, dividend_hero: 300, valuation_hero: 560, portfolio_resume: 360, portfolio_donut: 320, portfolio_drawdown: 300, portfolio_corr: 460, portfolio_corr_test: 110, portfolio_monthly: 300, portfolio_contrib: 300, portfolio_dividends: 300, portfolio_div_conc: 300, portfolio_div_conc_row: 34, portfolio_div_conc_pad: 40, detail: 420, risk: 420 };
 // Taxonomie des tuiles KPI de l'onglet Dividende du PORTEFEUILLE (#17.5) :
 // source unique `config.PORTFOLIO_DIVIDEND_GROUPS` via `/api/meta`. Le front rend
 // les tuiles dans cet ordre, sans libellé ni unité en dur.
@@ -86,9 +86,32 @@ export let VALUATION_PERIODS = [];
 export let VALUATION_PERIOD_DEFAULT = 10;
 export let VALUATION_MATRIX = { rows: 15, cols: 15, growth_step: 0.5, multiple_step: 1 };
 export let VALUATION_COLOR_RATIOS = [0.5, 1.0];
+// Graphe « Prix et valorisation » (#34) : fenêtre, éventail, plafond d'échelle
+// et seuil de statut. Source unique `config.py` via `/api/meta`.
+export let VALUATION_CHART = {
+  years: 10,
+  fan_growth_span: 3,
+  fan_multiple_span: 4,
+  y_cap: 2.2,
+  gap_ratio_limit: 100,
+};
 // Bornes des points de contrôle suivis (#21) : source unique `config.py` via
 // `/api/meta`. `null` tant que le payload n'est pas chargé (le serveur valide).
 export let CHECKPOINT_LABEL_MAX = null;
+// Watchlist (#25) : tiers fixes, point minimal d'une fenêtre de confiance et
+// plafond de valeurs. Source unique `config.py` via `/api/meta` : le front ne
+// connaît aucun de ces nombres en dur.
+export let WATCH_TIERS = [];
+export let WATCH_MIN_REF_POINTS = 0;
+export let WATCH_MAX_ITEMS = 0;
+// Table « monde de Markovitz » (#33) : fenêtres du sélecteur (années ; 0 = max).
+// Source unique `config.py` via `/api/meta` — aucun seuil en dur dans le mixin.
+// Valeur neutre tant que le payload n'est pas chargé.
+export let MARKOWITZ = { table_windows: [] };
+// Section « Risque & dynamique » (#33) : fenêtres de volatilité et de momentum,
+// centile d'anomalie, minimum d'observations, benchmark et plage par défaut.
+// Source unique `config.py` via `/api/meta` — risk.js ne réécrit aucun seuil.
+export let RISK = {};
 
 // Applique les seuils reçus de /api/meta (source unique config.py). Idempotent.
 export function applyMeta(m) {
@@ -101,6 +124,8 @@ export function applyMeta(m) {
   BETA_MIN_POINTS = m.beta_min_points || 0;
   CORR_MIN_POINTS = m.corr_min_points || 0;
   POTENTIAL_HORIZONS = m.potential_horizons || [];
+  MARKOWITZ = m.markowitz || MARKOWITZ;
+  RISK = m.risk || RISK;
   QUANT_GROUPS = m.quant_groups || [];
   DIVIDEND_GROUPS = m.dividend_groups || [];
   DIVIDEND_COLORS = m.dividend_colors || {};
@@ -123,7 +148,11 @@ export function applyMeta(m) {
   VALUATION_PERIOD_DEFAULT = m.valuation_period_default || VALUATION_PERIOD_DEFAULT;
   VALUATION_MATRIX = m.valuation_matrix || VALUATION_MATRIX;
   VALUATION_COLOR_RATIOS = m.valuation_color_ratios || VALUATION_COLOR_RATIOS;
+  VALUATION_CHART = m.valuation_chart || VALUATION_CHART;
   CHECKPOINT_LABEL_MAX = m.checkpoint_label_max || CHECKPOINT_LABEL_MAX;
+  WATCH_TIERS = (m.watch && m.watch.tiers) || [];
+  WATCH_MIN_REF_POINTS = (m.watch && m.watch.min_ref_points) || 0;
+  WATCH_MAX_ITEMS = (m.watch && m.watch.max_items) || 0;
   PORTFOLIO_TAG_MAX = m.portfolio_tag_max || PORTFOLIO_TAG_MAX;
   PORTFOLIO_CORR_MIN_OBS = m.portfolio_corr_min_obs || PORTFOLIO_CORR_MIN_OBS;
   PORTFOLIO_CORR_ANNOTATE_MAX = m.portfolio_corr_annotate_max || PORTFOLIO_CORR_ANNOTATE_MAX;

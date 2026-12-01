@@ -6,10 +6,12 @@
 import { api } from "./api.js";
 import { applyMeta } from "./thresholds.js";
 import { searchMixin } from "./search.js";
+import { navMixin } from "./nav.js";
 import { screenerMixin } from "./screener.js";
 import { indicesMixin } from "./indices.js";
 import { chartsMixin } from "./charts.js";
 import { cursorMixin } from "./cursor.js";
+import { measureMixin } from "./measure.js";
 import { exportMixin } from "./exportcsv.js";
 import { eventsMixin } from "./events.js";
 import { settingsMixin } from "./settings.js";
@@ -19,8 +21,11 @@ import { portfolioMixin } from "./portfolio.js";
 import { portfolioDividendsMixin } from "./portfolio-dividends.js";
 import { dividendMixin } from "./dividend.js";
 import { valorisationMixin } from "./valorisation.js";
+import { riskMixin } from "./risk.js";
 import { thesisMixin } from "./thesis.js";
 import { checkpointsMixin } from "./suivi.js";
+import { watchlistMixin } from "./watchlist.js";
+import { convictionMixin } from "./conviction-mixin.js";
 
 // Enregistre le composant via alpine:init pour garantir qu'il est défini
 // AVANT qu'Alpine n'initialise le DOM (évite la race entre les scripts defer).
@@ -154,10 +159,12 @@ export function obole() {
 
     // Méthodes assemblées depuis les modules ES (un domaine = un module).
     ...searchMixin,
+    ...navMixin,
     ...screenerMixin,
     ...indicesMixin,
     ...chartsMixin,
     ...cursorMixin,
+    ...measureMixin,
     ...exportMixin,
     ...eventsMixin,
     ...settingsMixin,
@@ -167,8 +174,11 @@ export function obole() {
     ...portfolioDividendsMixin,
     ...dividendMixin,
     ...valorisationMixin,
+    ...riskMixin,
     ...thesisMixin,
     ...checkpointsMixin,
+    ...watchlistMixin,
+    ...convictionMixin,
 
     async init() {
       // Alpine appelle automatiquement `init()` ; le template porte en plus

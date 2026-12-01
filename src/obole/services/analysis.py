@@ -33,24 +33,54 @@ from obole.models import (
 )
 
 
-def _fair_price(raw: pd.Series) -> float | None:
-    """« Prix juste » : droite de régression sur les 20 dernières années (prix brut).
+def reference_window(ticker: str, raw: pd.Series) -> tuple[pd.Series, str | None]:
+    """Fenêtre de confiance d'un titre : depuis la date persistée, sinon 20 ans.
 
-    On régresse ln(cours brut) sur la fenêtre des 20 dernières années et on prend
-    la valeur ajustée au dernier point. Le cours brut est la série de référence de
-    la valorisation (PRD §5) : c'est aussi celle du cours affiché en en-tête, donc
+    SOURCE UNIQUE de la sélection (#25) : le « Prix juste » du Résumé et le
+    classement de la watchlist lisent la même tranche. La référence est une date
+    ISO persistée par titre (`ticker_refs`) ; une référence illisible ou trop
+    courte (< `config.REGRESSION_MIN_POINTS` points) est ignorée et on retombe
+    sur la fenêtre 20 ans — dégradation silencieuse, jamais de crash.
+
+    Renvoie `(série filtrée > 0, ref_start | None)`. `ref_start` vaut None quand
+    la fenêtre par défaut est utilisée (aucune note à afficher).
+    """
+    ref = cache.get_ticker_ref(ticker)
+    if ref:
+        try:
+            window = summary_mod.window_since(raw, ref).dropna()
+            window = window[window > 0]
+            if len(window) >= config.REGRESSION_MIN_POINTS:
+                return window, ref
+        except (TypeError, ValueError):
+            pass  # date corrompue en base : on retombe sur le défaut
+    window = summary_mod.regression_window(raw).dropna()
+    return window[window > 0], None
+
+
+def _fair_price(ticker: str, raw: pd.Series) -> tuple[float | None, str | None]:
+    """« Prix juste » : droite de la fenêtre de référence (prix brut) + sa note.
+
+    La fenêtre vient de `reference_window` : date de confiance persistée si elle
+    existe, sinon 20 ans. Le cours brut est la série de référence de la
+    valorisation (PRD §5) : c'est aussi celle du cours affiché en en-tête, donc
     la comparaison « prix juste / prix communiqué » est homogène.
 
     Ce n'est PAS la distance σ du KPI : celle-ci se calcule sur l'historique
     complet (droite d'Obole), ni la droite du graphe (série ajustée, fenêtre
     visible). Trois lectures distinctes, chacune documentée.
+
+    Renvoie `(valeur, note)` ; la note n'existe que pour une référence
+    persistée (le défaut 20 ans garde le comportement historique, sans note).
     """
+    window, ref = reference_window(ticker, raw)
     try:
-        window = summary_mod.regression_window(raw).dropna()
-        window = window[window > 0]
-        return reg.fit_log_regression(window).fitted_now
+        value = reg.fit_log_regression(window).fitted_now
     except ValueError:
-        return None
+        return None, None
+    if ref:
+        return value, f"Droite de référence (prix bruts, depuis {ref[:4]})"
+    return value, None
 
 
 def _shares_by_year(ticker: str, fundamentals) -> dict[int, float]:
@@ -289,6 +319,20 @@ def _valuation_calc_payload(fundamentals, prices: PriceSeries, ticker: str) -> d
     }
 
 
+def benchmark_prices() -> PriceSeries | None:
+    """Prix du benchmark de la section Risque (#33), lus via `data/` (cache TTL).
+
+    Lecture UNE fois par requête, jamais depuis `engine/` ni depuis le front :
+    `data/yahoo.fetch_prices` porte le cache et la fragilité de la source. Une
+    indisponibilité du benchmark (réseau, ticker inconnu) n'est jamais fatale :
+    elle rend `None`, et les champs `bench_*` du payload valent `None`.
+    """
+    try:
+        return yahoo.fetch_prices(config.RISK_BENCHMARK)
+    except (yahoo.TickerNotFound, ValueError):
+        return None
+
+
 def analyze_ticker(ticker: str) -> tuple[StockAnalysis, PriceSeries]:
     """Analyse complète d'une valeur à partir de son ticker (fetch + analyse).
 
@@ -390,22 +434,23 @@ def analyze(ticker: str, prices: PriceSeries) -> StockAnalysis:
     else:
         warnings.append("Comptes indisponibles (yfinance)")
 
-    fair_price = _fair_price(prices.raw)
+    fair_price, fair_price_note = _fair_price(identity.ticker, prices.raw)
     # Prix juste de la calculatrice ENREGISTRÉ (par titre) : il prime sur la
-    # droite de régression dans la synthèse « Résumé » — c'est l'objectif que
-    # l'utilisateur s'est fixé. Absent -> on garde la droite. La ligne porte une
-    # note « enregistré » pour ne pas la confondre avec le calcul courant.
+    # droite de référence dans la synthèse « Résumé » — c'est l'objectif que
+    # l'utilisateur s'est fixé. Absent (ou <= 0 : valeur non exploitable) -> on
+    # garde la droite. La ligne porte une note « enregistré » pour ne pas la
+    # confondre avec le calcul courant.
     saved = cache.get_valuation_settings(identity.ticker)
     saved_fair = float(saved["fair_price"]) if saved and saved.get("fair_price") else None
-    fair_price_saved = saved_fair is not None
-    if fair_price_saved:
+    if saved_fair is not None and saved_fair > 0:
         fair_price = saved_fair
+        fair_price_note = "Prix juste enregistré (calculatrice)"
     summary = summary_fund_mod.build_summary(
         identity=identity,
         fundamentals=fundamentals,
         fitted_now=fair_price,
         quality_score=quality,
-        fair_price_saved=fair_price_saved,
+        fair_price_note=fair_price_note,
     )
 
     indicators = Indicators(
@@ -536,11 +581,14 @@ def analyze_basket(
     Mêmes indicateurs prix que pour une action/ratio ; pas de fondamentaux ni de
     β/ρ (un indice n'a pas d'actif de référence). La tendance MM est calculée
     sur la série synthétique (visible dans le résumé et les KPI).
-    Renvoie (analysis, series).
+    Renvoie (analysis, series). `analysis.raw_series` porte le même panier chaîné
+    sur les cours **bruts** (sans dividendes), pour le 12-1 de la section Risque.
     """
     adjusted = {ticker: prices.adjusted for ticker, prices in members.items()}
     frame = basket_mod.aligned_frame(adjusted)
     series = _basket_series(index_id, frame)
+    raw_frame = basket_mod.aligned_frame({ticker: prices.raw for ticker, prices in members.items()})
+    raw_series = _basket_series(index_id, raw_frame, kind="basket_raw")
 
     last_value = float(series.iloc[-1])
     regression = reg.fit_log_regression(series)
@@ -600,6 +648,7 @@ def analyze_basket(
             indicators=indicators,
             regression=regression,
             warnings=warnings,
+            raw_series=raw_series,
         ),
         series,
     )
@@ -634,15 +683,17 @@ def summarize_indices(definitions: list[dict]) -> list[dict]:
     return [summarize_index(d) for d in definitions]
 
 
-def _basket_series(index_id: int, frame: pd.DataFrame) -> pd.Series:
-    """Série de l'indice, mise en cache TTL prix (clé `INDEX:<id>/basket`).
+def _basket_series(index_id: int, frame: pd.DataFrame, kind: str = "basket") -> pd.Series:
+    """Série de l'indice, mise en cache TTL prix (clé `INDEX:<id>/<kind>`).
 
     La série chaînée est coûteuse à reconstruire (alignement + chaînage) mais
     stable : on la cache pour servir les affichages suivants sans recalcul.
+    `kind` distingue la série principale (total return) de sa jumelle brute
+    (`basket_raw`, sans dividendes) qui porte le 12-1 de la section Risque.
     """
-    cached = cache.get(f"INDEX:{index_id}", "basket", config.TTL_PRICES)
+    cached = cache.get(f"INDEX:{index_id}", kind, config.TTL_PRICES)
     if cached is not None:
         return cached
     series = basket_mod.build_series(frame)
-    cache.put(f"INDEX:{index_id}", "basket", series)
+    cache.put(f"INDEX:{index_id}", kind, series)
     return series

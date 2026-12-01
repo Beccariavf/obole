@@ -196,7 +196,7 @@ Multiples classiques, chacun en **valeur actuelle + médiane historique** (cher/
 - 🔶 MVP : on peut livrer le schéma standard d'abord, puis ajouter le schéma financier. Mais l'architecture (`models.py`) doit prévoir le **polymorphisme de schéma de comptes** dès le départ pour ne pas tout refactorer.
 
 ### Phase 2 — Watchlist + Screener
-- **Watchlist** : liste de tickers persistée localement, que je gère (ajout/retrait depuis une fiche).
+- **Watchlist** (#25) : 3 **tiers de conviction** fixes, une appartenance par ticker, ajout/déplacement depuis la fiche. Classement par **marge de sécurité** contre le prix juste enregistré (calculatrice) ou, à défaut, la droite de référence ; **position σ** et **écart à la droite** sur les prix bruts. **Fenêtre de confiance par titre** (date de départ → aujourd'hui, 20 ans par défaut), qui pilote aussi le « Prix juste » du Résumé. La watchlist est exposée au MCP en lecture et en organisation (jamais la référence ni le prix juste).
 - **Tag « en portefeuille »** : marquer une valeur de la watchlist comme détenue (simple booléen/label, pas de suivi de lignes ni de valorisation).
   > **Lien avec le Portefeuille (Phase 3)** : le tag est un **raccourci manuel provisoire** (booléen, sans lignes ni valorisation). Quand le **Portefeuille** réel (MCP-B) arrive, il devient la **source de vérité** : le tag en est dérivé (valeur présente dans les positions) plutôt que saisi à la main. Le filtre screener « tag portefeuille » s'appuiera alors sur les positions réelles.
 - **Screener** : appliquer des filtres sur la watchlist (et/ou un univers de tickers fourni).
@@ -327,6 +327,20 @@ Visuel non extractible des PDF. Vraisemblablement dérivé du potentiel 5/10 ans
 
 ### 5.10 Cohérence pente ↔ fondamentaux (thèse de référence)
 Indicateur de **cohérence** : comparer `b` (pente boursière annualisée) à la croissance des bénéfices et au ROE. Affiché comme un check visuel (« le cours suit-il les bénéfices ? »).
+
+### 5.11 Table « monde de Markovitz » (section Valorisation)
+L'ancien onglet Momentum (score de foule, jauge, historique, carte de fiabilité) a été **retiré au #33** — voir `chantiers/33-risque-dynamique.md`. Sa table « monde de Markovitz », qui parle de la droite et non du momentum, a rejoint la section **Valorisation**.
+
+**Table « monde de Markovitz »** : σ de la bande `(e^sigma − 1) × 100`, z, pente `(e^b − 1) × 100`, MM court/long et confiance `1 − R²`, sur la fenêtre de référence (date persistée, sinon 20 ans, 30 pour les financières) ou l'une des fenêtres `1A` / `5A` / `10A` / `20A` / `MAX`. Recalculée côté client, comme le graphe héro.
+
+### 5.12 Risque & dynamique (onglet `risque`, #33)
+Onglet factuel qui remplace l'ancien Momentum, sans verdict ni prédiction :
+
+- **Chute depuis le plus haut** : `P_t / max(P_0..P_t) − 1`, en % sur la série ajustée complète ; la date du plus haut courant est affichée.
+- **Volatilité** : écart-type glissant (`ddof=1`) des rendements log quotidiens sur `RISK_VOL_WINDOW = 60` séances, annualisé `× √252`, en %. Son **percentile** est la part des valeurs passées de la série de vol qui lui sont inférieures (0–100) ; le **seuil d'anomalie** est le quantile `RISK_VOL_ANOMALY_PCTILE = 90` de cette même série. Sous `RISK_VOL_MIN_POINTS = 504` valeurs, ni percentile ni seuil : mention « historique trop court pour situer ».
+- **12-1** : `P_{t−21} / P_{t−252} − 1`, en %, sur les cours **bruts** (hors dividendes) ; « — » avec infobulle sous 13 mois d'historique. Un panier est chaîné une seconde fois sur les cours bruts de ses membres.
+- Repères de marché : volatilité et 12-1 du **CAC 40** (`^FCHI`), lus via la couche `data/` ; indisponibles, ils valent `None`.
+- Tracé Plotly à deux étages (chute en haut, volatilité en bas) sur une **plage propre** de 10 ans par défaut. Couleurs neutres ; le rouge ne marque que les passages de volatilité au-dessus du seuil et le percentile en anomalie.
 
 ---
 
@@ -527,7 +541,8 @@ Les points ouverts sont reclassés **par niveau** (cf. §0).
 | Étape | Objectif | Dépend de | Statut |
 |---|---|---|---|
 | **J0** | Spike de calibration (Pernod `z=−3.81`) | — | ✅ |
-| **J1–J5** | Fiche valeur, watchlist, screener, indices | J0 | ✅ |
+| **J1–J5** | Fiche valeur, screener, indices | J0 | ✅ |
+| **#25** | Watchlist à tiers, marges de sécurité et fenêtre de confiance (+ MCP) | J1–J5 | ✅ |
 | **#15** | Couche `services/` (orchestration hors `api/`) | J1–J5 | ✅ |
 | **#06** | Source unique des seuils (`/api/meta`) | #15 | ✅ |
 | **#04** | Découpage du front (modules ES natifs) | #06 | ✅ |

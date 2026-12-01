@@ -53,7 +53,7 @@ mypy src/obole/engine src/obole/services src/obole/mcp src/obole/models.py   # t
 pip-audit                         # audit des dépendances installées
 
 cd web-tests && npm test          # tests front : parité seuils/régression + unitaires (Vitest+jsdom)
-cd web-tests && npm run test:e2e  # smoke Playwright (Chromium + WebKit) — démarre le serveur
+cd web-tests && npm run test:e2e  # smoke Playwright (Chromium) — démarre le serveur
 ```
 
 **Diagnostic (observabilité, #01) :**
@@ -113,6 +113,42 @@ Le détail (rôle de chaque couche, décisions, pièges) est dans
 `aidd_docs/memory/architecture.md` ; la carte du dépôt dans `codebase-map.md` ; la surface
 REST dans `api.md` ; le pipeline de données dans `data.md`.
 
+**Coquille de navigation du front — deux rangs, deux sens.** Le **rail gauche** (`nav.js`,
+`.app-rail`) porte les *espaces* : Analyse, Mes indices, Screener, Portefeuille, Watchlist,
+puis Paramètres en pied. Les **onglets horizontaux** (`.section-tabs`, alimentés par
+`sections.js::SECTIONS`) portent les *sections de la fiche* : Résumé, Quantitatif,
+Dividende, Finance, Thèse & Société, Valorisation, Risque & dynamique. Ne jamais mélanger les deux : une entrée
+d'espace n'est pas une section (elle bascule sur une **vue sœur** dans `.app-main`), et une
+section ne sort pas de la fiche. Le clic sur un onglet écrit toujours `#<ticker>/<section>`.
+**Un espace est une PAGE, pas une couche** : `.app-view.view-<espace>` avec `x-show`, donc
+le rail reste visible **et cliquable** d'un espace à l'autre ; aucun hash d'URL, **aucune
+croix** (on sort par le rail, Échap ou la marque), **un seul espace affiché à la fois**
+(`openSpaceEntry` referme les autres) et un redraw de la fiche au retour (masquée, elle
+donnait une largeur nulle à Plotly). Les **couches secondaires restent des overlays** (zoom
+de graphe, export, événements, import CSV, conviction, détails du portefeuille). Une vue
+**n'impose ni hauteur ni défilement interne** (plus de `96vh`) : c'est le document qui
+défile, et un seul élément collant s'accroche à `--head-top` (`.pf-context`, en-tête du
+tableau du screener — corollaire : `.screen-table-wrap` ne crée aucun conteneur de
+défilement, sinon le `sticky` ne colle à rien, et le rail porte `left: 0` pour survivre au
+défilement horizontal que ce choix autorise). Une vue neuve repart du **haut de page**, et
+re-cliquer l'entrée déjà active ne réinitialise rien (le rail est la navigation permanente :
+c'est un clic réflexe qui coûtait l'état de travail).
+Le rail est étiqueté (176 px) à partir de 1280 px, en icônes seules (68 px) jusqu'à 900 px,
+en bandeau horizontal en dessous ; le contenu est fluide et plafonné à 1560 px. **Le rang
+de recherche est collant** (`--head-top`), avec les onglets collés dessous : deux rangs
+d'en-tête, le champ à 420 px et les actions calées à droite (le retour, en tête du groupe,
+ne décale jamais « Analyser ») ; à l'accueil il ne colle pas et devient un héros centré.
+**`.charts-grid` est en `flex-wrap`, jamais en `grid`** : `flex: 1 1 380px`, plancher
+380 px, `min-width: 0`. Grid ne sait pas étirer une rangée incomplète — 7 cartes en 3+3+1
+laissaient 807 px de colonne morte, 4 en 3+1 aussi. Attention à la nuance : `wide`
+(`flex-basis: 100%`, décidé par la taxonomie `config.*_GROUPS`, jamais par le JS) rend une
+carte large **par nature** ; le flex étire AUSSI la carte orpheline d'une rangée impaire,
+et c'est le prix accepté pour tuer la colonne morte. **Tout élément `sticky` de la fiche
+passe sous l'en-tête** via `--head-h` (plan de thèse, barre markdown, poignée, ancres
+`scroll-margin-top`) : un `top: 0` ou `top: 16px` oublié le fait recouvrir. Le rail défile
+sur lui-même si la fenêtre est plus courte que son contenu, et Échap referme la couche du
+dessus (modale imbriquée, puis espace). Détail : `design.md` §Navigation.
+
 ## Invariants à ne pas casser
 
 **La régression est calculée à TROIS endroits qui doivent rester cohérents :**
@@ -135,6 +171,8 @@ Si tu modifies la formule de régression, **mets à jour les trois** (et régén
 **Mode « régression non synchronisée » (règle Obole).** Quand l'utilisateur décoche la synchro dans le front, la droite se calcule sur une fenêtre **fixe** : 20 ans (industrielles) ou 30 ans (financières), **dividendes toujours inclus**. Constantes : `REGRESSION_YEARS_DEFAULT` / `REGRESSION_YEARS_FINANCIAL` (config.py) et leur miroir `REG_YEARS_*` (thresholds.js). En mode synchro, la droite suit la période visible.
 
 **Mode « fenêtre fixe » (exploration des cycles).** Case dans les toggles du graphe héro : elle **verrouille la distance temporelle des deux poignées du slider** à une taille réglable (select 2/5/10/15/20 ans, défaut 5). Bouger une poignée déplace l'autre en miroir → la fenêtre **glisse dans le temps** et la droite (synchro forcée) se recalcule à chaque position, pour observer l'évolution des cycles économiques. **Navigation clavier** : quand la zone période est focus (Tab) et la fenêtre fixe active, les flèches ←/→ déplacent la fenêtre (~1 mois de bourse/appui, `Shift` = ~1 jour), bornées à l'historique. Logique 100 % client dans `charts.js` (`winLocked`/`winYears`, helpers `idxStartBeforeWindow`/`idxEndForWindow`/`nudgeWindow`). Aucun changement serveur.
+
+**Watchlist : une donnée, deux vues.** La watchlist (`watchlist_items`, un tier 1..3 par ticker) et la fenêtre de confiance (`ticker_refs`, date de départ par titre) sont persistées ; le **prix juste n'est jamais dupliqué** — le prix juste enregistré est **lu** de `valuation_settings` et prime ; à défaut, la watchlist dérive son prix juste de la droite **total-return** : prix d'entrée à **12 %/an** jusqu'à la droite à 5 ans (`VALUATION_TARGET_YIELD_DEFAULT` / `VALUATION_HORIZON_YEARS`), converti en unités du cours brut. La **ligne de watchlist** est en **total-return** (dividendes réinvestis, `analysis.regression_adj`) : `z`, σ, pente et écart à la droite sont ajustés, sur `services.screen.windowed_analysis` ; le **Pot. 5A** vient de la **valorisation enregistrée** quand elle a un prix juste (`engine.valuation_calc.estimated_return_from_fair` : prix juste + cible + dividende, au cours actuel), sinon de la droite total-return (`pot_5y_source`) ; le Pot. 10A reste la droite. La marge est `engine.valuation_calc.safety_margin` et la fenêtre `services.analysis.reference_window` (référence persistée sinon 20 ans) : **aucune formule de marge ou de z côté client**. La watchlist s'ouvre sur une **vue cadrans** (3 colonnes de tier, cadran de marge, cartes) avec bascule Tableau. Le **jeu de convictions** est front-only : Elo avec prior du tier, paires les moins comparées, minimum 12, puis un **indice absolu 0-100** (`100 / (1 + 10^((1500 − rating) / 400))`, 50 = neutre) classé par **deux seuils absolus réglables** (`conviction_tier1_min` 57 / `conviction_tier2_min` 43 dans `config.SETTING_DEFS`, Tier 1 strictement au-dessus du Tier 2, 422 sinon) : Tier 1 si l'indice ≥ seuil Tier 1, Tier 2 si ≥ seuil Tier 2, sinon Tier 3. Une valeur à **moins de 2 duels** garde son tier (couverture insuffisante, badge « conservé ») ; les **tiers vides sont permis** (aucun effectif à respecter) et un indice à 2 points ou moins d'un seuil porte le badge « limite » (bruit de mesure, la règle ne change pas). Les seuils sont lus via `GET /api/settings` **à l'ouverture du jeu** (aucun défaut dupliqué côté JS) et l'application passe par la route tier existante ; aucun schéma, aucun outil MCP. La **fiche** garde la droite **brute** de valorisation : quand la plage visible EST la référence (et seulement là), elle ouvre en prix bruts + synchro, dessine la régression persistée (`watch.ref_stats.a/b/sigma`) et lit ses KPI au dernier cours réel ; fiche et watchlist peuvent donc afficher des `z`/potentiels différents, c'est voulu. Le « Prix juste » du Résumé suit la référence au chargement, le prix juste enregistré restant prioritaire. Le MCP peut lire et organiser l'appartenance, **jamais** définir la référence ni le prix juste. `services/serialize._downsample` conserve toujours le dernier point (sinon graphe et KPI s'arrêtent avant le dernier cours).
 
 **Schéma de comptes selon le type d'entreprise.** `CompanyKind` (`INDUSTRIAL` vs `FINANCIAL`) est détecté depuis le secteur (`config.FINANCIAL_SECTORS`). Banques/assurances ont un schéma de comptes différent (`data/fundamentals.py`) et une fenêtre de régression 30 ans. Le `kind` circule jusqu'au front (`identity.kind`).
 

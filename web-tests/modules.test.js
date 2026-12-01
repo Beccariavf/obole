@@ -4,10 +4,12 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import { searchMixin } from "../src/obole/web/search.js";
+import { navMixin } from "../src/obole/web/nav.js";
 import { screenerMixin } from "../src/obole/web/screener.js";
 import { indicesMixin } from "../src/obole/web/indices.js";
 import { chartsMixin } from "../src/obole/web/charts.js";
 import { cursorMixin } from "../src/obole/web/cursor.js";
+import { measureMixin } from "../src/obole/web/measure.js";
 import { exportMixin } from "../src/obole/web/exportcsv.js";
 import { eventsMixin } from "../src/obole/web/events.js";
 import { settingsMixin } from "../src/obole/web/settings.js";
@@ -17,8 +19,11 @@ import { portfolioMixin } from "../src/obole/web/portfolio.js";
 import { portfolioDividendsMixin } from "../src/obole/web/portfolio-dividends.js";
 import { dividendMixin } from "../src/obole/web/dividend.js";
 import { valorisationMixin } from "../src/obole/web/valorisation.js";
+import { riskMixin } from "../src/obole/web/risk.js";
 import { thesisMixin } from "../src/obole/web/thesis.js";
 import { checkpointsMixin } from "../src/obole/web/suivi.js";
+import { watchlistMixin } from "../src/obole/web/watchlist.js";
+import { convictionMixin } from "../src/obole/web/conviction-mixin.js";
 import { obole } from "../src/obole/web/app.js";
 
 // #04 : découpage du front en modules ES natifs. Ce test verrouille la
@@ -29,10 +34,12 @@ const WEB_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "obol
 
 const MIXINS = {
   "search.js": searchMixin,
+  "nav.js": navMixin,
   "screener.js": screenerMixin,
   "indices.js": indicesMixin,
   "charts.js": chartsMixin,
   "cursor.js": cursorMixin,
+  "measure.js": measureMixin,
   "exportcsv.js": exportMixin,
   "events.js": eventsMixin,
   "settings.js": settingsMixin,
@@ -42,8 +49,11 @@ const MIXINS = {
   "portfolio-dividends.js": portfolioDividendsMixin,
   "dividend.js": dividendMixin,
   "valorisation.js": valorisationMixin,
+  "risk.js": riskMixin,
   "thesis.js": thesisMixin,
   "suivi.js": checkpointsMixin,
+  "watchlist.js": watchlistMixin,
+  "conviction-mixin.js": convictionMixin,
 };
 
 describe("découpage du front (modules ES)", () => {
@@ -56,7 +66,7 @@ describe("découpage du front (modules ES)", () => {
 
   it("le composant obole assemble tous les mixins", () => {
     const comp = obole();
-    for (const m of ["load", "searchScreener", "openIndices", "drawChart", "doExport", "openEvents", "openSettings", "setSection", "onHashChange", "openPortfolio", "setPortfolioSection", "loadThesis", "startThesisEdit", "thesisToggleTask", "loadCheckpoints", "cpAdd", "cpToggle", "openDrafts", "applyDraft", "rejectDraft"]) {
+    for (const m of ["load", "searchScreener", "openIndices", "drawChart", "doExport", "openEvents", "openSettings", "setSection", "onHashChange", "openPortfolio", "setPortfolioSection", "loadThesis", "startThesisEdit", "thesisToggleTask", "loadCheckpoints", "cpAdd", "cpToggle", "openDrafts", "applyDraft", "rejectDraft", "openConviction", "activeSpace", "openSpaceEntry", "goHome"]) {
       expect(comp[m], `obole() doit exposer ${m}`).toBeTypeOf("function");
     }
     expect(comp.metaReady).toBe(false);
@@ -98,6 +108,8 @@ describe("découpage du front (modules ES)", () => {
       "theme.js",
       "thresholds.js",
       "util.js",
+      "watchlist-dials.js",
+      "conviction.js",
     ]);
     const modules = readdirSync(WEB_DIR).filter(
       (f) => f.endsWith(".js") && f !== "app.js",

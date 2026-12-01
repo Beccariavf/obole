@@ -1,16 +1,14 @@
 // Obole — sections de la fiche entreprise : registre + navigation.
 //
-// La fiche n'affiche qu'UNE section à la fois (rail vertical à gauche). L'ordre
-// ci-dessous est la source unique : il pilote le rail, le filtrage des cartes
-// (charts.js::sectionGroups) et le deep-link `#<ticker>/<section>`.
+// La fiche n'affiche qu'UNE section à la fois (onglets horizontaux au-dessus du
+// contenu). L'ordre ci-dessous est la source unique : il pilote les onglets, le
+// filtrage des cartes (charts.js::sectionGroups) et le deep-link
+// `#<ticker>/<section>`.
 //
 // Les icônes sont des SVG inline (constantes du module, aucun contenu tiers ni
 // donnée utilisateur) : le front reste sans build et sans CDN.
 import { NON_CHART_TYPES } from "./charts.js";
-
-const icon = (paths) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ` +
-  `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+import { icon } from "./util.js";
 
 export const SECTIONS = [
   {
@@ -49,12 +47,17 @@ export const SECTIONS = [
     label: "Valorisation",
     svg: icon('<path d="M12 2.5 21.5 12 12 21.5 2.5 12z"/>'),
   },
+  {
+    id: "risque",
+    label: "Risque & dynamique",
+    svg: icon('<path d="M3 12h4l2.5-7 5 14 2.5-7H21"/>'),
+  },
 ];
 
 export const DEFAULT_SECTION = "resume";
 
 // Sections dont le contenu reste à construire (étapes 2→7 du chantier #16). Elles
-// apparaissent dans le rail comme repères de navigation, mais sont marquées
+// apparaissent en onglets comme repères de navigation, mais sont marquées
 // « à venir » — à distinguer d'une section vide faute de données pour le titre.
 // (#21 a livré « these » : elle n'est donc plus « à venir ».)
 export const PLANNED_SECTIONS = new Set();
@@ -186,15 +189,23 @@ export const sectionsMixin = {
     if (typeof this._loadThesisIfNeeded === "function") this._loadThesisIfNeeded();
   },
 
-  // Redessine ce qui est visible : le graphe héro (section Résumé) et les
-  // mini-charts de la section active. Indispensable car un graphe masqué par
-  // `x-show` a une taille nulle et Plotly ne peut pas le tracer.
+  // Redessine ce qui est visible : le graphe héro (section Résumé), le graphe
+  // de risque (section Risque & dynamique) et les mini-charts de la section
+  // active. Indispensable car un graphe masqué par `x-show` a une taille nulle
+  // et Plotly ne peut pas le tracer.
   redrawActiveSection() {
     if (this.activeSection === "resume") {
       try {
         this.drawChart();
       } catch (e) {
         console.error("drawChart error:", e);
+      }
+    }
+    if (this.activeSection === "risque" && typeof this.drawRiskChart === "function") {
+      try {
+        this.drawRiskChart();
+      } catch (e) {
+        console.error("drawRiskChart error:", e);
       }
     }
     try {
@@ -204,6 +215,15 @@ export const sectionsMixin = {
     }
   },
 
+  // Le conteneur du graphe de risque est statique dans `index.html` : il existe
+  // toujours, mais `x-show` peut ne pas avoir encore flushé son affichage (une
+  // largeur nulle empêcherait Plotly de tracer).
+  _riskChartReady() {
+    if (typeof document === "undefined") return true;
+    const node = document.getElementById("risk-chart");
+    return !!node && node.getBoundingClientRect().width > 0;
+  },
+
   // Attend que les conteneurs des mini-charts de la section active existent
   // RÉELLEMENT dans le DOM avant de tracer. Un simple `$nextTick` ne suffit pas :
   // après un changement de section, le re-render Alpine de `sectionGroups()`
@@ -211,7 +231,9 @@ export const sectionsMixin = {
   // itérerait alors l'ancien DOM et laisserait la nouvelle section vide. On
   // réessaie donc sur quelques frames, puis on trace quoi qu'il arrive.
   scheduleRedraw(attempt = 0) {
-    const ready = this.expectedMiniIds().every((id) => document.getElementById(id));
+    const ready =
+      this.expectedMiniIds().every((id) => document.getElementById(id)) &&
+      (this.activeSection !== "risque" || this._riskChartReady());
     if (!ready && attempt < 12) {
       const raf =
         typeof requestAnimationFrame === "function"
