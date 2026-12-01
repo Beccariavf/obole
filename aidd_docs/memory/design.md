@@ -85,6 +85,12 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   toujours** (cours sur la fenêtre, métrique depuis son premier exercice, dividende sur ses
   années **complètes**), « — » quand un CAGR n'est pas calculable. Fenêtre, éventail,
   plafond d'échelle et seuil de statut viennent de `config.py` via `/api/meta`.
+- **Règle de mesure** (#35) : sur le seul graphe héro, un **clic droit glissé** A→B mesure
+  l'écart entre deux points de la série affichée (variation, CAGR masqué sous un an, dates et
+  durée, prix, positions σ, et sur une chute la hausse de retour). La mesure reste au
+  relâchement et s'efface par Échap ou clic gauche ; tout redessin (période, toggle, ticker)
+  l'efface au lieu de la reprojeter. **Bleu = hausse, rouge = chute**, étiquette tenue dans le
+  cadre (`clamp`/`centerX`). Le curseur vit dans une couche distincte et n'est pas modifié.
 - **Risque & dynamique** (#33) : deux étages empilés à axe X partagé — chute
   depuis le plus haut (aire neutre gris/ardoise) et volatilité `RISK_VOL_WINDOW`
   (ligne d'accent). Le seuil d'anomalie est une pointillée neutre ; **seuls** les
