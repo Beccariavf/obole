@@ -11,6 +11,7 @@ import { screenerMixin } from "./screener.js";
 import { indicesMixin } from "./indices.js";
 import { chartsMixin } from "./charts.js";
 import { cursorMixin } from "./cursor.js";
+import { measureMixin } from "./measure.js";
 import { exportMixin } from "./exportcsv.js";
 import { eventsMixin } from "./events.js";
 import { settingsMixin } from "./settings.js";
@@ -163,6 +164,7 @@ export function obole() {
     ...indicesMixin,
     ...chartsMixin,
     ...cursorMixin,
+    ...measureMixin,
     ...exportMixin,
     ...eventsMixin,
     ...settingsMixin,

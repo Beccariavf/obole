@@ -44,7 +44,7 @@ flowchart TD
 Modules ES natifs de `src/obole/web/` : `app.js` (composant Alpine qui assemble les
 mixins), `nav.js` (coquille : registre des espaces, rail, entrée active, exclusivité des
 vues d'espace, retour à l'accueil), `search.js`, `screener.js`, `indices.js`, `charts.js`,
-`cursor.js`, `exportcsv.js`,
+`cursor.js`, `measure.js`, `exportcsv.js`,
 `events.js`, `settings.js`, `sections.js` (registre des sections et onglets), `summary.js`,
 `portfolio.js`, `portfolio-dividends.js`, `dividend.js`, `valorisation.js`,
 `risk.js`,
