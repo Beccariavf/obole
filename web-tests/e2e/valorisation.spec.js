@@ -4,6 +4,30 @@ import { expect, test } from "@playwright/test";
 // On vérifie le rendu RÉEL — KPI, bascule Graphique/Matrice, heatmap, paramètres,
 // puis les courbes continues de la partie 2 (jamais de barres).
 
+// Cartes ATTENDUES de la partie 2, déduites de ce que le serveur sert vraiment :
+// la taxonomie vient de `/api/meta` (`valuation_groups`) et une carte n'existe que
+// si sa série est présente dans `chart` (règle de `valuationGroups()`). Les comptes
+// viennent de Yahoo : une ligne qui disparaît (ex. « BNPA dilué » de RI.PA) retire
+// sa carte sans que le code soit en cause — le test suit la donnée, pas un instantané.
+async function expectedValuationCards(page, ticker) {
+  const meta = await (await page.request.get("/api/meta")).json();
+  const stock = await (await page.request.get(`/api/stock/${ticker}`)).json();
+  const chart = stock.chart || {};
+  const growth = [];
+  const multiples = [];
+  const missing = [];
+  for (const grp of meta.valuation_groups) {
+    for (const c of grp.cards) {
+      if (!chart[c.series]) missing.push(c.title);
+      else (grp.pills === "cagr" ? growth : multiples).push(c.title);
+    }
+  }
+  return { growth, multiples, missing };
+}
+
+// Identifiant DOM d'une carte : même règle que `util.js::slug` (mc-<slug>).
+const cardId = (title) => "#mc-" + title.replace(/[^a-zA-Z0-9]/g, "-");
+
 test("section Valorisation : KPI, graphique et bascule Matrice", async ({ page }) => {
   await page.goto("/#RI.PA/valorisation");
   await expect(page.locator(".header")).toBeVisible();
@@ -143,8 +167,16 @@ test("section Valorisation : courbes continues (jamais de barres)", async ({ pag
   await page.goto("/#RI.PA/valorisation");
   await expect(page.locator(".header")).toBeVisible();
 
-  // Partie 2 : croissance par action (4 cartes) + multiples, en courbes (scatterlayer).
-  for (const title of ["BNPA par action", "FCF par action", "CA par action", "Actif net par action", "P/E", "P/FCF"]) {
+  // Partie 2 : croissance par action + multiples, en courbes (scatterlayer). Les
+  // cartes attendues sont celles dont la série est servie (voir le helper).
+  const { growth, multiples, missing } = await expectedValuationCards(page, "RI.PA");
+  // Garde-fou : sans au moins une carte de chaque famille, le test ne prouverait rien.
+  expect(growth.length).toBeGreaterThan(0);
+  expect(multiples.length).toBeGreaterThan(0);
+  for (const title of missing) {
+    await expect(page.locator(".card.mini:visible", { hasText: title })).toHaveCount(0);
+  }
+  for (const title of [...growth, ...multiples]) {
     const card = page.locator(".card.mini:visible", { hasText: title }).first();
     await expect(card).toBeVisible();
     await expect
@@ -155,7 +187,7 @@ test("section Valorisation : courbes continues (jamais de barres)", async ({ pag
   }
 
   // Courbes de CROISSANCE lissées (spline) : coins arrondis, bleu inchangé.
-  const bnpa = page.locator("#mc-BNPA-par-action");
+  const bnpa = page.locator(cardId(growth[0]));
   const bnpaStyle = await bnpa.evaluate((el) => ({ shape: el.data[0].line.shape, color: el.data[0].line.color }));
   expect(bnpaStyle.shape).toBe("spline");
   expect(bnpaStyle.color).toBe("#2563EB");
@@ -164,7 +196,7 @@ test("section Valorisation : courbes continues (jamais de barres)", async ({ pag
   expect(bnpaMarker.color).toBe("#fff");
   expect(bnpaMarker.line.color).toBe("#2563EB");
   // Les multiples (série quotidienne) restent nets, SANS marqueurs.
-  const pe = page.locator("#mc-P-E");
+  const pe = page.locator(cardId(multiples[0]));
   const peStyle = await pe.evaluate((el) => el.data[0].line.shape);
   expect(peStyle).toBeUndefined();
   const peMarker = await pe.evaluate((el) => el.data[0].marker || null);
@@ -314,11 +346,15 @@ test("section Valorisation : zoom plein écran d'une courbe continue (sans requ�
   await page.goto("/#RI.PA/valorisation");
   await expect(page.locator(".header")).toBeVisible();
 
-  // Chaque carte de la partie 2 est extensible (patron Dividend Yield).
-  const card = page.locator(".card.mini:visible", { hasText: "P/E" }).first();
+  // Chaque carte de la partie 2 est extensible (patron Dividend Yield). On prend
+  // le premier multiple RÉELLEMENT servi : P/E disparaît quand Yahoo perd le BNPA.
+  const { multiples } = await expectedValuationCards(page, "RI.PA");
+  expect(multiples.length).toBeGreaterThan(0);
+  const title = multiples[0];
+  const card = page.locator(".card.mini:visible", { hasText: title }).first();
   await card.locator(".expand-btn").click();
 
-  const modal = page.locator(".modal-detail", { hasText: "P/E" });
+  const modal = page.locator(".modal-detail", { hasText: title });
   await expect(modal).toBeVisible();
   await expect
     .poll(async () => modal.locator("#chart-detail-plot .scatterlayer .trace").count(), {
