@@ -9,8 +9,12 @@ Trois familles :
   enregistré en mode nominal — le garde-fou qui empêche un prompt de citer un
   outil fantôme (protège #37).
 
-Un ticker vide, illégal ou répété est refusé par une `MCPError` au message
+Un ticker vide, invalide ou répété est refusé par une `MCPError` au message
 lisible (et non l'« Internal server error » générique du SDK).
+
+Le test de cohérence tourne sur un serveur **nominal reconstruit** : un
+`OBOLE_MCP_READ_ONLY=1` hérité du shell ne doit pas masquer artificiellement les
+outils d'écriture cités par `nouveau_titre`.
 """
 
 from __future__ import annotations
@@ -19,12 +23,17 @@ import re
 
 import pytest
 from mcp import Client
+from mcp.server import MCPServer
 from mcp.shared.exceptions import MCPError
 from mcp_types import INVALID_PARAMS
 
+from obole.mcp import prompts as prompts_pkg
 from obole.mcp import server as mcp_server
+from obole.mcp import tools as tools_pkg
 
 PROMPTS = {"revue_hebdo", "nouveau_titre", "arbitrage"}
+
+CONVENTIONS = ("bleu = bien", "z négatif", "lecture seule", "n'invente jamais")
 
 
 @pytest.fixture
@@ -32,19 +41,33 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-async def _list_prompts():
-    async with Client(mcp_server.mcp) as client:
+@pytest.fixture
+def nominal(monkeypatch) -> MCPServer:
+    """Serveur MCP frais, outils d'écriture compris (mode nominal)."""
+    monkeypatch.delenv("OBOLE_MCP_READ_ONLY", raising=False)
+    server = MCPServer("obole-test", version="0.0.0")
+    tools_pkg.register(server)
+    prompts_pkg.register(server)
+    return server
+
+
+async def _list_prompts(server: MCPServer | None = None):
+    async with Client(server or mcp_server.mcp) as client:
         return (await client.list_prompts()).prompts
 
 
-async def _render(name: str, arguments: dict[str, str] | None = None) -> str:
-    async with Client(mcp_server.mcp) as client:
+async def _render(
+    name: str,
+    arguments: dict[str, str] | None = None,
+    server: MCPServer | None = None,
+) -> str:
+    async with Client(server or mcp_server.mcp) as client:
         result = await client.get_prompt(name, arguments or {})
     return "\n".join(message.content.text for message in result.messages)
 
 
-async def _tool_names() -> set[str]:
-    async with Client(mcp_server.mcp) as client:
+async def _tool_names(server: MCPServer | None = None) -> set[str]:
+    async with Client(server or mcp_server.mcp) as client:
         return {tool.name for tool in (await client.list_tools()).tools}
 
 
@@ -103,11 +126,14 @@ async def test_rendu_revue_hebdo():
     assert "bleu = bien" in text
     assert "z négatif" in text
     assert "lecture seule" in text
+    # La marge de sécurité ne se confond pas avec l'écart à la droite.
+    assert "ne coïncide pas" in text
+    assert "séparément" in text
 
 
 @pytest.mark.anyio
-async def test_rendu_nouveau_titre_et_normalisation():
-    text = await _render("nouveau_titre", {"ticker": "ri.pa"})
+async def test_rendu_nouveau_titre_et_normalisation(nominal):
+    text = await _render("nouveau_titre", {"ticker": "ri.pa"}, server=nominal)
     assert text.strip()
     # Le ticker est normalisé en majuscules dans le rendu.
     assert "RI.PA" in text
@@ -120,6 +146,8 @@ async def test_rendu_nouveau_titre_et_normalisation():
     # Un tier est proposé, jamais imposé.
     assert "tier" in text
     assert "ne l'impose jamais" in text
+    for convention in CONVENTIONS:
+        assert convention in text
 
 
 @pytest.mark.anyio
@@ -131,31 +159,37 @@ async def test_rendu_arbitrage():
     assert "`get_ratio_analysis`" in text
     for term in ("marge", "potentiel", "qualité", "tendance"):
         assert term in text
+    # La marge n'existe que pour les titres suivis : source citée, aucun calcul.
+    assert "`get_watchlist`" in text
+    assert "`rank_watchlist`" in text
+    assert "ne la calcule pas" in text
     # Pas de conseil personnalisé.
     assert "sans recommandation" in text
+    for convention in CONVENTIONS:
+        assert convention in text
 
 
 # --- Cohérence des backticks -------------------------------------------------
 
 
 @pytest.mark.anyio
-async def test_tout_backtick_est_un_outil_enregistre():
+async def test_tout_backtick_est_un_outil_enregistre(nominal):
     """Chaque jeton entre backticks est un outil réellement enregistré.
 
     Ce test protège #37 : ajouter un prompt qui cite `get_changes_since` ou
     `review_thesis` avant que l'outil existe le fait échouer.
     """
     rendered = [
-        await _render("revue_hebdo"),
-        await _render("nouveau_titre", {"ticker": "RI.PA"}),
-        await _render("arbitrage", {"ticker_a": "RI.PA", "ticker_b": "AI.PA"}),
+        await _render("revue_hebdo", server=nominal),
+        await _render("nouveau_titre", {"ticker": "RI.PA"}, server=nominal),
+        await _render("arbitrage", {"ticker_a": "RI.PA", "ticker_b": "AI.PA"}, server=nominal),
     ]
     cited: set[str] = set()
     for text in rendered:
         cited.update(re.findall(r"`([^`]+)`", text))
 
     assert cited, "aucun nom d'outil cité : le test de cohérence serait vide"
-    tools = await _tool_names()
+    tools = await _tool_names(nominal)
     inconnus = sorted(cited - tools)
     assert not inconnus, f"prompts citant des outils non enregistrés : {inconnus}"
 
@@ -189,3 +223,10 @@ async def test_arbitrage_ticker_vide_refuse():
     exc = await _prompt_error("arbitrage", {"ticker_a": "RI.PA", "ticker_b": ""})
     assert exc.code == INVALID_PARAMS
     assert "Ticker requis" in str(exc)
+
+
+@pytest.mark.anyio
+async def test_arbitrage_ticker_invalide_refuse():
+    exc = await _prompt_error("arbitrage", {"ticker_a": "RI.PA", "ticker_b": "pas un ticker"})
+    assert exc.code == INVALID_PARAMS
+    assert "Ticker invalide" in str(exc)

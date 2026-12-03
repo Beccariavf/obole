@@ -77,14 +77,17 @@ outils d'écriture.
 Depuis #38, trois **prompts** — du texte, aucun appel LLM — exposent les routines
 de la méthode « droite d'Obole » :
 
-- `revue_hebdo` : classement de la watchlist par marge, titres en marge ou
-  proches, thèses à relire, points de contrôle ouverts, puis synthèse en actions
-  possibles (sans décider à la place de l'utilisateur) ;
+- `revue_hebdo` : classement de la watchlist par marge de sécurité, marges
+  faibles ou négatives **et**, séparément, cours proches de la droite (la marge
+  ne coïncide pas avec l'écart à la droite) ; thèses à relire, points de contrôle
+  ouverts, puis synthèse en actions possibles (sans décider à la place de
+  l'utilisateur) ;
 - `nouveau_titre` : analyse, lecture méthode (z, écart-type, potentiels,
   tendance, qualité, type d'entreprise), thèse et proposition argumentée de tier ;
-- `arbitrage` : deux analyses et un ratio, comparaison marge / potentiel 5 ans /
-  qualité / tendance, sans conseil personnalisé.
+- `arbitrage` : deux analyses et un ratio ; la marge de sécurité n'est comparée
+  que si les titres sont suivis (`rank_watchlist`), sinon prix juste et cours sont
+  seuls confrontés — sans calcul de marge ni conseil personnalisé.
 
 Les prompts citent les noms d'outils entre backticks ; un test vérifie que
-chacun est réellement enregistré en mode nominal. Un ticker vide, illégal ou
+chacun est réellement enregistré en mode nominal. Un ticker vide, invalide ou
 répété est refusé par une erreur MCP au message lisible.

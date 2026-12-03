@@ -47,10 +47,10 @@ def _normalize(raw: object) -> str:
 def revue_hebdo() -> str:
     """Revue hebdomadaire de la watchlist : marges, thèses et points ouverts.
 
-    Déroule un classement par marge de sécurité, relève les titres en marge ou
-    proches de la droite, les thèses à relire et les points de contrôle ouverts,
-    puis propose une synthèse courte en actions possibles — sans décider à la
-    place de l'utilisateur.
+    Déroule un classement par marge de sécurité, relève **séparément** les marges
+    faibles ou négatives et les cours proches de la droite, puis les thèses à
+    relire et les points de contrôle ouverts, avant une synthèse courte en
+    actions possibles — sans décider à la place de l'utilisateur.
     """
     return f"""\
 # Revue hebdomadaire de la watchlist
@@ -62,14 +62,19 @@ présente des faits : la décision revient à l'utilisateur.
    leur tier et leur fenêtre de confiance. Les tiers sont fixés par
    l'utilisateur : tu les rapportes, tu ne les réordonnes pas.
 2. **Classement par marge.** Appelle `rank_watchlist` pour obtenir les titres
-   triés par marge de sécurité. Repère ceux qui sont en marge confortable et
-   ceux qui sont proches de la droite (marge faible ou négative). Cite la source
-   du prix juste et le badge de source de chaque ligne.
+   triés par marge de sécurité. La marge compare le prix juste au cours (prix
+   juste enregistré, sinon prix d'entrée à 12 %/an jusqu'à la droite à 5 ans) :
+   elle **ne coïncide pas** avec l'écart à la droite. Repère donc séparément :
+   - les marges faibles ou négatives ;
+   - les titres dont le cours est proche de la droite (z proche de 0, écart à la
+     droite faible).
+   Cite la source du prix juste (saved ou regression) et le rendement cible de
+   chaque ligne.
 3. **Thèses concernées.** Appelle `list_theses` pour repérer les thèses
-   existantes, puis `get_thesis` sur les titres qui ressortent du classement du
-   jour.
-4. **Points ouverts.** Pour chaque titre concerné, appelle `list_checkpoints` et
-   relève les points non cochés.
+   existantes, puis `get_thesis` seulement sur les titres qui y figurent et qui
+   ressortent du classement du jour.
+4. **Points ouverts.** Pour chaque action concernée, appelle `list_checkpoints`
+   et relève les points non cochés.
 5. **Synthèse courte.** Termine par une liste d'actions possibles (relire une
    thèse, cocher un point, approfondir un titre), formulée comme des options.
    Ne tranche pas.
@@ -106,12 +111,12 @@ les faits, tu ne décides pas à sa place.
    - type d'entreprise : industrielle ou financière (le schéma de comptes et la
      fenêtre de régression diffèrent).
 3. **Thèse.** Appelle `write_thesis` pour obtenir le prompt de thèse structuré et
-   ses données, rédige la thèse, puis propose `save_thesis` si l'utilisateur la
-   valide.
+   ses données, rédige la thèse, puis propose `save_thesis` si l'outil est
+   disponible et si l'utilisateur la valide.
 4. **Tier.** Propose un tier (1, 2 ou 3) en l'argumentant à partir des chiffres
    ci-dessus. C'est une proposition : l'utilisateur choisit.
-5. **Watchlist.** Tu peux proposer `add_to_watchlist` avec le tier retenu, mais
-   seulement après accord explicite ; ne l'impose jamais.
+5. **Watchlist.** Si `add_to_watchlist` est disponible, tu peux le proposer avec
+   le tier retenu, mais seulement après accord explicite ; ne l'impose jamais.
 
 {_CONVENTIONS}
 """
@@ -140,13 +145,18 @@ délivres aucun conseil personnalisé.
 1. **Analyses.** Appelle `get_stock_analysis` sur {a} et sur {b} en vue résumé.
 2. **Ratio.** Appelle `get_ratio_analysis` avec a = {a} et b = {b} pour situer
    {a} relativement à {b} (distance à la droite, tendance, β, ρ).
-3. **Comparaison.** Confronte, pour les deux titres :
-   - la marge de sécurité et sa source ;
+3. **Marge.** La marge de sécurité n'est exposée que pour les titres suivis. Si
+   les deux titres figurent dans la watchlist (`get_watchlist`), appelle
+   `rank_watchlist` et lis leur marge et la source du prix juste. Sinon, dis que
+   la marge n'est pas disponible : ne la calcule pas et compare seulement le prix
+   juste au cours.
+4. **Comparaison.** Confronte, pour les deux titres :
+   - la marge de sécurité quand elle est disponible, et la source du prix juste ;
    - le potentiel à 5 ans ;
    - la qualité ;
    - la tendance.
    Dis explicitement sur quel critère chacun est favorisé.
-4. **Conclusion.** Expose l'arbitrage (ce que chaque titre apporte et ce qu'il
+5. **Conclusion.** Expose l'arbitrage (ce que chaque titre apporte et ce qu'il
    coûte), sans recommandation d'achat. La décision revient à l'utilisateur.
 
 {_CONVENTIONS}
