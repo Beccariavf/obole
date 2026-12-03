@@ -39,8 +39,10 @@ qu'elle rende un verdict par point et mette le suivi à jour.
   `write_thesis` : `ThesisNotFound` sans thèse, validation du ticker identique.
 - 4.2 Le prompt contient : la thèse (markdown), les points de contrôle **ouverts** avec leur
   `id`, les métriques actuelles (réutiliser `_render_metrics`) et les changements depuis
-  `updated_at` de la thèse via `services.changes.changes_for_ticker` (#36). Sans historique, il
-  le dit explicitement : jamais de chiffre inventé.
+  `updated_at` de la thèse via `services.changes.changes_for_ticker` (#36). `updated_at`
+  est un epoch `REAL` : le convertir en jour ISO (`datetime.fromtimestamp(...).date()`),
+  granularité journalière assumée. Sans historique, il le dit explicitement : jamais de
+  chiffre inventé.
 - 4.3 Le prompt impose une sortie : pour chaque point, un verdict **tenu / en dérive / invalidé**
   argumenté par un chiffre cité, puis les gestes outillés (`update_checkpoint` pour clore,
   `add_checkpoint` pour un nouveau point, `save_thesis` pour ajouter en fin de document une

@@ -69,7 +69,9 @@ flowchart LR
 - Un ticker sans données lève `TickerNotFound` pour l'API.
 - Les manques de comptes sont signalés par des `warnings` (badges de fiabilité), pas par
   une erreur.
-- Chaque écriture pilotée par l'IA copie la base au préalable (`cache.sqlite.bak`).
+- Chaque écriture **de données utilisateur** pilotée par l'IA copie la base au préalable
+  (`cache.sqlite.bak`) ; les données dérivées (cache, journal `indicator_snapshots`) en
+  sont exclues.
 
 ## Sauvegarde
 

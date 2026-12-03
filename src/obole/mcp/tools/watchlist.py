@@ -12,10 +12,13 @@ fiche (barre de période et calculatrice). Aucun outil de ce module ne les
 expose — c'est volontaire, et le mode `--read-only` masque en plus les deux
 écritures d'appartenance.
 
-Les écritures sont déclarées dans `WRITE_TOOLS` : elles sont absentes de la
-surface en lecture seule et déclenchent un snapshot de la base avant exécution
-(`_SnapshotServer`). Aucun outil n'appelle le réseau pour ajouter/retirer ; seul
-le classement lit les prix (cache 1 jour) et peut donc être long à froid.
+Les écritures d'appartenance sont déclarées dans `WRITE_TOOLS` : elles sont
+absentes de la surface en lecture seule et déclenchent un snapshot de la base
+avant exécution (`_SnapshotServer`). Le classement (`rank_watchlist`) écrit en
+plus une photo quotidienne **dérivée** dans `indicator_snapshots` : ce n'est pas
+une donnée utilisateur, donc il ne déclenche pas de snapshot et reste actif en
+lecture seule. Aucun outil n'appelle le réseau pour ajouter/retirer ; seul le
+classement lit les prix (cache 1 jour) et peut donc être long à froid.
 """
 
 from __future__ import annotations

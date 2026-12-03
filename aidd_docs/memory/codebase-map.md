@@ -14,12 +14,12 @@ flowchart TD
 - `src/obole/api/` : routes FastAPI (`app.py`), uploads bornés (`uploads.py`), service des
   assets avec hash de contenu (`static_files.py`).
 - `src/obole/services/` : cas d'usage partagés API ↔ MCP (analyse, screener, indices,
-  thèse, portefeuille, watchlist, imports, sérialisation).
+  thèse, portefeuille, watchlist, changements, imports, sérialisation).
 - `src/obole/engine/` : calcul pur (régression, labels, qualité, valorisation, dividende,
   portefeuille, screener, risque) — aucune I/O.
 - `src/obole/data/` : I/O uniquement (`yahoo.py`, `cache.py`, `backup.py`, `health.py`,
   tables utilisateur : indices, thèses, portefeuille, points de contrôle, imports,
-  watchlist et références de fenêtre).
+  watchlist, références de fenêtre et journal des changements `indicator_snapshots`).
 - `src/obole/mcp/` : surface IA — un module par famille d'outils dans `tools/`.
 - `src/obole/web/` : front sans build (voir §Front).
 - `src/obole/config.py` : constantes et seuils (source unique).
