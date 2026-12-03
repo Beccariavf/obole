@@ -679,6 +679,29 @@ class TestThesisViaOutil:
         assert "Aucune thèse" in msg
 
     @pytest.mark.anyio
+    async def test_review_thesis_prompt_et_donnees(self):
+        from tests.test_analysis import _fake_identity, _make_prices
+
+        await _call("save_thesis", {"ticker": "fake", "content": "## Pitch\n\nDécotée."})
+        with (
+            patch("obole.services.analysis.yahoo.fetch_identity", side_effect=_fake_identity),
+            patch("obole.services.analysis.yahoo.fetch_fundamentals", return_value=None),
+            patch("obole.services.analysis.yahoo.fetch_prices", return_value=_make_prices()),
+        ):
+            out = await _call("review_thesis", {"ticker": "fake"})
+
+        assert set(out) == {"prompt", "data", "warnings"}
+        # Aucune photo en base isolée : la revue l'avoue, sans chiffre inventé.
+        assert "aucun historique" in out["prompt"]
+        assert "chart" not in out["data"]["analysis"]
+        assert out["data"]["changes"] is None
+
+    @pytest.mark.anyio
+    async def test_review_thesis_sans_these_erreur(self):
+        msg = await _call_error("review_thesis", {"ticker": "RI.PA"})
+        assert "Aucune thèse" in msg
+
+    @pytest.mark.anyio
     async def test_delete_absent_erreur(self):
         msg = await _call_error("delete_thesis", {"ticker": "RI.PA"})
         assert "Aucune thèse" in msg
