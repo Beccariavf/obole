@@ -97,7 +97,15 @@ async def test_nominal_exposes_write_tools():
 @pytest.mark.anyio
 async def test_nominal_exposes_read_tools_including_changes():
     names = await _tool_names()
-    assert {"get_watchlist", "rank_watchlist", "get_changes_since"} <= names
+    assert {"get_watchlist", "rank_watchlist", "get_changes_since", "review_thesis"} <= names
+
+
+@pytest.mark.anyio
+async def test_review_thesis_is_a_read_tool():
+    """#37 : la revue ne fait que produire un prompt, elle n'écrit rien."""
+    names = await _tool_names()
+    assert "review_thesis" in names
+    assert "review_thesis" not in tools_pkg.WRITE_TOOLS
 
 
 @pytest.mark.anyio
@@ -118,8 +126,10 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "get_watchlist",
         "rank_watchlist",
         "get_changes_since",
+        "review_thesis",
     } <= names
     assert "get_changes_since" not in tools_pkg.WRITE_TOOLS
+    assert "review_thesis" not in tools_pkg.WRITE_TOOLS
 
 
 def test_write_tools_covers_every_writing_verb():

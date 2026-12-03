@@ -115,6 +115,8 @@ async def test_rendu_revue_hebdo():
     text = await _render("revue_hebdo")
     assert text.strip()
     for tool in (
+        "get_changes_since",
+        "review_thesis",
         "get_watchlist",
         "rank_watchlist",
         "list_theses",
@@ -122,6 +124,10 @@ async def test_rendu_revue_hebdo():
         "list_checkpoints",
     ):
         assert f"`{tool}`" in text
+    # #37 : les changements des 7 derniers jours ouvrent la routine, puis la
+    # revue de thèse des titres qui ont un événement.
+    assert "7 jours" in text
+    assert text.index("`get_changes_since`") < text.index("`review_thesis`")
     # Les rappels de méthode et la frontière du mode lecture seule.
     assert "bleu = bien" in text
     assert "z négatif" in text

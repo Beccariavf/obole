@@ -25,9 +25,8 @@ que la méthode « droite d'Obole » soit appliquée de façon **reproductible**
 ## 3. Non-objectifs
 
 - Aucun appel LLM côté serveur (`PRD.md` §12.4) : un prompt est du texte.
-- Aucun nouvel outil, aucun schéma, aucune UI.
-- `revue_hebdo` ne cite pas encore `get_changes_since` ni `review_thesis` : #37 l'enrichira
-  une fois #36 fusionné.
+- Aucun nouvel outil, aucun schéma, aucune UI. `revue_hebdo` a été enrichi depuis
+  par #37 (changements de #36, puis revue de thèse).
 
 ## 4. Exigences
 
@@ -81,6 +80,5 @@ enregistrés, vérifiée sur un serveur nominal reconstruit). Docs : `aidd_docs/
 §MCP et `CHANTIERS.md`.
 
 **Reste.** Revue indépendante intégrée (deux défauts de méthode corrigés) ; restent le merge
-et le passage du statut à « fait ». #37 enrichira `revue_hebdo` avec `get_changes_since` et
-`review_thesis` une fois #36 fusionné — le test de cohérence refusera ces noms tant que les
-outils n'existent pas.
+et le passage du statut à « fait ». #37 a enrichi `revue_hebdo` avec `get_changes_since` et
+`review_thesis` : le test de cohérence couvre désormais ces noms.

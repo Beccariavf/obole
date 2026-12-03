@@ -10,7 +10,9 @@ Couvre les trois couches du jalon :
 
 from __future__ import annotations
 
+import sqlite3
 import tempfile
+from datetime import date, datetime, time, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -19,6 +21,7 @@ from tests.test_analysis import _fake_identity, _make_prices
 from obole import config
 from obole.data import backup, cache, yahoo
 from obole.data import thesis as thesis_data
+from obole.services import checkpoints as checkpoints_service
 from obole.services import thesis as thesis_service
 from obole.services.thesis import ThesisNotFound
 
@@ -39,6 +42,35 @@ def _patch_analysis():
         patch("obole.services.analysis.yahoo.fetch_fundamentals", return_value=None),
         patch("obole.services.analysis.yahoo.fetch_prices", return_value=_make_prices()),
     )
+
+
+def _set_thesis_updated_at(ticker: str, day: str) -> None:
+    """Fixe `updated_at` de la thèse (epoch local) pour dater la revue."""
+    moment = datetime.combine(date.fromisoformat(day), time(12, 0)).timestamp()
+    conn = sqlite3.connect(config.CACHE_DB)
+    try:
+        conn.execute("UPDATE theses SET updated_at=? WHERE ticker=?", (moment, ticker.upper()))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _snapshot(ticker: str, day: str, **overrides) -> dict:
+    """Photo de valorisation synthétique, surchargeable champ par champ (#36)."""
+    row = {
+        "ticker": ticker,
+        "day": day,
+        "tier": 1,
+        "price": 100.0,
+        "z": 0.0,
+        "safety_margin_pct": 0.0,
+        "pot_5y_pct": 0.0,
+        "trend_gap_pct": 0.0,
+        "trend_bullish": True,
+        "recorded_at": 1.0,
+    }
+    row.update(overrides)
+    return row
 
 
 class TestDataThesis:
@@ -174,6 +206,129 @@ class TestServiceThesis:
         thesis_service.save_thesis("RI.PA", {"v": 1})
         thesis_service.save_thesis("AI.PA", {"v": 2})
         assert [t["ticker"] for t in thesis_service.list_theses()] == ["AI.PA", "RI.PA"]
+
+
+class TestServiceThesisReview:
+    """`services/thesis.py::review_thesis` (#37) — prompt confronté aux données."""
+
+    def test_absent_thesis_raises_typed_error(self):
+        with pytest.raises(ThesisNotFound):
+            thesis_service.review_thesis("RI.PA")
+
+    def test_prompt_cites_events_and_open_checkpoint_ids(self):
+        thesis_service.save_thesis("RI.PA", "## Pitch\n\nDécotée de 3,8 σ.")
+        _set_thesis_updated_at("RI.PA", "2026-01-05")
+        cache.upsert_snapshots(
+            [
+                _snapshot(
+                    "RI.PA",
+                    "2026-01-01",
+                    tier=3,
+                    price=100.0,
+                    z=-2.5,
+                    safety_margin_pct=-5.0,
+                    pot_5y_pct=3.0,
+                    trend_gap_pct=-4.0,
+                    trend_bullish=False,
+                ),
+                _snapshot(
+                    "RI.PA",
+                    "2026-01-10",
+                    tier=2,
+                    price=110.0,
+                    z=-0.5,
+                    safety_margin_pct=3.0,
+                    pot_5y_pct=7.0,
+                    trend_gap_pct=2.0,
+                    trend_bullish=True,
+                ),
+            ]
+        )
+        open_id = checkpoints_service.add_checkpoint("RI.PA", "Marge > 28 %")["id"]
+        done_id = checkpoints_service.add_checkpoint("RI.PA", "Déjà coché")["id"]
+        checkpoints_service.update_checkpoint(done_id, "Déjà coché", True)
+
+        p1, p2, p3 = _patch_analysis()
+        with p1, p2, p3:
+            out = thesis_service.review_thesis("ri.pa")
+
+        prompt = out["prompt"]
+        assert set(out) == {"prompt", "data", "warnings"}
+        # Les quatre franchissements de #36 sont cités, type compris.
+        for event in ("z_label", "margin_sign", "trend_flip", "tier_change"):
+            assert event in prompt
+        # Les écarts chiffrés sont cités (aucun chiffre recalculé).
+        assert "Écarts (valeur actuelle − valeur de base)" in prompt
+        assert "+10.00" in prompt  # prix 100 -> 110
+        # Seuls les points ouverts, avec leur id.
+        assert f"#{open_id}" in prompt
+        assert f"#{done_id}" not in prompt
+        # Métriques actuelles + consigne de sortie.
+        assert "Fake Corp" in prompt
+        assert "tenu" in prompt and "en dérive" in prompt and "invalidé" in prompt
+        assert "## Revue du" in prompt
+        assert "`update_checkpoint`" in prompt
+        assert "`add_checkpoint`" in prompt
+        assert "`save_thesis`" in prompt
+        assert "lecture seule" in prompt
+
+        data = out["data"]
+        assert data["thesis"]["updated_at"] == "2026-01-05"
+        assert data["open_checkpoints"] == [{"id": open_id, "label": "Marge > 28 %"}]
+        assert data["changes"]["baseline_day"] == "2026-01-01"
+        assert data["changes"]["latest_day"] == "2026-01-10"
+        assert {event["type"] for event in data["changes"]["events"]} == {
+            "z_label",
+            "margin_sign",
+            "trend_flip",
+            "tier_change",
+        }
+        assert "chart" not in data["analysis"]
+
+    def test_without_snapshot_says_no_history(self):
+        thesis_service.save_thesis("RI.PA", "## Pitch\n\nDécotée.")
+        _set_thesis_updated_at("RI.PA", "2026-01-05")
+
+        p1, p2, p3 = _patch_analysis()
+        with p1, p2, p3:
+            out = thesis_service.review_thesis("RI.PA")
+
+        assert "aucun historique" in out["prompt"]
+        assert "Écarts" not in out["prompt"]
+        assert out["data"]["changes"] is None
+
+    def test_empty_ticker_rejected(self):
+        with pytest.raises(ValueError, match="requis"):
+            thesis_service.review_thesis("   ")
+
+    def test_base_day_clamped_to_today(self):
+        """Une thèse révisée aujourd'hui ou plus tard part du jour courant."""
+        today = date.today()
+        future = (today + timedelta(days=10)).isoformat()
+        thesis_service.save_thesis("RI.PA", "## Pitch\n\nDécotée.")
+        cache.upsert_snapshots(
+            [
+                _snapshot("RI.PA", (today - timedelta(days=5)).isoformat(), tier=3, z=-2.5),
+                _snapshot("RI.PA", today.isoformat(), tier=2, z=-0.5),
+            ]
+        )
+
+        for updated_at, expected_thesis_day in (
+            (today.isoformat(), today.isoformat()),
+            (future, future),
+        ):
+            _set_thesis_updated_at("RI.PA", updated_at)
+            p1, p2, p3 = _patch_analysis()
+            with p1, p2, p3:
+                out = thesis_service.review_thesis("RI.PA")
+
+            assert out["data"]["thesis"]["updated_at"] == expected_thesis_day
+            # Date de base bornée au jour courant : la photo du jour est comparée
+            # à elle-même, aucun franchissement n'est fabriqué.
+            assert out["data"]["changes"]["baseline_day"] == today.isoformat()
+            assert out["data"]["changes"]["latest_day"] == today.isoformat()
+            assert out["data"]["changes"]["events"] == []
+            assert f"Évolution depuis le {today.isoformat()}" in out["prompt"]
 
 
 class TestThesisBackup:

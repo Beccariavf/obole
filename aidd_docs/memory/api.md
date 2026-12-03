@@ -52,6 +52,14 @@ La surface HTTP : son style, ses ressources et ses contrats.
   de seuils de la watchlist (libellé de z, signe de marge, tendance, tier) depuis une
   date, à partir des photos quotidiennes enregistrées par `watchlist.run`. Il est
   disponible en mode lecture seule : le journal est une donnée dérivée, comme le cache.
+- MCP (#37) : l'outil de lecture `review_thesis(ticker)` confronte une thèse enregistrée
+  aux données actuelles. Il renvoie un prompt — thèse, points de contrôle **ouverts**
+  avec leur `id`, métriques actuelles, franchissements et écarts depuis le jour de la
+  dernière révision — que l'IA déroule en un verdict par point (tenu / en dérive /
+  invalidé), puis en gestes proposés (`update_checkpoint`, `add_checkpoint`,
+  `save_thesis` pour ajouter une section `## Revue du AAAA-MM-JJ` en fin de document).
+  L'outil n'écrit rien et reste disponible en mode lecture seule. Sans photo de
+  valorisation, le prompt dit « aucun historique » et n'invente aucun chiffre.
 - `GET /api/stock` expose `watch.ref_stats` (`start`, `end`, `n_points`, `a`, `b`, `sigma`,
   `line`, `z`, `ecart_type_pct`, `trend_gap_pct`, `pente_pct`) : `a`/`b`/`sigma` permettent
   au front de retracer exactement la droite persistée quand la fenêtre affichée est la
@@ -81,9 +89,11 @@ outils d'écriture.
 Depuis #38, trois **prompts** — du texte, aucun appel LLM — exposent les routines
 de la méthode « droite d'Obole » :
 
-- `revue_hebdo` : classement de la watchlist par marge de sécurité, marges
-  faibles ou négatives **et**, séparément, cours proches de la droite (la marge
-  ne coïncide pas avec l'écart à la droite) ; thèses à relire, points de contrôle
+- `revue_hebdo` : changements de la semaine (`get_changes_since` sur 7 jours),
+  revue de thèse (`review_thesis`) de chaque titre qui a un événement et une
+  thèse, puis classement de la watchlist par marge de sécurité, marges faibles
+  ou négatives **et**, séparément, cours proches de la droite (la marge ne
+  coïncide pas avec l'écart à la droite) ; thèses à relire, points de contrôle
   ouverts, puis synthèse en actions possibles (sans décider à la place de
   l'utilisateur) ;
 - `nouveau_titre` : analyse, lecture méthode (z, écart-type, potentiels,
