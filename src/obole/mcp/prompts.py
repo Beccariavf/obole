@@ -45,12 +45,14 @@ def _normalize(raw: object) -> str:
 
 
 def revue_hebdo() -> str:
-    """Revue hebdomadaire de la watchlist : marges, thèses et points ouverts.
+    """Revue hebdomadaire de la watchlist : changements, marges, thèses et points.
 
-    Déroule un classement par marge de sécurité, relève **séparément** les marges
-    faibles ou négatives et les cours proches de la droite, puis les thèses à
-    relire et les points de contrôle ouverts, avant une synthèse courte en
-    actions possibles — sans décider à la place de l'utilisateur.
+    Calcule la date d'il y a 7 jours, lit les franchissements (`get_changes_since`),
+    propose une revue (`review_thesis`) pour chaque titre qui a un événement et une
+    thèse, puis déroule un classement par marge de sécurité, relève **séparément**
+    les marges faibles ou négatives et les cours proches de la droite, et termine
+    par une synthèse courte en actions possibles — sans décider à la place de
+    l'utilisateur.
     """
     return f"""\
 # Revue hebdomadaire de la watchlist
@@ -58,10 +60,17 @@ def revue_hebdo() -> str:
 Tu animes la revue hebdomadaire de la watchlist d'Obole. Avance par étapes et
 présente des faits : la décision revient à l'utilisateur.
 
-1. **État des tiers.** Appelle `get_watchlist` pour lire les valeurs suivies,
+1. **Changements de la semaine.** Calcule la date d'il y a 7 jours (AAAA-MM-JJ)
+   et appelle `get_changes_since` avec cette date. Relève les titres qui portent
+   au moins un événement : libellé de z, signe de marge, tendance ou tier.
+2. **Revue des thèses qui ont bougé.** Appelle `list_theses` pour connaître les
+   titres qui ont une thèse. Pour chaque titre à événement qui y figure, appelle
+   `review_thesis` et déroule son prompt : un verdict par point ouvert, argumenté
+   par un chiffre cité, puis les gestes proposés.
+3. **État des tiers.** Appelle `get_watchlist` pour lire les valeurs suivies,
    leur tier et leur fenêtre de confiance. Les tiers sont fixés par
    l'utilisateur : tu les rapportes, tu ne les réordonnes pas.
-2. **Classement par marge.** Appelle `rank_watchlist` pour obtenir les titres
+4. **Classement par marge.** Appelle `rank_watchlist` pour obtenir les titres
    triés par marge de sécurité. La marge compare le prix juste au cours (prix
    juste enregistré, sinon prix d'entrée à 12 %/an jusqu'à la droite à 5 ans) :
    elle **ne coïncide pas** avec l'écart à la droite. Repère donc séparément :
@@ -70,12 +79,12 @@ présente des faits : la décision revient à l'utilisateur.
      droite faible).
    Cite la source du prix juste (saved ou regression) et le rendement cible de
    chaque ligne.
-3. **Thèses concernées.** Appelle `list_theses` pour repérer les thèses
-   existantes, puis `get_thesis` seulement sur les titres qui y figurent et qui
-   ressortent du classement du jour.
-4. **Points ouverts.** Pour chaque action concernée, appelle `list_checkpoints`
+5. **Thèses concernées.** Reprends la liste de `list_theses` et appelle
+   `get_thesis` seulement sur les titres qui y figurent et qui ressortent du
+   classement du jour.
+6. **Points ouverts.** Pour chaque action concernée, appelle `list_checkpoints`
    et relève les points non cochés.
-5. **Synthèse courte.** Termine par une liste d'actions possibles (relire une
+7. **Synthèse courte.** Termine par une liste d'actions possibles (relire une
    thèse, cocher un point, approfondir un titre), formulée comme des options.
    Ne tranche pas.
 
