@@ -1,6 +1,6 @@
 # #37 — Revue de thèse confrontée aux données (`review_thesis`)
 
-> **Statut :** à faire · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/revue-these` · **Taille :** ~½ session
 
 > **Convention de traçabilité.** La branche est un **repère de travail**, pas une preuve : elle
@@ -54,13 +54,13 @@ qu'elle rende un verdict par point et mette le suivi à jour.
 
 ## 5. Critères d'acceptation
 
-- [ ] `review_thesis` sur un titre sans thèse → `ToolError` lisible.
-- [ ] Sur des photos synthétiques, le prompt cite les événements de #36 et les `id` des points
+- [x] `review_thesis` sur un titre sans thèse → `ToolError` lisible.
+- [x] Sur des photos synthétiques, le prompt cite les événements de #36 et les `id` des points
       ouverts (test pur, données yfinance simulées comme dans `tests/test_thesis.py`).
-- [ ] Sans photo, le prompt contient la mention « aucun historique ».
-- [ ] Le test de #38 « tout outil cité par un prompt existe » reste vert avec `revue_hebdo`
+- [x] Sans photo, le prompt contient la mention « aucun historique ».
+- [x] Le test de #38 « tout outil cité par un prompt existe » reste vert avec `revue_hebdo`
       enrichi.
-- [ ] Tests hors réseau, `ruff check .` et `mypy` verts.
+- [x] Tests hors réseau, `ruff check .` et `mypy` verts.
 
 ## 6. Invariants préservés
 
@@ -75,4 +75,7 @@ qu'elle rende un verdict par point et mette le suivi à jour.
 
 ## 8. Note de reprise
 
-_(vide — attend la fusion de #36 et #38)_
+Livré avec #36 (journal) et #38 (prompts) fusionnés. La revue part du jour de
+`updated_at` de la thèse ; une thèse révisée aujourd'hui compare la dernière photo
+du jour à elle-même (aucun franchissement), ce qui est le comportement voulu. Aucun
+schéma, aucune route REST, `engine/` intact : impact Pernod 🟢, test réseau non requis.

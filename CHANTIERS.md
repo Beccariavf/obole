@@ -102,7 +102,7 @@ chantier est classé selon ce qu'il risque de casser :
 | 34 | **Graphe « Prix et valorisation » à couches** (couloir, éventail, dividendes en bâtons) | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/34-graphe-valorisation.md) |
 | 35 | **Règle de mesure** (clic droit glissé A→B sur le graphe héro) | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/35-regle-mesure.md) |
 | 36 | Journal des changements (snapshots + `get_changes_since`) | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/36-journal-changements.md) |
-| 37 | Revue de thèse confrontée aux données (`review_thesis`) | 🟡 Q2 | 🟢 | ½ session | à faire | [→](chantiers/37-revue-these.md) |
+| 37 | Revue de thèse confrontée aux données (`review_thesis`) | 🟡 Q2 | 🟢 | ½ session | **fait** | [→](chantiers/37-revue-these.md) |
 | 38 | **Prompts MCP** (revue hebdo, nouveau titre, arbitrage) | 🟡 Q2 | 🟢 | < 1 session | **fait** | [→](chantiers/38-prompts-mcp.md) |
 | — | Screener (J0–J5ter ✅ · J6 Europe restant) | 🔵 Q3 | 🟠 | — | en cours | [→](chantiers/screener.md) |
 
