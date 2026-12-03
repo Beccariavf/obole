@@ -232,6 +232,28 @@ CREATE TABLE IF NOT EXISTS ticker_refs (
 )
 """
 
+# --- Journal des changements (#36) ------------------------------------------
+# Une photo par titre et par jour (ISO), écrite en fin de classement de la
+# watchlist. La clé primaire rend l'écriture idempotente : la dernière
+# exécution du jour remplace la précédente. Donnée **dérivée** (comme le cache),
+# hors sauvegarde utilisateur. `trend_bullish` est un entier 0/1/NULL : SQLite
+# n'a pas de booléen natif.
+_INDICATOR_SNAPSHOTS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS indicator_snapshots (
+    ticker             TEXT NOT NULL,
+    day                TEXT NOT NULL,
+    tier               INTEGER,
+    price              REAL,
+    z                  REAL,
+    safety_margin_pct  REAL,
+    pot_5y_pct         REAL,
+    trend_gap_pct      REAL,
+    trend_bullish      INTEGER,
+    recorded_at        REAL NOT NULL,
+    PRIMARY KEY (ticker, day)
+)
+"""
+
 
 # --- Versioning du schéma (#02) ---------------------------------------------
 # `PRAGMA user_version` porte le numéro de version réellement appliqué à la base.
@@ -364,6 +386,16 @@ def _migrate_7_to_8(conn: sqlite3.Connection) -> None:
     conn.execute(_TICKER_REFS_SCHEMA)
 
 
+def _migrate_8_to_9(conn: sqlite3.Connection) -> None:
+    """#36 : ajoute le journal des changements (`indicator_snapshots`).
+
+    Idempotent (`CREATE TABLE IF NOT EXISTS`) : une base v8 existante reçoit la
+    nouvelle table sans perdre ses données. Le journal démarre vide ; il est
+    alimenté par chaque classement de watchlist, jamais saisi à la main.
+    """
+    conn.execute(_INDICATOR_SNAPSHOTS_SCHEMA)
+
+
 # Migrations ordonnées : clé = version source, valeur = passage n -> n+1.
 # Ajouter une évolution de schéma = une entrée ici + incrémenter
 # `config.SCHEMA_VERSION`. Aucune rétro-compatibilité descendante (YAGNI).
@@ -376,6 +408,7 @@ MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {
     5: _migrate_5_to_6,
     6: _migrate_6_to_7,
     7: _migrate_7_to_8,
+    8: _migrate_8_to_9,
 }
 
 
@@ -930,6 +963,113 @@ def list_ticker_refs() -> dict[str, str]:
     with _conn() as conn:
         rows = conn.execute("SELECT ticker, ref_start FROM ticker_refs ORDER BY ticker").fetchall()
     return {r[0]: r[1] for r in rows}
+
+
+# --- Journal des changements (#36) ------------------------------------------
+# SQL confiné : le service valide les dates et les tickers, ici on ne fait que
+# persister/relire. `trend_bullish` est stocké en 0/1/NULL et restitué en booléen
+# (ou None : indicateur absent), comme les autres colonnes optionnelles.
+
+
+def _snapshot_bool(value: object) -> int | None:
+    """Convertit un booléen métier en entier SQLite (None reste None)."""
+    if value is None:
+        return None
+    return 1 if value else 0
+
+
+def upsert_snapshots(rows: list[dict]) -> int:
+    """Écrit des photos d'indicateurs, une par `(ticker, day)`.
+
+    La clé primaire rend l'appel idempotent : réexécuter un classement le même
+    jour **remplace** la photo précédente. `recorded_at` vaut l'horodatage fourni
+    ou, à défaut, l'instant courant. Renvoie le nombre de lignes traitées.
+    """
+    if not rows:
+        return 0
+    now = time.time()
+    values = [
+        (
+            str(row["ticker"]).upper(),
+            str(row["day"]),
+            row.get("tier"),
+            row.get("price"),
+            row.get("z"),
+            row.get("safety_margin_pct"),
+            row.get("pot_5y_pct"),
+            row.get("trend_gap_pct"),
+            _snapshot_bool(row.get("trend_bullish")),
+            float(row.get("recorded_at", now)),
+        )
+        for row in rows
+    ]
+    with _conn() as conn:
+        conn.executemany(
+            "INSERT INTO indicator_snapshots "
+            "(ticker, day, tier, price, z, safety_margin_pct, pot_5y_pct, "
+            "trend_gap_pct, trend_bullish, recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(ticker, day) DO UPDATE SET "
+            "tier=excluded.tier, price=excluded.price, z=excluded.z, "
+            "safety_margin_pct=excluded.safety_margin_pct, "
+            "pot_5y_pct=excluded.pot_5y_pct, trend_gap_pct=excluded.trend_gap_pct, "
+            "trend_bullish=excluded.trend_bullish, recorded_at=excluded.recorded_at",
+            values,
+        )
+    return len(values)
+
+
+def _snapshot_row(row: tuple) -> dict:
+    """Une photo relue, types restaurés (booléen 0/1 -> bool/None)."""
+    return {
+        "ticker": row[0],
+        "day": row[1],
+        "tier": None if row[2] is None else int(row[2]),
+        "price": row[3],
+        "z": row[4],
+        "safety_margin_pct": row[5],
+        "pot_5y_pct": row[6],
+        "trend_gap_pct": row[7],
+        "trend_bullish": None if row[8] is None else bool(row[8]),
+        "recorded_at": row[9],
+    }
+
+
+_SNAPSHOT_COLUMNS = (
+    "ticker, day, tier, price, z, safety_margin_pct, pot_5y_pct, "
+    "trend_gap_pct, trend_bullish, recorded_at"
+)
+
+
+def list_snapshots(since: str | None = None) -> list[dict]:
+    """Photos d'indicateurs, triées par ticker puis par jour.
+
+    `since` (jour ISO) ne garde que les photos **à partir de** ce jour ; sans
+    filtre, tout le journal est renvoyé (volume négligeable : une ligne par titre
+    et par jour). Le service des changements lit l'historique complet pour
+    choisir la photo de base.
+    """
+    sql = f"SELECT {_SNAPSHOT_COLUMNS} FROM indicator_snapshots"
+    params: tuple[object, ...] = ()
+    if since is not None:
+        sql += " WHERE day >= ?"
+        params = (since,)
+    sql += " ORDER BY ticker, day"
+    with _conn() as conn:
+        rows = conn.execute(sql, params).fetchall()
+    return [_snapshot_row(row) for row in rows]
+
+
+def list_snapshots_for_ticker(ticker: str, since: str | None = None) -> list[dict]:
+    """Photos d'un titre, de la plus ancienne à la plus récente (filtre `since`)."""
+    sql = f"SELECT {_SNAPSHOT_COLUMNS} FROM indicator_snapshots WHERE ticker=?"
+    params: list[object] = [ticker.upper()]
+    if since is not None:
+        sql += " AND day >= ?"
+        params.append(since)
+    sql += " ORDER BY day"
+    with _conn() as conn:
+        rows = conn.execute(sql, params).fetchall()
+    return [_snapshot_row(row) for row in rows]
 
 
 # --- Brouillons d'import (#23) ----------------------------------------------
