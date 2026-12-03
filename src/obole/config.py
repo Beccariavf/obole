@@ -121,7 +121,7 @@ HEALTH_FAILURE_WINDOW_S = 300
 # Une base d'une version antérieure est mise à niveau automatiquement à la
 # première ouverture de la base ; `PRAGMA user_version` porte la version
 # réellement appliquée.
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 # --- Méthode « droite d'Obole » ---------------------------------------------
 # Horizons pour le potentiel annualisé.

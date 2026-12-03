@@ -1489,3 +1489,61 @@ class TestWatchlistTools:
     async def test_add_rejects_invalid_tier(self):
         msg = await _call_error("add_to_watchlist", {"ticker": "RI.PA", "tier": 4})
         assert "Tier" in msg
+
+
+# --- Journal des changements (#36) ------------------------------------------
+
+
+class TestChangesTools:
+    """L'outil de lecture du journal et sa traduction d'erreur."""
+
+    @pytest.mark.anyio
+    @pytest.mark.usefixtures("isolated_db")
+    async def test_get_changes_since_returns_the_service_payload(self):
+        from obole.data import cache
+        from obole.services import changes
+
+        cache.upsert_snapshots(
+            [
+                {
+                    "ticker": "RI.PA",
+                    "day": "2026-01-01",
+                    "tier": 1,
+                    "price": 100.0,
+                    "z": -2.5,
+                    "safety_margin_pct": -5.0,
+                    "pot_5y_pct": 3.0,
+                    "trend_gap_pct": -4.0,
+                    "trend_bullish": False,
+                    "recorded_at": 1.0,
+                },
+                {
+                    "ticker": "RI.PA",
+                    "day": "2026-01-10",
+                    "tier": 2,
+                    "price": 110.0,
+                    "z": -0.5,
+                    "safety_margin_pct": 3.0,
+                    "pot_5y_pct": 7.0,
+                    "trend_gap_pct": 2.0,
+                    "trend_bullish": True,
+                    "recorded_at": 2.0,
+                },
+            ]
+        )
+        payload = await _call("get_changes_since", {"since": "2026-01-05"})
+        assert payload == changes.changes_since("2026-01-05")
+        assert payload["changed_count"] == 1
+        assert {event["type"] for event in payload["tickers"][0]["events"]} == {
+            "z_label",
+            "margin_sign",
+            "trend_flip",
+            "tier_change",
+        }
+
+    @pytest.mark.anyio
+    async def test_get_changes_since_invalid_date_is_a_readable_tool_error(self):
+        msg = await _call_error("get_changes_since", {"since": "2999-01-01"})
+        assert "futur" in msg
+        msg = await _call_error("get_changes_since", {"since": "pas-une-date"})
+        assert "invalide" in msg

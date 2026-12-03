@@ -75,6 +75,7 @@ class TestBaseline:
                 "events",
                 "watchlist_items",
                 "ticker_refs",
+                "indicator_snapshots",
             } <= _table_names(conn)
         finally:
             conn.close()
@@ -150,7 +151,7 @@ class TestAtomicity:
 
     def test_missing_migration_raises(self, monkeypatch):
         self._base_at(1)
-        monkeypatch.setattr(config, "SCHEMA_VERSION", 9)  # aucune migration 8 -> 9
+        monkeypatch.setattr(config, "SCHEMA_VERSION", 10)  # aucune migration 9 -> 10
         with pytest.raises(RuntimeError, match="Migration manquante"):
             cache._conn()
 
@@ -192,10 +193,10 @@ class TestUpgradePreservesData:
 
 
 class TestFutureMigration:
-    """J3 — le mécanisme tient au-delà de la version courante (v8 -> v9, hypothétique)."""
+    """J3 — le mécanisme tient au-delà de la version courante (v9 -> v10, hypothétique)."""
 
-    def test_v8_to_v9_alter_preserves_data(self, monkeypatch):
-        cache._conn().close()  # base migrée jusqu'à la version courante (v8)
+    def test_v9_to_v10_alter_preserves_data(self, monkeypatch):
+        cache._conn().close()  # base migrée jusqu'à la version courante (v9)
         conn = sqlite3.connect(config.CACHE_DB)
         try:
             conn.execute(
@@ -206,15 +207,15 @@ class TestFutureMigration:
         finally:
             conn.close()
 
-        def v8_to_v9(c: sqlite3.Connection) -> None:
+        def v9_to_v10(c: sqlite3.Connection) -> None:
             c.execute("ALTER TABLE events ADD COLUMN impact TEXT")
 
-        monkeypatch.setitem(cache.MIGRATIONS, 8, v8_to_v9)
-        monkeypatch.setattr(config, "SCHEMA_VERSION", 9)
+        monkeypatch.setitem(cache.MIGRATIONS, 9, v9_to_v10)
+        monkeypatch.setattr(config, "SCHEMA_VERSION", 10)
 
         conn = cache._conn()
         try:
-            assert cache._read_user_version(conn) == 9
+            assert cache._read_user_version(conn) == 10
             assert "impact" in _columns(conn, "events")
             assert conn.execute("SELECT label FROM events").fetchone()[0] == "Résultats"
         finally:
@@ -437,6 +438,55 @@ class TestWatchlistMigration:
             assert (
                 conn.execute("SELECT value FROM settings WHERE key='trend_ma_short'").fetchone()[0]
                 == "20"
+            )
+        finally:
+            conn.close()
+
+
+class TestIndicatorSnapshotsMigration:
+    """#36 — la migration 8 -> 9 crée le journal des changements."""
+
+    def test_table_created_at_current_version(self):
+        conn = cache._conn()
+        try:
+            assert cache._read_user_version(conn) == config.SCHEMA_VERSION
+            assert "indicator_snapshots" in _table_names(conn)
+            assert _columns(conn, "indicator_snapshots") == {
+                "ticker",
+                "day",
+                "tier",
+                "price",
+                "z",
+                "safety_margin_pct",
+                "pot_5y_pct",
+                "trend_gap_pct",
+                "trend_bullish",
+                "recorded_at",
+            }
+        finally:
+            conn.close()
+
+    def test_v8_db_gains_table_without_data_loss(self):
+        conn = sqlite3.connect(config.CACHE_DB)
+        try:
+            for version in range(0, 8):
+                cache.MIGRATIONS[version](conn)
+            conn.execute(
+                "INSERT INTO settings (key, value, updated_at) VALUES ('trend_ma_long','150',1.0)"
+            )
+            cache._write_user_version(conn, 8)
+            conn.commit()
+            assert "indicator_snapshots" not in _table_names(conn)
+        finally:
+            conn.close()
+
+        conn = cache._conn()
+        try:
+            assert cache._read_user_version(conn) == config.SCHEMA_VERSION
+            assert "indicator_snapshots" in _table_names(conn)
+            assert (
+                conn.execute("SELECT value FROM settings WHERE key='trend_ma_long'").fetchone()[0]
+                == "150"
             )
         finally:
             conn.close()

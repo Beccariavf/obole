@@ -292,10 +292,10 @@ class TestManualCsvReport:
 
 
 class TestSchemaAndBackup:
-    """Le schéma v8 et la sauvegarde connaissent la nouvelle table."""
+    """Le schéma courant et la sauvegarde connaissent la table des imports."""
 
-    def test_schema_version_is_8(self):
-        assert config.SCHEMA_VERSION == 8
+    def test_schema_version_covers_import_drafts(self):
+        assert config.SCHEMA_VERSION >= 8
         conn = cache._conn()
         try:
             tables = {
