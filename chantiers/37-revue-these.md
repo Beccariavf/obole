@@ -1,6 +1,6 @@
 # #37 — Revue de thèse confrontée aux données (`review_thesis`)
 
-> **Statut :** à faire (dépend de #36 et #38) · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** à faire (dépend de #38) · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/revue-these` · **Taille :** ~½ session
 
 > **Convention de traçabilité.** La branche est un **repère de travail**, pas une preuve : elle
