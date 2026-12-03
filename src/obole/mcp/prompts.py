@@ -1,0 +1,176 @@
+"""Prompts MCP d'Obole (#38) — les routines de la méthode en texte reproductible.
+
+Un prompt est du **texte** : aucun appel LLM, aucune lecture de données, aucun
+outil nouveau. L'IA cliente le reçoit comme une consigne et déroule elle-même les
+outils que le texte cite. Les trois routines (revue de la watchlist, analyse d'un
+nouveau titre, arbitrage entre deux titres) appliquent ainsi la même méthode
+« droite d'Obole » d'une session à l'autre.
+
+**Cohérence garantie par test.** Tout nom cité entre backticks dans un prompt est
+un outil réellement enregistré en mode nominal : on n'y met donc QUE des noms
+d'outils. Les termes de méthode (z, σ, écart-type, tier…) s'écrivent en clair,
+sans backticks.
+
+Les arguments sont normalisés comme `services.watchlist.normalize_ticker` ; un
+ticker vide ou invalide est refusé par une `MCPError` au message lisible (une
+exception ordinaire serait masquée en « Internal server error » côté client).
+"""
+
+from __future__ import annotations
+
+from mcp.shared.exceptions import MCPError
+from mcp_types import INVALID_PARAMS
+
+from obole.services import watchlist as watchlist_service
+
+# Rappels communs à toutes les routines : la polarité couleur, le sens de z, la
+# frontière du mode lecture seule et l'interdiction d'inventer un chiffre.
+_CONVENTIONS = """\
+Conventions à garder en tête :
+- **bleu = bien**, **rouge = mal** (jamais vert/rouge) ;
+- **z négatif = le cours est sous la droite** de régression (bon marché selon la
+  méthode) ;
+- en **mode lecture seule**, les outils d'écriture sont absents de ta surface :
+  ne les invente pas et ne cherche pas de contournement ;
+- **n'invente jamais un chiffre** : tout nombre cité doit venir d'un outil
+  réellement appelé ; si une donnée manque, dis-le."""
+
+
+def _normalize(raw: object) -> str:
+    """Normalise un ticker ou lève une `MCPError` lisible (message préservé)."""
+    try:
+        return watchlist_service.normalize_ticker(raw)
+    except ValueError as exc:
+        raise MCPError(code=INVALID_PARAMS, message=str(exc)) from None
+
+
+def revue_hebdo() -> str:
+    """Revue hebdomadaire de la watchlist : marges, thèses et points ouverts.
+
+    Déroule un classement par marge de sécurité, relève **séparément** les marges
+    faibles ou négatives et les cours proches de la droite, puis les thèses à
+    relire et les points de contrôle ouverts, avant une synthèse courte en
+    actions possibles — sans décider à la place de l'utilisateur.
+    """
+    return f"""\
+# Revue hebdomadaire de la watchlist
+
+Tu animes la revue hebdomadaire de la watchlist d'Obole. Avance par étapes et
+présente des faits : la décision revient à l'utilisateur.
+
+1. **État des tiers.** Appelle `get_watchlist` pour lire les valeurs suivies,
+   leur tier et leur fenêtre de confiance. Les tiers sont fixés par
+   l'utilisateur : tu les rapportes, tu ne les réordonnes pas.
+2. **Classement par marge.** Appelle `rank_watchlist` pour obtenir les titres
+   triés par marge de sécurité. La marge compare le prix juste au cours (prix
+   juste enregistré, sinon prix d'entrée à 12 %/an jusqu'à la droite à 5 ans) :
+   elle **ne coïncide pas** avec l'écart à la droite. Repère donc séparément :
+   - les marges faibles ou négatives ;
+   - les titres dont le cours est proche de la droite (z proche de 0, écart à la
+     droite faible).
+   Cite la source du prix juste (saved ou regression) et le rendement cible de
+   chaque ligne.
+3. **Thèses concernées.** Appelle `list_theses` pour repérer les thèses
+   existantes, puis `get_thesis` seulement sur les titres qui y figurent et qui
+   ressortent du classement du jour.
+4. **Points ouverts.** Pour chaque action concernée, appelle `list_checkpoints`
+   et relève les points non cochés.
+5. **Synthèse courte.** Termine par une liste d'actions possibles (relire une
+   thèse, cocher un point, approfondir un titre), formulée comme des options.
+   Ne tranche pas.
+
+{_CONVENTIONS}
+"""
+
+
+def nouveau_titre(ticker: str) -> str:
+    """Analyse d'un nouveau titre : méthode, thèse et proposition de tier.
+
+    Lit l'analyse (`get_stock_analysis`), expose la lecture méthode (z, σ,
+    potentiels, tendance, qualité, type d'entreprise), prépare la thèse
+    (`write_thesis` puis `save_thesis` après validation), puis propose un tier
+    argumenté (1..3). L'ajout en watchlist (`add_to_watchlist`) est proposé,
+    jamais imposé.
+    """
+    clean = _normalize(ticker)
+    return f"""\
+# Analyse d'un nouveau titre : {clean}
+
+Tu instruis la fiche d'un titre que l'utilisateur envisage d'ajouter. Tu exposes
+les faits, tu ne décides pas à sa place.
+
+1. **Analyse.** Appelle `get_stock_analysis` sur {clean} en vue résumé. Relève
+   l'identité, les comptes et les avertissements éventuels.
+2. **Lecture méthode.** Commente les chiffres clés, sans les recalculer :
+   - z : distance en écarts-types à la droite de régression (un z négatif
+     signifie un cours sous la droite) ;
+   - écart-type : volatilité, avec sa polarité ;
+   - potentiels à 5 et 10 ans ;
+   - tendance : moyennes mobiles ;
+   - qualité et ROE ;
+   - type d'entreprise : industrielle ou financière (le schéma de comptes et la
+     fenêtre de régression diffèrent).
+3. **Thèse.** Appelle `write_thesis` pour obtenir le prompt de thèse structuré et
+   ses données, rédige la thèse, puis propose `save_thesis` si l'outil est
+   disponible et si l'utilisateur la valide.
+4. **Tier.** Propose un tier (1, 2 ou 3) en l'argumentant à partir des chiffres
+   ci-dessus. C'est une proposition : l'utilisateur choisit.
+5. **Watchlist.** Si `add_to_watchlist` est disponible, tu peux le proposer avec
+   le tier retenu, mais seulement après accord explicite ; ne l'impose jamais.
+
+{_CONVENTIONS}
+"""
+
+
+def arbitrage(ticker_a: str, ticker_b: str) -> str:
+    """Arbitrage entre deux titres : analyses, ratio et comparaison des critères.
+
+    Confronte marge, potentiel 5 ans, qualité et tendance, puis expose
+    l'arbitrage sans conseil personnalisé. Les deux tickers doivent être
+    différents.
+    """
+    a = _normalize(ticker_a)
+    b = _normalize(ticker_b)
+    if a == b:
+        raise MCPError(
+            code=INVALID_PARAMS,
+            message="Les deux tickers doivent être différents",
+        )
+    return f"""\
+# Arbitrage entre deux titres : {a} vs {b}
+
+Tu compares deux titres pour éclairer un arbitrage. Tu exposes les faits, tu ne
+délivres aucun conseil personnalisé.
+
+1. **Analyses.** Appelle `get_stock_analysis` sur {a} et sur {b} en vue résumé.
+2. **Ratio.** Appelle `get_ratio_analysis` avec a = {a} et b = {b} pour situer
+   {a} relativement à {b} (distance à la droite, tendance, β, ρ).
+3. **Marge.** La marge de sécurité n'est exposée que pour les titres suivis. Si
+   les deux titres figurent dans la watchlist (`get_watchlist`), appelle
+   `rank_watchlist` et lis leur marge et la source du prix juste. Sinon, dis que
+   la marge n'est pas disponible : ne la calcule pas et compare seulement le prix
+   juste au cours.
+4. **Comparaison.** Confronte, pour les deux titres :
+   - la marge de sécurité quand elle est disponible, et la source du prix juste ;
+   - le potentiel à 5 ans ;
+   - la qualité ;
+   - la tendance.
+   Dis explicitement sur quel critère chacun est favorisé.
+5. **Conclusion.** Expose l'arbitrage (ce que chaque titre apporte et ce qu'il
+   coûte), sans recommandation d'achat. La décision revient à l'utilisateur.
+
+{_CONVENTIONS}
+"""
+
+
+def register(server) -> None:
+    """Enregistre les trois prompts sur le serveur MCP."""
+    server.prompt(
+        description="Revue hebdomadaire de la watchlist : marges, thèses et points ouverts."
+    )(revue_hebdo)
+    server.prompt(
+        description="Analyse d'un nouveau titre : méthode, thèse et proposition de tier."
+    )(nouveau_titre)
+    server.prompt(
+        description="Arbitrage entre deux titres : analyses, ratio et comparaison des critères."
+    )(arbitrage)

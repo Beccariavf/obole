@@ -70,3 +70,28 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `/api/meta` expose le bloc `risk` (`vol_window`, `vol_anomaly_pctile`,
   `vol_min_points`, `mom_lookback`, `mom_skip`, `benchmark`, `default_years`) et
   `chart_heights.risk` ; aucun seuil littéral dans `risk.js`.
+
+## MCP
+
+Surface IA en **stdio** (`mcp/server.py`), second point d'entrée vers `services/`.
+Les outils vivent dans `mcp/tools/` (leur docstring est la documentation lue par
+l'IA) et suivent les mêmes règles que l'API ; le mode `--read-only` masque les
+outils d'écriture.
+
+Depuis #38, trois **prompts** — du texte, aucun appel LLM — exposent les routines
+de la méthode « droite d'Obole » :
+
+- `revue_hebdo` : classement de la watchlist par marge de sécurité, marges
+  faibles ou négatives **et**, séparément, cours proches de la droite (la marge
+  ne coïncide pas avec l'écart à la droite) ; thèses à relire, points de contrôle
+  ouverts, puis synthèse en actions possibles (sans décider à la place de
+  l'utilisateur) ;
+- `nouveau_titre` : analyse, lecture méthode (z, écart-type, potentiels,
+  tendance, qualité, type d'entreprise), thèse et proposition argumentée de tier ;
+- `arbitrage` : deux analyses et un ratio ; la marge de sécurité n'est comparée
+  que si les titres sont suivis (`rank_watchlist`), sinon prix juste et cours sont
+  seuls confrontés — sans calcul de marge ni conseil personnalisé.
+
+Les prompts citent les noms d'outils entre backticks ; un test vérifie que
+chacun est réellement enregistré en mode nominal. Un ticker vide, invalide ou
+répété est refusé par une erreur MCP au message lisible.

@@ -67,6 +67,12 @@ from obole.mcp.tools import register as _register_tools  # noqa: E402
 
 _register_tools(mcp)
 
+# Prompts (#38) : les routines de la méthode, en texte. Même motif d'import de
+# fin de module que les outils (l'instance `mcp` doit déjà exister).
+from obole.mcp.prompts import register as _register_prompts  # noqa: E402
+
+_register_prompts(mcp)
+
 
 def main() -> None:
     """Démarre le serveur en transport stdio (bloquant)."""
