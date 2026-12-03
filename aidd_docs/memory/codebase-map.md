@@ -19,7 +19,7 @@ flowchart TD
   portefeuille, screener, risque) — aucune I/O.
 - `src/obole/data/` : I/O uniquement (`yahoo.py`, `cache.py`, `backup.py`, `health.py`,
   tables utilisateur : indices, thèses, portefeuille, points de contrôle, imports,
-  watchlist, références de fenêtre et journal des changements `indicator_snapshots`).
+  watchlist, références de fenêtre ; données dérivées : journal `indicator_snapshots`).
 - `src/obole/mcp/` : surface IA — un module par famille d'outils dans `tools/`.
 - `src/obole/web/` : front sans build (voir §Front).
 - `src/obole/config.py` : constantes et seuils (source unique).
