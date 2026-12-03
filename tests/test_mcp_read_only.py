@@ -45,6 +45,7 @@ TOOL_MODULES = (
     "checkpoints",
     "imports",
     "watchlist",
+    "changes",
 )
 
 
@@ -94,6 +95,12 @@ async def test_nominal_exposes_write_tools():
 
 
 @pytest.mark.anyio
+async def test_nominal_exposes_read_tools_including_changes():
+    names = await _tool_names()
+    assert {"get_watchlist", "rank_watchlist", "get_changes_since"} <= names
+
+
+@pytest.mark.anyio
 async def test_read_only_hides_write_tools(monkeypatch):
     monkeypatch.setenv("OBOLE_MCP_READ_ONLY", "1")
     names = await _tool_names()
@@ -110,7 +117,9 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "list_positions",
         "get_watchlist",
         "rank_watchlist",
+        "get_changes_since",
     } <= names
+    assert "get_changes_since" not in tools_pkg.WRITE_TOOLS
 
 
 def test_write_tools_covers_every_writing_verb():

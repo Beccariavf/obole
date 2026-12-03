@@ -1,5 +1,5 @@
 """Outils MCP d'Obole — stock, ratio, recherche, indices, screener, thèse,
-portefeuille, suivi, staging d'import et watchlist.
+portefeuille, suivi, staging d'import, watchlist et journal des changements.
 
 Chaque module expose des fonctions **verbe** : leur docstring EST la
 documentation lue par l'IA cliente (`PRD.md` §12.3). Aucune formule ni seuil ici :
@@ -27,6 +27,7 @@ from typing import Any
 
 from obole.data.backup import snapshot_before_write
 from obole.mcp.tools import (
+    changes,
     checkpoints,
     imports,
     indices,
@@ -160,3 +161,4 @@ def register(server) -> None:
     checkpoints.register(target)
     imports.register(target)
     watchlist.register(target)
+    changes.register(target)

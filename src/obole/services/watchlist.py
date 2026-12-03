@@ -404,6 +404,42 @@ def _sort_key(row: WatchlistRow) -> tuple:
     )
 
 
+def _record_snapshots(rows: list[WatchlistRow]) -> None:
+    """Persiste la photo du jour des lignes classées (jamais bloquant).
+
+    Une ligne en erreur n'a pas de photo : elle n'a pas d'indicateurs fiables.
+    Toute exception d'écriture est un `warning` : le classement reste servi même
+    si le journal est indisponible (disque plein, verrou permanent).
+    """
+    today = date.today().isoformat()
+    snapshots = [
+        {
+            "ticker": row.ticker,
+            "day": today,
+            "tier": row.tier,
+            "price": row.price,
+            "z": row.z,
+            "safety_margin_pct": row.safety_margin_pct,
+            "pot_5y_pct": row.pot_5y_pct,
+            "trend_gap_pct": row.trend_gap_pct,
+            "trend_bullish": row.trend_bullish,
+        }
+        for row in rows
+        if row.error is None
+    ]
+    if not snapshots:
+        return
+    try:
+        cache.upsert_snapshots(snapshots)
+    except Exception as exc:  # noqa: BLE001 — le classement prime sur le journal
+        logger.warning(
+            "Photos de watchlist non enregistrées (%s) : %s",
+            type(exc).__name__,
+            exc,
+            exc_info=True,
+        )
+
+
 def run(tier: int | None = None) -> WatchlistRun:
     """Classe les valeurs suivies (ou celles d'un tier) par marge de sécurité.
 
@@ -411,6 +447,11 @@ def run(tier: int | None = None) -> WatchlistRun:
     un ticker cassé devient une `WatchlistRow.error`, jamais un crash global. La
     fenêtre de chaque ligne est sa référence persistée (ou 20 ans), choisie par
     `analysis.reference_window` — la même que le « Prix juste » du Résumé.
+
+    En fin de calcul, les lignes sans erreur sont enregistrées comme **photo du
+    jour** (`indicator_snapshots`, upsert : la dernière exécution du jour gagne).
+    C'est une donnée dérivée, comme le cache : l'enregistrement a donc lieu même
+    en mode MCP **lecture seule**, et son échec ne casse jamais le classement.
     """
     tier_filter = validate_tier(tier) if tier is not None else None
     items = cache.list_watch_items()
@@ -452,4 +493,5 @@ def run(tier: int | None = None) -> WatchlistRun:
         timeout_result=lambda t: _error_row(t, tiers[t], "timeout"),
     )
     rows = sorted(results.values(), key=_sort_key)
+    _record_snapshots(rows)
     return WatchlistRun(generated_at=time.time(), rows=rows)

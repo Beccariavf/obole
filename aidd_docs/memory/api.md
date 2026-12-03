@@ -48,6 +48,10 @@ La surface HTTP : son style, ses ressources et ses contrats.
 - `/api/watchlist/run` : chaque ligne porte `pot_5y_pct` et `pot_5y_source`
   (`valuation` si un prix juste enregistré existe, `regression` sinon) ; le summary MCP
   inclut ces champs. Le Pot. 10A reste `regression`.
+- MCP (#36) : l'outil de lecture `get_changes_since(since)` expose les franchissements
+  de seuils de la watchlist (libellé de z, signe de marge, tendance, tier) depuis une
+  date, à partir des photos quotidiennes enregistrées par `watchlist.run`. Il est
+  disponible en mode lecture seule : le journal est une donnée dérivée, comme le cache.
 - `GET /api/stock` expose `watch.ref_stats` (`start`, `end`, `n_points`, `a`, `b`, `sigma`,
   `line`, `z`, `ecart_type_pct`, `trend_gap_pct`, `pente_pct`) : `a`/`b`/`sigma` permettent
   au front de retracer exactement la droite persistée quand la fenêtre affichée est la

@@ -51,12 +51,17 @@ flowchart LR
   permanent remonte après un nombre borné de tentatives.
 - `OBOLE_CACHE_DB` redirige la base (tests, e2e) ; `OBOLE_DATA_DIR` déplace les données
   utilisateur hors du paquet installé.
-- Le schéma est versionné par `config.SCHEMA_VERSION` (v8) et des migrations dans
+- Le schéma est versionné par `config.SCHEMA_VERSION` (v9) et des migrations dans
   `data/cache.MIGRATIONS` ; une base ancienne est mise à niveau à l'ouverture.
 - Watchlist (#25) : `watchlist_items` (ticker PK, tier 1..3, `added_at` préservé au
   changement de tier) et `ticker_refs` (date ISO de début de la fenêtre de confiance,
   indépendante de l'appartenance). Le prix juste n'est pas dupliqué : il reste dans
   `valuation_settings`.
+- Journal des changements (#36) : `indicator_snapshots` (PK `ticker, day`) garde une
+  photo quotidienne des indicateurs de watchlist — tier, cours, z, marge, Pot. 5A,
+  écart à la droite, tendance. Chaque `watchlist.run` l'alimente (upsert : la dernière
+  exécution du jour gagne) ; c'est une donnée **dérivée**, hors sauvegarde utilisateur,
+  et son échec d'écriture ne casse jamais le classement.
 
 ## Dégradation
 
@@ -64,7 +69,9 @@ flowchart LR
 - Un ticker sans données lève `TickerNotFound` pour l'API.
 - Les manques de comptes sont signalés par des `warnings` (badges de fiabilité), pas par
   une erreur.
-- Chaque écriture pilotée par l'IA copie la base au préalable (`cache.sqlite.bak`).
+- Chaque écriture **de données utilisateur** pilotée par l'IA copie la base au préalable
+  (`cache.sqlite.bak`) ; les données dérivées (cache, journal `indicator_snapshots`) en
+  sont exclues.
 
 ## Sauvegarde
 
