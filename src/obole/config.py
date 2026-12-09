@@ -1370,6 +1370,12 @@ SCREEN_EXCLUDE_MARKERS = [
     "%",
 ]
 
+# --- MCP : bornes de payload (#44) -------------------------------------------
+# En `view="summary"`, toute liste de plus de N éléments est remplacée par
+# `{"omitted": True, "length": n}` : une courbe jour par jour n'a pas sa place
+# dans le contexte d'une IA, mais sa longueur reste auditable.
+MCP_SUMMARY_MAX_LIST = 400
+
 # --- Charte couleur (sémantique bleu=bien / rouge=mal, PRD §8) ---------------
 COLOR_BG = "#F7F8FA"
 COLOR_CARD = "#FFFFFF"

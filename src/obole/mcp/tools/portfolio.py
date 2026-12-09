@@ -21,10 +21,15 @@ fois. Le serveur ne parse aucun document : c'est l'IA qui structure.
 
 from __future__ import annotations
 
+import datetime as dt
+from typing import Literal
+
 from mcp.server.mcpserver.exceptions import ToolError
 
 from obole import config
 from obole.data import portfolio as portfolio_data
+from obole.data import yahoo
+from obole.mcp.tools._shared import compact_long_lists, validate_view
 from obole.services import portfolio as portfolio_service
 from obole.services import serialize
 
@@ -526,6 +531,181 @@ def test_portfolio_correlation(
     return serialize.portfolio_correlation_test_to_dict(result)
 
 
+def get_portfolio_performance(
+    account_id: int | None = None,
+    benchmark: str | None = None,
+    period: str | None = None,
+    tag: str | None = None,
+    view: Literal["summary", "full"] = "summary",
+) -> dict:
+    """Performance du portefeuille (#17.4) : stats pondérées, mensuels, rétrospective.
+
+    Renvoie la synthèse fondamentale pondérée par la valeur de marché, les
+    tableaux mensuels portefeuille + benchmark, la contribution par entreprise,
+    les ratios ajustés au risque (Sharpe/Sortino sur TTM, 3A, 5A, MAX) et la
+    rétrospective des points d'entrée/sortie. Les prix viennent du cache local.
+
+    Args:
+        account_id: compte à analyser ; `null` (défaut) = vue consolidée.
+        benchmark: ticker du benchmark ; `null` = défaut de la méthode
+            (<<BENCHMARK_DEFAULT>>). Benchmarks curés : <<BENCHMARKS>>.
+        period: fenêtre d'analyse. Valeurs admises : <<PERIODS>> ; `null` =
+            défaut (`config.PORTFOLIO_PERIOD_DEFAULT`, soit <<PERIOD_DEFAULT>>).
+        tag: étiquette à analyser (#17.6) ; `null` (défaut) = toutes.
+        view: niveau de détail. `"summary"` (défaut) remplace toute liste de plus
+            de `config.MCP_SUMMARY_MAX_LIST` éléments par
+            `{"omitted": true, "length": n}` ; `"full"` renvoie le payload tel
+            quel (identique à la route).
+
+    Returns:
+        Payload de la page Performance (`stats`, `monthly`, `contributions`,
+        `risk_adjusted`, `retrospective`, `table`, `warnings`). Identique à
+        `GET /api/portfolio/performance` en `view="full"`.
+
+    Raises:
+        ToolError: période inconnue ou benchmark introuvable sur Yahoo.
+
+    Voir aussi `get_portfolio_summary` (vue d'ensemble TWR) et `list_accounts`
+    pour retrouver un `account_id`.
+    """
+    try:
+        perf = portfolio_service.performance(account_id, benchmark, period, tag)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+    payload = serialize.portfolio_performance_to_dict(perf)
+    if validate_view(view) == "full":
+        return payload
+    return compact_long_lists(payload)
+
+
+def get_portfolio_dividends(
+    account_id: int | None = None,
+    tag: str | None = None,
+    view: Literal["summary", "full"] = "summary",
+) -> dict:
+    """Page Dividende du portefeuille (#17.5) : revenu, KPI agrégés, pilotage.
+
+    Renvoie le revenu par année / mois / payeur (confirmé et proposé distingués),
+    les KPI (rendement courant, yield on cost, payout, shareholder yield avec
+    leur couverture), la contribution du dividende à la performance (double TWR)
+    et le tableau par ligne (rendement sur coût, croissance 5 ans, payout).
+
+    Args:
+        account_id: compte à analyser ; `null` (défaut) = vue consolidée.
+        tag: étiquette à analyser (#17.6) ; `null` (défaut) = toutes.
+        view: niveau de détail. `"summary"` (défaut) remplace toute liste de plus
+            de `config.MCP_SUMMARY_MAX_LIST` éléments par
+            `{"omitted": true, "length": n}` ; `"full"` renvoie le payload tel
+            quel (identique à la route).
+
+    Returns:
+        Payload de la page Dividende (`income`, `stats`, `stat_groups`,
+        `concentration`, `lines`, `warnings`). Identique à
+        `GET /api/portfolio/dividend-metrics` en `view="full"`.
+
+    Voir aussi `get_portfolio_performance` (contribution du dividende) et
+    `list_portfolio_tags` pour découvrir les étiquettes disponibles.
+    """
+    page = portfolio_service.dividend_page(account_id=account_id, tag=tag)
+    payload = serialize.portfolio_dividend_page_to_dict(page)
+    if validate_view(view) == "full":
+        return payload
+    return compact_long_lists(payload)
+
+
+def get_holding_performance(
+    ticker: str,
+    benchmark: str | None = None,
+    view: Literal["summary", "full"] = "summary",
+) -> dict:
+    """Performance cumulée d'un titre face au benchmark (modale Performance, #17.4).
+
+    En `view="summary"` (défaut), renvoie un **résumé chiffré** : performance
+    cumulée finale du titre et du benchmark, dates de début/fin et CAGR du titre
+    (seulement si l'historique couvre au moins un an). La courbe jour par jour
+    n'est présente qu'en `view="full"` (ou remplacée par son marqueur `omitted`).
+
+    Args:
+        ticker: code du titre (obligatoire, ex. `RI.PA`).
+        benchmark: ticker de comparaison ; `null` = défaut de la méthode
+            (<<BENCHMARK_DEFAULT>>).
+        view: `"summary"` (défaut) ou `"full"` (courbe complète, identique à la
+            route).
+
+    Returns:
+        En `summary`, un dict `ticker`, `benchmark`, `summary` (`start_date`,
+        `end_date`, `perf_pct`, `benchmark_perf_pct`, `cagr_pct`) et les listes
+        longues remplacées par leur marqueur. En `full`, le payload de
+        `GET /api/portfolio/security` (`chart`, `benchmark_curve`).
+
+    Raises:
+        ToolError: ticker vide ou introuvable (titre ou benchmark).
+
+    Voir aussi `get_portfolio_performance` (contribution du titre dans le
+    portefeuille) et `list_positions` pour connaître les titres détenus.
+    """
+    try:
+        detail = portfolio_service.security_detail(ticker, benchmark)
+    except yahoo.TickerNotFound as exc:
+        raise ToolError(f"Ticker introuvable : {exc}") from None
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+    payload = serialize.security_detail_to_dict(detail)
+    if validate_view(view) == "full":
+        return payload
+    summary = _holding_summary(payload)
+    compacted = compact_long_lists(payload)
+    compacted["summary"] = summary
+    return compacted
+
+
+def _first_last(values: list[float | None]) -> tuple[float, float] | None:
+    """Première et dernière valeur NON NULLE d'une série (None si < 2 points)."""
+    present = [float(v) for v in values if v is not None]
+    if len(present) < 2:
+        return None
+    return present[0], present[-1]
+
+
+def _series_perf_pct(values: list[float | None]) -> float | None:
+    """Performance cumulée (%) du premier au dernier point non nul."""
+    bounds = _first_last(values)
+    if bounds is None or bounds[0] <= 0:
+        return None
+    return round((bounds[1] / bounds[0] - 1.0) * 100.0, 2)
+
+
+def _holding_summary(payload: dict) -> dict:
+    """Résumé chiffré d'un détail de titre (à partir du payload sérialisé).
+
+    Calculé AVANT l'élagage des listes : la courbe donne la performance cumulée,
+    puis disparaît du résumé. Le CAGR n'est renvoyé que si l'historique couvre au
+    moins 365 jours (en deçà, une annualisation serait trompeuse).
+    """
+    chart = payload.get("chart") or {}
+    dates = list(chart.get("dates") or [])
+    prices = list(chart.get("price_adj") or [])
+    bench_curve = list(payload.get("benchmark_curve") or [])
+    start_date = dates[0] if dates else None
+    end_date = dates[-1] if dates else None
+
+    cagr_pct = None
+    bounds = _first_last(prices)
+    if bounds is not None and start_date and end_date and bounds[0] > 0:
+        days = (dt.date.fromisoformat(end_date) - dt.date.fromisoformat(start_date)).days
+        if days >= 365:
+            years = days / 365.25
+            cagr_pct = round(((bounds[1] / bounds[0]) ** (1.0 / years) - 1.0) * 100.0, 2)
+
+    return {
+        "start_date": start_date,
+        "end_date": end_date,
+        "perf_pct": _series_perf_pct(prices),
+        "benchmark_perf_pct": _series_perf_pct(bench_curve),
+        "cagr_pct": cagr_pct,
+    }
+
+
 def _inject_doc_tokens() -> None:
     """Injecte les périodes/benchmarks du résumé dans la docstring depuis `config`.
 
@@ -570,5 +750,8 @@ def register(server) -> None:
         get_portfolio_summary,
         get_portfolio_risk,
         test_portfolio_correlation,
+        get_portfolio_performance,
+        get_portfolio_dividends,
+        get_holding_performance,
     ):
         server.tool()(fn)
