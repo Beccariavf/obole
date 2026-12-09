@@ -13,7 +13,8 @@ décote robuste, confiance `1 − R²` élevée = droite peu explicative.
 
 La sélection de la fenêtre « Réf. » vient de `services.analysis.reference_window`
 (référence persistée de la watchlist, sinon 20 ans) : c'est la SOURCE UNIQUE de
-la fenêtre de confiance, déjà partagée par la fiche et le classement.
+la fenêtre de confiance, déjà partagée par la fiche et le classement. Sans
+référence persistée, une financière prend 30 ans, comme la table du front.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from obole import config
 from obole.data import cache
 from obole.engine import regression as reg
 from obole.engine import summary as summary_mod
+from obole.models import CompanyKind
 from obole.services import analysis as analysis_service
 from obole.services.serialize import _moving_average
 
@@ -151,6 +153,11 @@ def regression_windows(ticker: str, series: str = "raw") -> dict:
     ma_windows = {"short": settings["trend_ma_short"], "long": settings["trend_ma_long"]}
 
     ref_window, ref = analysis_service.reference_window(ticker, chosen)
+    if ref is None and analysis.identity.kind is CompanyKind.FINANCIAL:
+        # Sans référence persistée, la table du front (`_mkwReferenceStart`) prend
+        # 30 ans pour une financière (règle non synchronisée) : même règle ici,
+        # et même règle que `price_view` (#39) en mode `reference`.
+        ref_window = summary_mod.regression_window(full, config.REGRESSION_YEARS_FINANCIAL)
     windows = [_measure(_clean(ref_window), "Réf.", None, "watchlist" if ref else "default")]
     for years in config.MARKOWITZ_TABLE_WINDOWS:
         window = full if years == 0 else summary_mod.regression_window(full, years)

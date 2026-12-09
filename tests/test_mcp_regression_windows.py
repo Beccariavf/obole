@@ -14,7 +14,7 @@ from mcp import Client
 from obole import config
 from obole.data.yahoo import TickerNotFound
 from obole.mcp import server as mcp_server
-from obole.models import PriceSeries
+from obole.models import CompanyKind, PriceSeries
 from obole.services import analysis as analysis_service
 
 
@@ -38,7 +38,9 @@ def _prices(seed: int = 11, n: int = 25 * 252) -> PriceSeries:
 
 def _patch_analyze(monkeypatch, prices: PriceSeries) -> None:
     def fake(ticker: str):
-        return SimpleNamespace(identity=SimpleNamespace(ticker=ticker.upper())), prices
+        return SimpleNamespace(
+            identity=SimpleNamespace(ticker=ticker.upper(), kind=CompanyKind.INDUSTRIAL)
+        ), prices
 
     monkeypatch.setattr(analysis_service, "analyze_ticker", fake)
 

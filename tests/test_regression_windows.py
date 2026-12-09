@@ -13,7 +13,7 @@ from obole import config
 from obole.data import cache
 from obole.engine import regression as reg
 from obole.engine.summary import regression_window
-from obole.models import PriceSeries
+from obole.models import CompanyKind, PriceSeries
 from obole.services import analysis as analysis_service
 from obole.services import regression_windows as service
 from obole.services import watchlist as watchlist_service
@@ -78,11 +78,13 @@ def _prices(years: float = 25.0, seed: int = 7, n: int | None = None) -> PriceSe
     return PriceSeries(raw=raw, adjusted=raw * 1.02, fetched_at=idx[-1].date())
 
 
-def _patch_analyze(monkeypatch, prices: PriceSeries) -> None:
+def _patch_analyze(
+    monkeypatch, prices: PriceSeries, kind: CompanyKind = CompanyKind.INDUSTRIAL
+) -> None:
     """`analyze_ticker` monkeypatché : le service ne fait aucun réseau."""
 
     def fake(ticker: str):
-        ident = SimpleNamespace(ticker=ticker.upper())
+        ident = SimpleNamespace(ticker=ticker.upper(), kind=kind)
         return SimpleNamespace(identity=ident), prices
 
     monkeypatch.setattr(analysis_service, "analyze_ticker", fake)
@@ -170,6 +172,19 @@ class TestRegressionWindows:
         # Parité avec la fenêtre de confiance de la watchlist (même droit).
         stats = watchlist_service.ref_stats(prices.raw, "2010-01-04")
         assert suivi["z"] == pytest.approx(stats["z"], abs=1e-4)
+
+    def test_reference_par_defaut_financiere_sur_trente_ans(self, monkeypatch, isolated_db):
+        # Même règle que la table du front (`_mkwReferenceStart`) et que
+        # `price_view` (#39) : sans référence persistée, 30 ans pour une financière.
+        prices = _prices(years=35)
+        _patch_analyze(monkeypatch, prices, kind=CompanyKind.FINANCIAL)
+
+        ref = service.regression_windows("fake")["windows"][0]
+        attendu = regression_window(_clean(prices.raw), config.REGRESSION_YEARS_FINANCIAL)
+
+        assert ref["ref_source"] == "default"
+        assert ref["start"] == attendu.index[0].date().isoformat()
+        assert ref["n_points"] == len(attendu)
 
     def test_serie_de_trois_ans_les_fenetres_longues_prennent_tout(self, monkeypatch, isolated_db):
         prices = _prices(years=3)
