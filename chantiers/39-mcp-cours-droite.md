@@ -115,7 +115,7 @@ la fenêtre demandée. L'IA peut décrire le graphe héro sans le voir.
 - Doc : puce #39 dans `aidd_docs/memory/api.md` §MCP.
 
 **Portes (toutes vertes) :** `ruff check`, `ruff format --check`, `mypy` (périmètre
-`CLAUDE.md`), `pytest -m "not network"` (1402 passed, 1 skipped).
+`CLAUDE.md`), `pytest -m "not network"`.
 
 **Preuve réelle :** `price_chart("RI.PA", regression="reference")` sur le cache
 réel → fenêtre persistée depuis 2003-04-28, `z = -2.755`, payload 11 092 octets
