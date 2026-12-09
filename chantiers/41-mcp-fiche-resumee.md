@@ -93,8 +93,8 @@ historiques de `regression` restent ; `fundamentals.manual_entries` n'est omis q
 **Mesure réelle (`RI.PA`, `view="summary"`)** : `market` renseigné sur les cinq
 multiples (`p_fcf.now` 15,40 / centile 7,6 ; `div_yield` centile 92,3), `risk_now`
 égal à `chart.risk.now` du `full`, `regression.raw.line_now` 181,83 (bandes
-248,63 / 132,98), payload summary **23 842 octets** (`len(json.dumps(payload))`,
-séparateurs par défaut) — plafond 35 000.
+248,63 / 132,98), payload summary **≈ 23,8 Ko** (`len(json.dumps(payload))`,
+`ensure_ascii=False`) — plafond 35 000.
 
 **Tests.** `tests/test_serialize_market.py` (sans réseau) et un cas MCP de bout en
 bout dans `tests/test_mcp_tools.py` ; la parité outil ↔ API en `summary` écarte

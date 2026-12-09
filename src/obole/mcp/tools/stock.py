@@ -45,11 +45,20 @@ def get_stock_analysis(ticker: str, view: Literal["summary", "full"] = "summary"
 
         Trois blocs portent la lecture « investisseur » sans série temporelle :
 
-        - `market` : pour chaque multiple disponible (`p_fcf`, `p_s`, `p_b`,
-          `div_yield`, `sh_yield`), `{now, median_10y, min_10y, max_10y,
-          percentile_10y, as_of}` sur les 10 dernières années — `percentile_10y`
-          est la part des valeurs de la fenêtre ≤ la valeur actuelle (0-100),
-          un fait, pas un verdict. Une série absente n'a pas de clé.
+        - `market` : pour chaque série disponible (`p_fcf`, `p_s`, `p_b` en
+          multiples, `div_yield`, `sh_yield` en %), `now`, `median_10y`,
+          `min_10y`, `max_10y`, `percentile_10y`, `as_of` sur les 10 dernières
+          années. `percentile_10y` est la part des valeurs de la fenêtre ≤ la
+          valeur actuelle (0-100), un fait, pas un verdict. `now` est au **cours
+          du jour** ; `as_of` en donne la date (antérieure au dernier cours si la
+          série a un trou). Le sens du centile dépend de la clé : haut = cher pour
+          `p_fcf`/`p_s`/`p_b`, haut = rendement élevé (bon marché) pour
+          `div_yield`/`sh_yield`. `sh_yield` = dividende + rachats (égal à
+          `div_yield` quand il n'y a pas de rachats). Les valeurs brutes `p_*` ne
+          sont **pas comparables entre elles** ; seuls les centiles le sont. Une
+          série absente n'a pas de clé. Ne pas confondre `market` (cours du jour)
+          avec les multiples de la carte de synthèse (exercice comptable), ni avec
+          le prix juste de référence.
         - `risk_now` : instantané « du jour » de la section Risque (les sept
           scalaires de `chart.risk.now`) — chute depuis le plus haut, volatilité
           et son centile, 12-1 du titre et du CAC 40 (champs `bench_*` à `null`
@@ -58,7 +67,9 @@ def get_stock_analysis(ticker: str, view: Literal["summary", "full"] = "summary"
           (performance, dividendes réinvestis), chacun `{a, b, sigma, start,
           end, n_points, line_now, plus1, minus1, plus2, minus2, slope_pct}` —
           `line_now` est la droite au dernier cours, les bandes `±1σ`/`±2σ` ses
-          enveloppes `line_now·e^{±kσ}`. Les clés historiques
+          enveloppes `line_now·e^{±kσ}`. `regression.raw` est la droite d'Obole
+          sur tout l'historique : elle ne coïncide pas avec le « prix juste » de
+          la synthèse (fenêtre de référence). Les clés historiques
           (`perf_annual_raw`, `start`, `end`, `n_points`) restent.
 
     Raises:

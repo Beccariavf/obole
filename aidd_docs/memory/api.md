@@ -85,7 +85,9 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `percentile_10y` et `as_of`, calculées sur les séries **pleine résolution**
   (`config.MARKET_STATS_YEARS` = 10 ans ; `percentile_10y` = part des valeurs de
   la fenêtre ≤ la valeur actuelle, 0-100) ; une série absente n'a pas de clé, un
-  `NaN`/`inf` est ignoré. `risk_now` est l'instantané `chart.risk.now` (mêmes sept
+  `NaN`/`inf` est ignoré. Les `p_*` sont des multiples, `div_yield`/`sh_yield` des
+  pourcentages ; un centile haut signifie « cher » pour les premiers et « rendement
+  élevé » pour les seconds ; `now` est au cours du jour, `as_of` en donne la date. `risk_now` est l'instantané `chart.risk.now` (mêmes sept
   scalaires, un seul chemin de calcul, benchmark indisponible → `bench_*` à
   `null`). `regression` ajoute `raw` (valorisation, cours bruts) et `adjusted`
   (performance, dividendes réinvestis), chacun portant `a`, `b`, `sigma`, `start`,
