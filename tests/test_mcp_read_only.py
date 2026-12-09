@@ -46,6 +46,7 @@ TOOL_MODULES = (
     "imports",
     "watchlist",
     "changes",
+    "events",
 )
 
 
@@ -91,6 +92,8 @@ async def test_nominal_exposes_write_tools():
         "create_index",
         "add_to_watchlist",
         "remove_from_watchlist",
+        "add_event",
+        "delete_event",
     } <= names
 
 
@@ -127,9 +130,15 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "rank_watchlist",
         "get_changes_since",
         "review_thesis",
+        "list_events",
     } <= names
-    assert "get_changes_since" not in tools_pkg.WRITE_TOOLS
-    assert "review_thesis" not in tools_pkg.WRITE_TOOLS
+    for read_tool in (
+        "get_changes_since",
+        "review_thesis",
+        "list_events",
+    ):
+        assert read_tool not in tools_pkg.WRITE_TOOLS
+    assert {"add_event", "delete_event"} <= tools_pkg.WRITE_TOOLS
 
 
 def test_write_tools_covers_every_writing_verb():

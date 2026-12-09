@@ -29,6 +29,7 @@ from obole.data.backup import snapshot_before_write
 from obole.mcp.tools import (
     changes,
     checkpoints,
+    events,
     imports,
     indices,
     portfolio,
@@ -74,6 +75,9 @@ WRITE_TOOLS = frozenset(
         # le prix juste ne sont PAS des outils MCP (jugements humains).
         "add_to_watchlist",
         "remove_from_watchlist",
+        # Événements (#43) : annotations datées. L'édition reste au front.
+        "add_event",
+        "delete_event",
     }
 )
 
@@ -162,3 +166,4 @@ def register(server) -> None:
     imports.register(target)
     watchlist.register(target)
     changes.register(target)
+    events.register(target)
