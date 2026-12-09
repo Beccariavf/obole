@@ -1,16 +1,27 @@
-"""Tests du moteur de mesure entre deux dates (#42) — purs, sans I/O.
+"""Tests de la mesure entre deux dates (#42) — moteur pur et cas d'usage.
 
-Sans réseau ni base réelle : les prix sont fabriqués en mémoire. On couvre
-variation, CAGR masqué sous un an, pire repli pic→creux, hausse de retour,
-ancrage des bornes sur les séances et erreurs.
+Sans réseau ni base réelle : les prix sont fabriqués en mémoire et le cache de
+référence est neutralisé. Deux familles :
+
+- **moteur** : variation, CAGR masqué sous un an, pire repli pic→creux, hausse
+  de retour, ancrage des bornes sur les séances, erreurs ;
+- **service** : choix de série, `end` par défaut, positions σ sur les cours
+  bruts de la fenêtre de référence (y compris extrapolation), erreurs lisibles.
 """
 
 from __future__ import annotations
 
+from datetime import date
+
+import numpy as np
 import pandas as pd
 import pytest
 
+from obole.data import yahoo
 from obole.engine import measure as measure_engine
+from obole.models import PriceSeries
+from obole.services import analysis as analysis_service
+from obole.services import measure as measure_service
 
 
 def _series(values: list[float], start: str = "2020-01-01") -> pd.Series:
@@ -94,3 +105,112 @@ class TestMeasureEngine:
         empty = pd.Series(dtype=float)
         with pytest.raises(ValueError, match="Moins de deux séances"):
             measure_engine.measure(empty, "2020-01-01", "2020-01-10")
+
+
+def _raw_series() -> pd.Series:
+    """Cours bruts déterministes sur ~24 ans, avec une oscillation réelle."""
+    index = pd.bdate_range("2002-01-01", "2026-01-01")
+    years = np.array([(d - index[0]).days / 365.25 for d in index])
+    values = 100.0 * np.exp(0.05 * years) * (1.0 + 0.15 * np.sin(2 * np.pi * years))
+    return pd.Series(values, index=index)
+
+
+def _prices() -> PriceSeries:
+    raw = _raw_series()
+    adjusted = raw**1.1  # croissance différente : distingue bien les deux séries
+    return PriceSeries(raw=raw, adjusted=adjusted, fetched_at=date(2026, 1, 1))
+
+
+@pytest.fixture
+def prices(monkeypatch):
+    """Prix en mémoire et aucune référence persistée (fenêtre par défaut 20 ans)."""
+    data = _prices()
+    monkeypatch.setattr(measure_service.yahoo, "fetch_prices", lambda ticker: data)
+    monkeypatch.setattr(analysis_service.cache, "get_ticker_ref", lambda ticker: None)
+    return data
+
+
+class TestMeasureService:
+    def test_end_par_defaut_derniere_seance(self, prices):
+        result = measure_service.measure_between("RI.PA", "2020-01-02")
+        assert result["requested"]["end"] is None
+        assert result["end"] == prices.adjusted.index[-1].date().isoformat()
+        assert result["ticker"] == "RI.PA"
+        assert result["series"] == "adjusted"
+
+    def test_series_brute_mesure_le_cours_brut(self, prices):
+        result = measure_service.measure_between("RI.PA", "2020-01-02", "2021-01-04", series="raw")
+        assert result["series"] == "raw"
+        assert result["start_price"] == pytest.approx(round(float(prices.raw.loc["2020-01-02"]), 4))
+        adjusted = measure_service.measure_between(
+            "RI.PA", "2020-01-02", "2021-01-04", series="adjusted"
+        )
+        assert result["change_pct"] != adjusted["change_pct"]
+
+    def test_positions_sigma_dans_la_fenetre(self, prices):
+        result = measure_service.measure_between("RI.PA", "2010-01-04", "2020-01-02")
+        assert isinstance(result["z_start"], float)
+        assert isinstance(result["z_end"], float)
+        assert result["z_note"] is None
+
+    def test_series_a_fuseau_horaire(self, monkeypatch):
+        # Les prix réels portent un fuseau (Europe/Paris) : l'ancrage au jour
+        # près ne doit pas lever de comparaison naïf / tz-aware.
+        data = _prices()
+        raw = data.raw.copy()
+        raw.index = raw.index.tz_localize("Europe/Paris")
+        adjusted = data.adjusted.copy()
+        adjusted.index = adjusted.index.tz_localize("Europe/Paris")
+        tz_prices = PriceSeries(raw=raw, adjusted=adjusted, fetched_at=date(2026, 1, 1))
+        monkeypatch.setattr(measure_service.yahoo, "fetch_prices", lambda ticker: tz_prices)
+        monkeypatch.setattr(analysis_service.cache, "get_ticker_ref", lambda ticker: None)
+
+        result = measure_service.measure_between("RI.PA", "2010-01-04", "2020-01-02")
+        assert isinstance(result["z_start"], float)
+        assert result["start"] == "2010-01-04"
+        assert result["end"] == "2020-01-02"
+
+    def test_position_sigma_extrapolee_avant_la_fenetre(self, prices):
+        # Fenêtre par défaut : 20 ans avant 2026 -> début 2006, borne en 2002.
+        result = measure_service.measure_between("RI.PA", "2002-06-03", "2005-01-03")
+        assert isinstance(result["z_start"], float)
+        assert result["z_note"] is not None
+        assert "extrapol" in result["z_note"]
+
+    def test_date_mal_formee(self, prices):
+        with pytest.raises(ValueError, match="invalide"):
+            measure_service.measure_between("RI.PA", "2020-13-01")
+
+    def test_date_de_fin_mal_formee(self, prices):
+        with pytest.raises(ValueError, match="invalide"):
+            measure_service.measure_between("RI.PA", "2020-01-02", "pas une date")
+
+    def test_série_inconnue(self, prices):
+        with pytest.raises(ValueError, match="Série inconnue"):
+            measure_service.measure_between("RI.PA", "2020-01-02", series="total")
+
+    def test_start_apres_end(self, prices):
+        with pytest.raises(ValueError, match="précéder"):
+            measure_service.measure_between("RI.PA", "2020-01-03", "2020-01-02")
+
+    def test_intervalle_vide(self, prices):
+        with pytest.raises(ValueError, match="Moins de deux séances"):
+            measure_service.measure_between("RI.PA", "2020-01-04", "2020-01-05")
+
+    def test_ticker_introuvable(self, monkeypatch):
+        def _raise(ticker: str):
+            raise yahoo.TickerNotFound(ticker)
+
+        monkeypatch.setattr(measure_service.yahoo, "fetch_prices", _raise)
+        with pytest.raises(yahoo.TickerNotFound):
+            measure_service.measure_between("NOPE", "2020-01-02")
+
+
+class TestEnginePurity:
+    def test_no_io_imports(self):
+        import inspect
+
+        src = inspect.getsource(measure_engine)
+        assert "from obole.data" not in src
+        assert "from obole.services" not in src
+        assert "import obole.data" not in src
