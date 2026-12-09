@@ -1,6 +1,6 @@
 # #40 — MCP : droite sur plusieurs fenêtres (table Markovitz serveur)
 
-> **Statut :** à faire · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** en revue · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/mcp-regression-fenetres` · **Taille :** ~1 session
 > **Fiche parente :** série « MCP investisseur » (#39 → #45)
 
@@ -55,16 +55,16 @@ la fenêtre de référence.
 
 ## 5. Critères d'acceptation
 
-- [ ] Test engine : `r_squared` = 1 sur une exponentielle pure, proche de 0 sur un bruit blanc
+- [x] Test engine : `r_squared` = 1 sur une exponentielle pure, proche de 0 sur un bruit blanc
   autour d'une constante ; coïncide avec `numpy.corrcoef(t, ln p)²`.
-- [ ] Test service : sur une série synthétique de 25 ans, six lignes dans l'ordre Réf., 1A, 5A,
+- [x] Test service : sur une série synthétique de 25 ans, six lignes dans l'ordre Réf., 1A, 5A,
   10A, 20A, MAX ; `MAX.start` = premier point ; `1A.start` ≥ dernier point − 1 an ; z de chaque
   ligne = `distance_sigma(fit_log_regression(fenêtre), dernier cours)`.
-- [ ] Série de 3 ans : `10A`, `20A` valent le même début que MAX (règle `regression_window` :
-  historique plus court = série entière) ; série de 30 points : lignes en `error`.
-- [ ] Test in-memory `Client(server)` : outil listé, payload < 5 Ko.
-- [ ] Portes `coding-assertions.md` « Before commit » vertes.
-- [ ] Preuve réelle sur `RI.PA` : la ligne `Réf.` en `raw` donne le même `z` que
+- [x] Série de 3 ans : `10A`, `20A` valent le même début que MAX (règle `regression_window` :
+  historique plus court = série entière) ; série courte (29 points) : lignes en `error`.
+- [x] Test in-memory `Client(server)` : outil listé, payload < 5 Ko.
+- [x] Portes `coding-assertions.md` « Before commit » vertes.
+- [x] Preuve réelle sur `RI.PA` : la ligne `Réf.` en `raw` donne le même `z` que
   `watch.ref_stats.z` de `/api/stock/RI.PA` (à 0.05 près).
 
 ## 6. Invariants préservés
@@ -102,6 +102,15 @@ la fenêtre de référence.
   `REGRESSION_MIN_POINTS` vaut 30 et `fit_log_regression` n'échoue qu'en dessous :
   une série de **30 points exactement reste calculée**. Le test couvre donc 29
   points (erreur) et 30 points (calculée) pour verrouiller la borne réelle.
+  En deçà du minimum **global**, `analyze_ticker` lève avant toute ligne : l'outil
+  renvoie alors `ToolError` (« historique trop court »), pas six lignes vides.
+  Le cas « fenêtre trop courte sur historique global suffisant » (3 ans pour 10A/20A)
+  rend bien des lignes `error`.
+
+- **Robustesse (revue).** `z` vaut `None` sur une série parfaitement plate
+  (`σ = 0`) au lieu de diviser par zéro ; `r_squared` tolère le bruit de flottant
+  sur `SS_tot`. L'outil est verrouillé en lecture seule par `test_mcp_read_only.py`
+  (module `regression` + nom de l'outil).
 
 - **Preuve réelle (RI.PA, série `raw`).** Ligne `Réf.` : `start = 2003-04-28`,
   `n_points = 6057`, `z = −2.7553` ; `watch.ref_stats.z` de `/api/stock/RI.PA`

@@ -54,7 +54,7 @@ class TestRSquared:
         assert reg.r_squared(s, r) == pytest.approx(attendu, abs=1e-10)
 
     def test_serie_constante_vaut_zero(self):
-        idx = pd.date_range("2000-01-03", periods=40, freq="B")
+        idx = pd.date_range("2000-01-03", periods=31, freq="B")
         s = pd.Series(np.full(len(idx), 42.0), index=idx)
         assert reg.r_squared(s, reg.fit_log_regression(s)) == 0.0
 
@@ -230,6 +230,18 @@ class TestRegressionWindows:
 
         assert out["series"] == "adjusted"
         assert out["last"]["close"] == pytest.approx(float(prices.adjusted.iloc[-1]))
+
+    def test_serie_plate_laisse_z_indefini(self, monkeypatch, isolated_db):
+        """Série parfaitement plate : σ = 0, z vaut None au lieu de diviser par zéro."""
+        base = _prices(n=60)
+        flat = pd.Series(42.0, index=base.raw.index)
+        prices = PriceSeries(raw=flat, adjusted=flat, fetched_at=base.fetched_at)
+        _patch_analyze(monkeypatch, prices)
+
+        rows = service.regression_windows("fake")["windows"]
+
+        assert all(row.get("error") is None for row in rows)
+        assert all(row["z"] is None for row in rows)
 
     def test_serie_inconnue_rejetee(self, monkeypatch, isolated_db):
         _patch_analyze(monkeypatch, _prices())

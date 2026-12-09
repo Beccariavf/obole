@@ -31,6 +31,9 @@ from obole.services.serialize import _moving_average
 
 # Séries acceptées : brut (valorisation) et ajusté (dividendes réinvestis).
 SERIES = ("raw", "adjusted")
+# En deçà, σ n'est que du bruit de flottant (série parfaitement plate) : z n'est
+# pas défini, on renvoie None plutôt qu'un rapport démesuré.
+_MIN_SIGMA = 1e-12
 
 
 def _clean(window: pd.Series) -> pd.Series:
@@ -91,10 +94,13 @@ def _measure(window: pd.Series, label: str, years: int | None, ref_source: str |
     regression = reg.fit_log_regression(window)
     price = float(window.iloc[-1])
     r2 = reg.r_squared(window, regression)
+    # `sigma = 0` (série parfaitement plate) rendrait z indéfini : le front renvoie
+    # déjà `null`, on suit la même règle au lieu de diviser par zéro.
+    z = reg.distance_sigma(regression, price) if regression.sigma > _MIN_SIGMA else None
     row.update(
         {
             "sigma_pct": _round((math.exp(regression.sigma) - 1) * 100),
-            "z": _round(reg.distance_sigma(regression, price)),
+            "z": _round(z),
             "slope_pct": _round(regression.perf_annual * 100),
             "line_now": _round(regression.fitted_now),
             "potential_5y_pct": _round(
