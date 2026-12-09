@@ -246,15 +246,11 @@ def _definition(index_id: int) -> dict:
 
 
 def _normalize_tickers(tickers: list[str]) -> list[str]:
-    """Normalise (majuscules, espaces retirés) et dédoublonne en gardant l'ordre."""
-    out: list[str] = []
-    seen: set[str] = set()
-    for raw in tickers:
-        code = (raw or "").strip().upper()
-        if code and code not in seen:
-            seen.add(code)
-            out.append(code)
-    return out
+    """Normalise et dédoublonne via la règle unique de `services/indices`."""
+    try:
+        return indices_service.normalize_tickers(tickers)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
 
 
 def _rewrite(definition: dict, members: list[str]) -> None:

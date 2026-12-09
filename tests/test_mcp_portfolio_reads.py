@@ -38,9 +38,15 @@ def isolated_db(monkeypatch):
     monkeypatch.setattr(config, "CACHE_DB", tempfile.mktemp(suffix=".sqlite"))
 
 
-def _series(base: float, drift: float, seed: int) -> PriceSeries:
+def _series(
+    base: float,
+    drift: float,
+    seed: int,
+    start: str = "2021-01-04",
+    periods: int = 800,
+) -> PriceSeries:
     rng = np.random.default_rng(seed)
-    idx = pd.bdate_range("2021-01-04", periods=800)
+    idx = pd.bdate_range(start, periods=periods)
     raw = pd.Series(
         base * np.exp(np.arange(len(idx)) * drift + np.cumsum(rng.normal(0, 0.004, len(idx)))),
         index=idx,
@@ -52,6 +58,8 @@ UNIVERSE = {
     "RI.PA": _series(100.0, 0.0004, 1),
     "AI.PA": _series(150.0, 0.0003, 2),
     "CW8.PA": _series(400.0, 0.0002, 3),
+    # Benchmark plus court et plus récent : force l'ancrage commun des courbes.
+    "SHORT.PA": _series(400.0, 0.0002, 4, start="2021-09-01", periods=400),
 }
 
 
@@ -215,13 +223,67 @@ class TestHoldingPerformanceTool:
         assert summary["benchmark_perf_pct"] is not None
         assert summary["cagr_pct"] is not None  # 800 séances > 1 an
         assert payload["chart"] == {
-            "dates": {"omitted": True, "length": len(api_payload["chart"]["dates"])},
-            "price_adj": {"omitted": True, "length": len(api_payload["chart"]["price_adj"])},
+            "omitted": True,
+            "length": len(api_payload["chart"]["dates"]),
         }
         assert payload["benchmark_curve"] == {
             "omitted": True,
             "length": len(api_payload["benchmark_curve"]),
         }
+
+    @pytest.mark.anyio
+    async def test_summary_ancre_les_deux_series_au_premier_point_commun(self):
+        """Benchmark plus récent : les deux perfs partent du premier point commun."""
+        from fastapi.testclient import TestClient
+
+        client = TestClient(app)
+        with _offline():
+            api_payload = client.get(
+                "/api/portfolio/security?ticker=RI.PA&benchmark=SHORT.PA"
+            ).json()
+            payload = await _call(
+                "get_holding_performance", {"ticker": "RI.PA", "benchmark": "SHORT.PA"}
+            )
+
+        prices = api_payload["chart"]["price_adj"]
+        bench = api_payload["benchmark_curve"]
+        anchor = next(
+            i
+            for i, (price, bench_value) in enumerate(zip(prices, bench, strict=False))
+            if price is not None and bench_value is not None
+        )
+        assert anchor > 0  # le benchmark démarre après le titre
+        summary = payload["summary"]
+        assert summary["start_date"] == api_payload["chart"]["dates"][anchor]
+        assert summary["perf_pct"] == pytest.approx(
+            round((prices[-1] / prices[anchor] - 1.0) * 100.0, 2)
+        )
+        assert summary["benchmark_perf_pct"] == pytest.approx(
+            round((bench[-1] / bench[anchor] - 1.0) * 100.0, 2)
+        )
+
+    def test_summary_omet_la_courbe_meme_courte(self, monkeypatch):
+        """Même sous 400 points, la courbe n'est servie qu'en `full` (4.3)."""
+        from obole.mcp.tools import portfolio as portfolio_tool
+
+        detail = {
+            "ticker": "RI.PA",
+            "benchmark": {"ticker": "CW8.PA", "label": "Monde"},
+            "chart": {
+                "dates": ["2024-01-02", "2024-01-03", "2024-01-04"],
+                "price_adj": [1.0, 1.1, 1.2],
+            },
+            "benchmark_curve": [1.0, 1.0, 1.0],
+        }
+        monkeypatch.setattr(
+            portfolio_tool.portfolio_service, "security_detail", lambda *a, **k: detail
+        )
+        out = portfolio_tool.get_holding_performance("RI.PA")
+
+        assert out["chart"] == {"omitted": True, "length": 3}
+        assert out["benchmark_curve"] == {"omitted": True, "length": 3}
+        assert out["summary"]["perf_pct"] == 20.0
+        assert out["summary"]["cagr_pct"] is None  # moins d'un an
 
     @pytest.mark.anyio
     async def test_ticker_vide_erreur(self):

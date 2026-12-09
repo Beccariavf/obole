@@ -1,6 +1,6 @@
 # #44 — MCP : performance du portefeuille et gestion fine des indices
 
-> **Statut :** à faire · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/mcp-portefeuille-indices` · **Taille :** ~1 session
 > **Fiche parente :** série « MCP investisseur » (#39 → #45)
 
@@ -52,14 +52,14 @@ titre d'un indice sans réécrire sa composition.
 
 ## 5. Critères d'acceptation
 
-- [ ] Tests sur base jetable avec un compte et deux transactions (fixtures existantes de
+- [x] Tests sur base jetable avec un compte et deux transactions (fixtures existantes de
   `tests/test_mcp_tools.py` ou équivalent) : performance et dividendes renvoient les mêmes clés que
   les routes ; `summary` ne contient aucune liste de plus de 400 éléments.
-- [ ] `add_tickers_to_index` conserve les membres existants ; `remove_tickers_from_index` refuse
+- [x] `add_tickers_to_index` conserve les membres existants ; `remove_tickers_from_index` refuse
   de vider l'indice.
-- [ ] `test_mcp_read_only.py` à jour (deux nouveaux outils d'écriture masqués).
-- [ ] Aucun appel réseau dans les tests (benchmark monkeypatché).
-- [ ] Portes « Before commit » vertes.
+- [x] `test_mcp_read_only.py` à jour (deux nouveaux outils d'écriture masqués).
+- [x] Aucun appel réseau dans les tests (benchmark monkeypatché).
+- [x] Portes « Before commit » vertes.
 
 ## 6. Invariants préservés
 
@@ -84,11 +84,14 @@ _Terminé — PR en brouillon ouverte._
   `config.MCP_SUMMARY_MAX_LIST` (400) éléments en `view="summary"`
   (`_shared.compact_long_lists`).
 - **Tests** : `tests/test_mcp_portfolio_reads.py` (parité `full` avec les routes,
-  résumé sans liste longue, CAGR, ticker vide/introuvable) et
-  `tests/test_mcp_index_members.py` (membres conservés, casse normalisée, retrait
-  absent refusé, indice non vidable). `tests/test_mcp_read_only.py` couvre les
-  deux nouveaux outils d'écriture. Aucun réseau : prix/benchmark monkeypatchés,
-  base temporaire.
+  résumé sans liste longue, ancrage commun titre/benchmark, CAGR, ticker
+  vide/introuvable) et `tests/test_mcp_index_members.py` (membres conservés,
+  casse normalisée, retrait absent refusé, indice non vidable).
+  `tests/test_mcp_read_only.py` couvre les deux nouveaux outils d'écriture. Aucun
+  réseau : prix/benchmark monkeypatchés, base temporaire.
+- **Règle unique** : la normalisation des tickers vit dans
+  `data/indices.normalize_tickers`, réexposée par `services/indices` et consommée
+  par l'outil MCP (pas de copie locale).
 - **Preuve réelle** : lecture sur la base réelle — `get_portfolio_performance`
   41 643 octets, `get_portfolio_dividends` 9 855 octets (aucun montant exposé).
   Sur une copie de base : indice 41 ajouté puis retiré `ZZ44.PA`, composition

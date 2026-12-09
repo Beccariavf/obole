@@ -101,6 +101,16 @@ def delete_index(index_id: object) -> None:
     indices.delete_index(iid)
 
 
+def normalize_tickers(tickers: object) -> list[str]:
+    """Normalise une liste de tickers (casse, espaces, doublons), sans minimum.
+
+    Règle **unique** de `data/indices.normalize_tickers`, exposée aux transports
+    qui doivent comparer des membres avant de réécrire la définition (#44).
+    Lève `ValueError` si l'entrée n'est pas une liste de chaînes.
+    """
+    return indices.normalize_tickers(_as_tickers(tickers))
+
+
 def purge_index_series(index_id: int) -> None:
     """Purge UNIQUEMENT la série chaînée cachée d'un indice (pas ses membres).
 

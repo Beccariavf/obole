@@ -621,9 +621,11 @@ def get_holding_performance(
     """Performance cumulée d'un titre face au benchmark (modale Performance, #17.4).
 
     En `view="summary"` (défaut), renvoie un **résumé chiffré** : performance
-    cumulée finale du titre et du benchmark, dates de début/fin et CAGR du titre
+    cumulée finale du titre et du benchmark (mesurées depuis le premier point
+    commun aux deux séries, comme la page), dates de début/fin et CAGR du titre
     (seulement si l'historique couvre au moins un an). La courbe jour par jour
-    n'est présente qu'en `view="full"` (ou remplacée par son marqueur `omitted`).
+    n'est présente qu'en `view="full"` : en `summary`, `chart` et
+    `benchmark_curve` sont remplacés par `{"omitted": true, "length": n}`.
 
     Args:
         ticker: code du titre (obligatoire, ex. `RI.PA`).
@@ -634,8 +636,8 @@ def get_holding_performance(
 
     Returns:
         En `summary`, un dict `ticker`, `benchmark`, `summary` (`start_date`,
-        `end_date`, `perf_pct`, `benchmark_perf_pct`, `cagr_pct`) et les listes
-        longues remplacées par leur marqueur. En `full`, le payload de
+        `end_date`, `perf_pct`, `benchmark_perf_pct`, `cagr_pct`) et les deux
+        séries remplacées par leur marqueur. En `full`, le payload de
         `GET /api/portfolio/security` (`chart`, `benchmark_curve`).
 
     Raises:
@@ -655,8 +657,33 @@ def get_holding_performance(
         return payload
     summary = _holding_summary(payload)
     compacted = compact_long_lists(payload)
+    # 4.3 : la courbe n'est servie qu'en `full`, quelle que soit sa longueur
+    # (une série courte resterait sinon dans le résumé, contrairement au contrat).
+    chart = payload.get("chart") or {}
+    compacted["chart"] = {
+        "omitted": True,
+        "length": len(chart.get("dates") or []),
+    }
+    compacted["benchmark_curve"] = {
+        "omitted": True,
+        "length": len(payload.get("benchmark_curve") or []),
+    }
     compacted["summary"] = summary
     return compacted
+
+
+def _common_anchor(prices: list[float | None], bench: list[float | None]) -> int | None:
+    """Premier indice où titre ET benchmark ont une valeur exploitable (> 0).
+
+    La page Performance ancre les deux courbes au premier point commun : partir
+    du premier point de chacune fausserait la comparaison quand le benchmark
+    démarre après le titre (ETF récent, par exemple).
+    """
+    for index, (price, bench_value) in enumerate(zip(prices, bench, strict=False)):
+        if price is not None and bench_value is not None:
+            if float(price) > 0 and float(bench_value) > 0:
+                return index
+    return None
 
 
 def _first_last(values: list[float | None]) -> tuple[float, float] | None:
@@ -678,19 +705,29 @@ def _series_perf_pct(values: list[float | None]) -> float | None:
 def _holding_summary(payload: dict) -> dict:
     """Résumé chiffré d'un détail de titre (à partir du payload sérialisé).
 
-    Calculé AVANT l'élagage des listes : la courbe donne la performance cumulée,
-    puis disparaît du résumé. Le CAGR n'est renvoyé que si l'historique couvre au
-    moins 365 jours (en deçà, une annualisation serait trompeuse).
+    Calculé AVANT l'élagage des listes. Les deux performances partent du premier
+    point commun aux séries (invariant de la page), et le CAGR n'est renvoyé que
+    si l'historique ainsi ancré couvre au moins 365 jours (en deçà, une
+    annualisation serait trompeuse).
     """
     chart = payload.get("chart") or {}
     dates = list(chart.get("dates") or [])
     prices = list(chart.get("price_adj") or [])
     bench_curve = list(payload.get("benchmark_curve") or [])
-    start_date = dates[0] if dates else None
+
+    anchor = _common_anchor(prices, bench_curve)
+    if anchor is None:
+        start_date = dates[0] if dates else None
+        title_series = prices
+        bench_series = bench_curve
+    else:
+        start_date = dates[anchor] if anchor < len(dates) else (dates[0] if dates else None)
+        title_series = prices[anchor:]
+        bench_series = bench_curve[anchor:]
     end_date = dates[-1] if dates else None
 
     cagr_pct = None
-    bounds = _first_last(prices)
+    bounds = _first_last(title_series)
     if bounds is not None and start_date and end_date and bounds[0] > 0:
         days = (dt.date.fromisoformat(end_date) - dt.date.fromisoformat(start_date)).days
         if days >= 365:
@@ -700,30 +737,35 @@ def _holding_summary(payload: dict) -> dict:
     return {
         "start_date": start_date,
         "end_date": end_date,
-        "perf_pct": _series_perf_pct(prices),
-        "benchmark_perf_pct": _series_perf_pct(bench_curve),
+        "perf_pct": _series_perf_pct(title_series),
+        "benchmark_perf_pct": _series_perf_pct(bench_series),
         "cagr_pct": cagr_pct,
     }
 
 
 def _inject_doc_tokens() -> None:
-    """Injecte les périodes/benchmarks du résumé dans la docstring depuis `config`.
+    """Injecte les périodes/benchmarks dans les docstrings depuis `config`.
 
     Motif identique à `screener.py` : les énumérations (périodes admises,
     benchmarks curés) viennent de la **SOURCE UNIQUE** (`config.py`) et non d'un
     littéral en dur qui pourrait dériver silencieusement de la route
-    `GET /api/portfolio/benchmarks`.
+    `GET /api/portfolio/benchmarks`. Appliqué à toutes les docstrings qui
+    portent les jetons — la description lue par l'IA ne doit jamais montrer un
+    `<<…>>` non résolu.
     """
-    doc = get_portfolio_summary.__doc__ or ""
-    get_portfolio_summary.__doc__ = (
-        doc.replace("<<PERIODS>>", ", ".join(f"`{p}`" for p in config.PORTFOLIO_PERIODS))
-        .replace("<<PERIOD_DEFAULT>>", f"`{config.PORTFOLIO_PERIOD_DEFAULT}`")
-        .replace("<<BENCHMARK_DEFAULT>>", f"`{config.PORTFOLIO_BENCHMARK_DEFAULT}`")
-        .replace(
-            "<<BENCHMARKS>>",
-            ", ".join(f"`{b['ticker']}` ({b['label']})" for b in config.PORTFOLIO_BENCHMARKS),
-        )
-    )
+    replacements = {
+        "<<PERIODS>>": ", ".join(f"`{p}`" for p in config.PORTFOLIO_PERIODS),
+        "<<PERIOD_DEFAULT>>": f"`{config.PORTFOLIO_PERIOD_DEFAULT}`",
+        "<<BENCHMARK_DEFAULT>>": f"`{config.PORTFOLIO_BENCHMARK_DEFAULT}`",
+        "<<BENCHMARKS>>": ", ".join(
+            f"`{b['ticker']}` ({b['label']})" for b in config.PORTFOLIO_BENCHMARKS
+        ),
+    }
+    for fn in (get_portfolio_summary, get_portfolio_performance, get_holding_performance):
+        doc = fn.__doc__ or ""
+        for token, value in replacements.items():
+            doc = doc.replace(token, value)
+        fn.__doc__ = doc
 
 
 # Les périodes/benchmarks sont injectés dans la docstring depuis la SOURCE UNIQUE
