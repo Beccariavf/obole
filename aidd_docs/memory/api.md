@@ -144,3 +144,13 @@ de la méthode « droite d'Obole » :
 Les prompts citent les noms d'outils entre backticks ; un test vérifie que
 chacun est réellement enregistré en mode nominal. Un ticker vide, invalide ou
 répété est refusé par une erreur MCP au message lisible.
+
+- MCP (#42) : l'outil de lecture `measure_between(ticker, start, end?, series)`
+  mesure un titre entre deux dates — variation, durée, CAGR (masqué sous un an),
+  pire repli pic→creux avec ses dates, hausse nécessaire pour revenir au départ
+  sur une chute, extrêmes de l'intervalle et positions σ des deux bornes. Les
+  bornes s'ancrent sur les séances ; la performance se lit en total-return
+  (`adjusted`, défaut), la valorisation (`z_start`/`z_end`) toujours sur les
+  cours bruts de la fenêtre de référence — extrapolée et signalée par `z_note`
+  si une borne la précède, ou absente avec une note si la droite est
+  inexploitable. Disponible en mode lecture seule.

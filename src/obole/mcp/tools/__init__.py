@@ -1,6 +1,6 @@
-"""Outils MCP d'Obole — stock, ratio, recherche, indices, screener, thèse,
-portefeuille, suivi, staging d'import, watchlist, journal des changements et
-fenêtres de régression.
+"""Outils MCP d'Obole — stock, ratio, recherche, indices, screener, mesure,
+thèse, portefeuille, suivi, staging d'import, watchlist, journal des changements
+et fenêtres de régression.
 
 Chaque module expose des fonctions **verbe** : leur docstring EST la
 documentation lue par l'IA cliente (`PRD.md` §12.3). Aucune formule ni seuil ici :
@@ -33,6 +33,7 @@ from obole.mcp.tools import (
     checkpoints,
     imports,
     indices,
+    measure,
     portfolio,
     ratio,
     regression,
@@ -145,9 +146,9 @@ def _with_snapshot(fn: Callable[..., Any]) -> Callable[..., Any]:
 def register(server) -> None:
     """Branche les outils sur le serveur MCP (un module par famille).
 
-    Lecture : stock, ratio, search, indices, screener, graphe compact. Écriture
-    pilotée : thèse, portefeuille (MCP-B), points de contrôle suivis et staging
-    d'import (le brouillon est validé par l'utilisateur — aucun outil ne
+    Lecture : stock, ratio, search, indices, screener, graphe compact, mesure.
+    Écriture pilotée : thèse, portefeuille (MCP-B), points de contrôle suivis et
+    staging d'import (le brouillon est validé par l'utilisateur — aucun outil ne
     l'applique).
 
     En mode lecture seule, les outils de `WRITE_TOOLS` ne sont pas enregistrés ;
@@ -162,6 +163,7 @@ def register(server) -> None:
     indices.register(target)
     screener.register(target)
     chart.register(target)
+    measure.register(target)
     thesis.register(target)
     portfolio.register(target)
     checkpoints.register(target)
