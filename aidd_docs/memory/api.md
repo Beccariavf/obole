@@ -60,6 +60,18 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `save_thesis` pour ajouter une section `## Revue du AAAA-MM-JJ` en fin de document).
   L'outil n'écrit rien et reste disponible en mode lecture seule. Sans photo de
   valorisation, le prompt dit « aucun historique » et n'invente aucun chiffre.
+- MCP (#39) : l'outil de lecture `get_price_chart(ticker, years, points,
+  series, regression)` renvoie un graphe compact — cours décimé, droite
+  d'Obole et bandes ±1σ/±2σ, moyennes mobiles et statistiques de la droite —
+  sans les ~200 Ko de `get_stock_analysis(view="full")` et avec la droite que
+  ce dernier n'expose pas. `points` est borné par `config.MCP_CHART_MIN_POINTS`
+  / `MCP_CHART_MAX_POINTS` ; `series` distingue le brut (valorisation) de
+  l'ajusté (performance) ; `regression` choisit la fenêtre d'ajustement
+  (`window`, `reference`, `full`). En `reference` sans référence persistée,
+  une financière ajuste sur **30 ans** (règle non synchronisée) ; la watchlist
+  et le prix juste restent sur `reference_window` (référence persistée, sinon
+  20 ans pour toutes), et `watch.ref_stats` n'est calculé que si une référence
+  est persistée. Lecture seule.
 - `GET /api/stock` expose `watch.ref_stats` (`start`, `end`, `n_points`, `a`, `b`, `sigma`,
   `line`, `z`, `ecart_type_pct`, `trend_gap_pct`, `pente_pct`) : `a`/`b`/`sigma` permettent
   au front de retracer exactement la droite persistée quand la fenêtre affichée est la
