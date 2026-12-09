@@ -7,9 +7,9 @@ garde-fous : `chart` reste strictement identique en `full`, aucune clé
 historique ne disparaît, et les saisies manuelles brutes ne sortent plus en
 `summary`.
 
-Aucune formule n'est recopiée d'une implémentation à l'autre : les attendus
-sont calculés à la main sur des séries construites pour le test, ou comparés
-entre les deux vues d'une même analyse.
+Aucune donnée ne vient du réseau : les attendus sont calculés sur des séries
+construites pour le test, ou obtenus en confrontant les deux vues d'une même
+analyse (`summary` ↔ `full`).
 """
 
 from __future__ import annotations
@@ -59,9 +59,12 @@ def _fundamentals(prices: PriceSeries) -> Fundamentals:
             "p_fcf": _market_series(prices),
             "p_s": _market_series(prices) / 10.0,
             "p_b": _market_series(prices) / 5.0,
-            # Hors bloc `market` (seuls p_fcf/p_s/p_b y entrent) mais présent au
-            # graphe : c'est la clé témoin de la non-régression de `chart`.
+            # Hors bloc `market` (seuls p_fcf/p_s/p_b y entrent) mais présents au
+            # graphe : ce sont les clés témoins de la non-régression de `chart`.
             "per": _market_series(prices) * 2.0,
+            "fcf_ps": _market_series(prices) / 4.0,
+            "sales_ps": _market_series(prices) / 3.0,
+            "book_ps": _market_series(prices) / 6.0,
         },
         dividend_yield=_market_series(prices) / 20.0,
         shareholder_yield=_market_series(prices) / 15.0,
@@ -288,8 +291,10 @@ _CLES_AVANT = {
         "warnings",
     },
     "chart": {
+        "book_ps",
         "dates",
         "div_yield",
+        "fcf_ps",
         "ma_long_adj",
         "ma_long_raw",
         "ma_short_adj",
@@ -301,6 +306,7 @@ _CLES_AVANT = {
         "price_adj",
         "price_raw",
         "risk",
+        "sales_ps",
         "sh_yield",
     },
     "risk": {"drawdown_pct", "now", "vol_pct", "vol_threshold_pct"},
