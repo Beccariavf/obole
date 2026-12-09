@@ -22,6 +22,7 @@ from obole.data import portfolio as portfolio_data
 from obole.data import screener as screener_data
 from obole.data import thesis_assets, yahoo
 from obole.services import checkpoints as checkpoints_service
+from obole.services import events as events_service
 from obole.services import imports as imports_service
 from obole.services import indices as indices_service
 from obole.services import portfolio as portfolio_service
@@ -317,7 +318,7 @@ def get_events(
     Stock / index : `?ref=RI.PA` / `?ref=3`.
     """
     try:
-        return events_data.list_events(kind, _event_ref(kind, ref, a, b))
+        return events_service.list_events(kind, _event_ref(kind, ref, a, b))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
@@ -331,7 +332,7 @@ def post_event(
     Cible du graphe : `?ref=...` (stock/index) ou `?a=...&b=...` (ratio).
     """
     try:
-        event_id = events_data.add_event(
+        event_id = events_service.add_event(
             kind,
             _event_ref(kind, ref, a, b),
             body.get("date"),
@@ -348,10 +349,8 @@ def _event_ref(kind: str, ref: str | None, a: str | None, b: str | None) -> str:
     if kind == "ratio":
         if not a or not b:
             raise ValueError("Ratio : paramètres a et b requis")
-        return f"{a}/{b}"
-    if not ref:
-        raise ValueError(f"Paramètre ref requis pour {kind}")
-    return ref
+        ref = f"{a}/{b}"
+    return events_service.normalize_ref(kind, ref)
 
 
 @app.put("/api/events/{event_id}")
@@ -372,7 +371,7 @@ def put_event(event_id: int, body: dict) -> dict:
 def delete_event(event_id: int) -> dict:
     """Supprime un événement."""
     try:
-        events_data.delete_event(event_id)
+        events_service.delete_event(event_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
     return {"status": "deleted", "id": event_id}

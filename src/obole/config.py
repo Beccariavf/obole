@@ -148,6 +148,13 @@ REGRESSION_YEARS_FINANCIAL = 30
 # via `/api/meta` (`watch.min_ref_points`) pour désactiver une action en amont.
 REGRESSION_MIN_POINTS = 30
 
+# Bornes du nombre de points renvoyés par l'outil MCP `get_price_chart` (#39).
+# Sous 10 points, la droite et les bandes ne sont plus lisibles ; au-delà de 250,
+# le payload redevient lourd pour une IA. Hors bornes -> ValueError, jamais de
+# repli silencieux (une demande aberrante doit être corrigée, pas rabotée).
+MCP_CHART_MIN_POINTS = 10
+MCP_CHART_MAX_POINTS = 250
+
 # --- Table « monde de Markovitz » (#33) --------------------------------------
 # Fenêtres du sélecteur (années ; 0 = maximum). La table est recalculée côté
 # client depuis le cours : ces fenêtres sont la seule constante serveur,
@@ -1263,6 +1270,11 @@ RISK_MOM_SKIP = 21
 RISK_BENCHMARK = "^FCHI"
 # Plage affichée par défaut du graphique de l'onglet Risque (puces 1A…Max).
 RISK_DEFAULT_YEARS = 10
+
+# --- Fiche résumée (#41) : position historique des multiples -----------------
+# Fenêtre glissante des statistiques de marché (médiane, min, max, centile) :
+# 10 ans = un cycle long, sans être dominé par les années les plus anciennes.
+MARKET_STATS_YEARS = 10
 
 # --- Screener : univers français (J1) ---------------------------------------
 # Univers FR de CONFIANCE (CAC 40 + grandes valeurs Euronext Paris, tickers
