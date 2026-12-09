@@ -1271,6 +1271,11 @@ RISK_BENCHMARK = "^FCHI"
 # Plage affichée par défaut du graphique de l'onglet Risque (puces 1A…Max).
 RISK_DEFAULT_YEARS = 10
 
+# --- Fiche résumée (#41) : position historique des multiples -----------------
+# Fenêtre glissante des statistiques de marché (médiane, min, max, centile) :
+# 10 ans = un cycle long, sans être dominé par les années les plus anciennes.
+MARKET_STATS_YEARS = 10
+
 # --- Screener : univers français (J1) ---------------------------------------
 # Univers FR de CONFIANCE (CAC 40 + grandes valeurs Euronext Paris, tickers
 # .PA validés) : sert de base sûre et de fallback quand Yahoo casse. Éditable.
