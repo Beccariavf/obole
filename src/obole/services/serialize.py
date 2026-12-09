@@ -24,6 +24,7 @@ from obole.engine import risk as risk_engine
 from obole.models import (
     BasketAnalysis,
     CompanyKind,
+    Fundamentals,
     PriceSeries,
     RatioAnalysis,
     RegressionResult,
@@ -188,7 +189,7 @@ def _market_stats(series: pd.Series, years: int) -> dict | None:
     }
 
 
-def _market_payload(fundamentals) -> dict:
+def _market_payload(fundamentals: Fundamentals | None) -> dict:
     """Bloc racine `market` : position historique des multiples (#41).
 
     Calculé sur les séries **pleine résolution** déjà produites par
@@ -992,9 +993,10 @@ def _regression_block(regression: RegressionResult) -> dict:
 
     `line_now` = valeur de la droite au dernier cours ; les bandes sont les
     enveloppes usuelles de la méthode, `line_now · e^{±kσ}` (k = 1 puis 2).
-    `a`/`b`/`sigma` restent en pleine précision : le front les réutilise pour
-    retracer exactement la droite. `slope_pct` est la pente annualisée lisible
-    (e^b − 1, en %) — même sens que `perf_annual_raw`, qui reste par compatibilité.
+    `a`/`b`/`sigma` restent en pleine précision : l'IA peut ainsi retracer
+    exactement la droite (le front, lui, ne lit pas ces clés). `slope_pct` est la
+    pente annualisée lisible (e^b − 1, en %) — même sens que `perf_annual_raw`,
+    qui reste par compatibilité.
     """
     line = regression.fitted_now
     return {

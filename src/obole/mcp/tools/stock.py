@@ -78,8 +78,8 @@ def get_stock_analysis(ticker: str, view: Literal["summary", "full"] = "summary"
         analysis,
         prices,
         include_chart=include_chart,
-        # Le benchmark sert aussi le résumé (`risk_now`) : jamais le réseau en
-        # plus, `services/analysis.benchmark_prices` passe par le cache TTL.
+        # Le benchmark sert aussi le résumé (`risk_now`) : un seul appel par
+        # requête, servi par le cache TTL de `services/analysis`.
         benchmark=analysis_service.benchmark_prices(),
     )
     # État watchlist (#25) : même décoration que la route `/api/stock`, pour que

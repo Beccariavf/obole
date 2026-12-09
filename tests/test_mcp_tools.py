@@ -3,8 +3,9 @@
 Deux familles :
 
 - **Parité outil ↔ API** : un outil MCP renvoie le même payload que la route HTTP
-  équivalente — en `view="full"` strictement, ou une fois la clé `chart` retirée
-  en `view="summary"` (défaut). C'est l'invariant central du jalon : le MCP n'est
+  équivalente — en `view="full"` strictement, ou une fois la clé `chart` et les
+  saisies manuelles brutes (`fundamentals.manual_entries`) retirées en
+  `view="summary"` (défaut). C'est l'invariant central du jalon : le MCP n'est
   qu'un autre transport au-dessus des mêmes cas d'usage (`services/`).
 - **Invariants** : délégation (aucune formule dans `mcp/`), erreurs typées
   traduites en `ToolError`, entrée hostile validée.

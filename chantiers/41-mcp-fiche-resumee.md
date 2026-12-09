@@ -10,8 +10,9 @@
 
 ## 1. Contexte
 
-`get_stock_analysis(view="summary")` est la porte d'entrée de l'IA. Mesuré sur `RI.PA` : le
-payload sans `chart` fait ~35 Ko, mais il **perd des informations qui ne vivent que dans `chart`** :
+`get_stock_analysis(view="summary")` est la porte d'entrée de l'IA. Mesuré sur `RI.PA`
+à l'ouverture du chantier : le payload sans `chart` fait ~35 Ko, mais il **perd des
+informations qui ne vivent que dans `chart`** :
 
 - les **multiples de valorisation continus** (`p_fcf`, `p_s`, `p_b`, `div_yield`, `sh_yield`,
   `fcf_ps`, `sales_ps`, `book_ps` : séries de `serialize.chart_payload`, l.236-247) — l'IA ne
@@ -57,14 +58,14 @@ avec bandes du jour.
 
 ## 5. Critères d'acceptation
 
-- [ ] Tests unitaires `serialize` : `market.p_fcf.percentile_10y` correct sur une série
+- [x] Tests unitaires `serialize` : `market.p_fcf.percentile_10y` correct sur une série
   synthétique ; une série absente n'apparaît pas ; `NaN`/`inf` ignorés.
-- [ ] `risk_now` en summary == `chart.risk.now` en full (même analyse).
-- [ ] `regression.raw.line_now` == `fitted_now` de `reg_raw` ; bandes = `line_now·e^{±kσ}`.
-- [ ] Parité route : `/api/stock/<t>` contient toutes les clés d'avant (test de non-régression des
+- [x] `risk_now` en summary == `chart.risk.now` en full (même analyse).
+- [x] `regression.raw.line_now` == `fitted_now` de `reg_raw` ; bandes = `line_now·e^{±kσ}`.
+- [x] Parité route : `/api/stock/<t>` contient toutes les clés d'avant (test de non-régression des
   clés) ; Vitest `cd web-tests && npm test` vert.
-- [ ] Payload summary `RI.PA` ≤ 35 Ko (mesure dans le compte rendu).
-- [ ] Portes `coding-assertions.md` « Before commit » + `pytest -m network` (fiche touchée).
+- [x] Payload summary `RI.PA` ≤ 35 Ko (mesure dans le compte rendu).
+- [x] Portes `coding-assertions.md` « Before commit » + `pytest -m network` (fiche touchée).
 
 ## 6. Invariants préservés
 
@@ -92,11 +93,12 @@ historiques de `regression` restent ; `fundamentals.manual_entries` n'est omis q
 **Mesure réelle (`RI.PA`, `view="summary"`)** : `market` renseigné sur les cinq
 multiples (`p_fcf.now` 15,40 / centile 7,6 ; `div_yield` centile 92,3), `risk_now`
 égal à `chart.risk.now` du `full`, `regression.raw.line_now` 181,83 (bandes
-248,63 / 132,98), payload summary 23 842 octets (plafond 35 000).
+248,63 / 132,98), payload summary **23 842 octets** (`len(json.dumps(payload))`,
+séparateurs par défaut) — plafond 35 000.
 
-**Tests.** `tests/test_serialize_market.py` (17 tests, sans réseau) et un cas MCP
-de bout en bout dans `tests/test_mcp_tools.py` ; la parité outil ↔ API en `summary`
-écarte `chart` **et** `manual_entries`. `chart` garde exactement ses clés en `full`.
+**Tests.** `tests/test_serialize_market.py` (sans réseau) et un cas MCP de bout en
+bout dans `tests/test_mcp_tools.py` ; la parité outil ↔ API en `summary` écarte
+`chart` **et** `manual_entries`. `chart` garde exactement ses clés en `full`.
 
 **Reste à faire.** Rien côté code ; la PR draft attend la revue humaine. Ne pas
 fusionner depuis la session.
