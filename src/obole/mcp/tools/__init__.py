@@ -38,6 +38,7 @@ from obole.mcp.tools import (
     search,
     stock,
     thesis,
+    valuation,
     watchlist,
 )
 
@@ -167,3 +168,4 @@ def register(server) -> None:
     watchlist.register(target)
     changes.register(target)
     events.register(target)
+    valuation.register(target)

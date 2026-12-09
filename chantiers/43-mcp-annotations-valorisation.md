@@ -73,4 +73,16 @@ juste enregistré, et forcer la relecture des données d'un titre.
 
 ## 8. Note de reprise
 
-_(vide — chantier non commencé)_
+J1 et J2 implémentés sur `feat/mcp-annotations`.
+
+- `services/events.py` porte `normalize_ref` (déplacé de `_event_ref`) et la
+  validation date/libellé ; la route `/api/events` y délègue et garde ses 422.
+- Outils ajoutés : `list_events`, `add_event`, `delete_event` (écriture, dans
+  `WRITE_TOOLS`), `get_saved_valuation`, `refresh_ticker` (lecture ; le cache
+  est une donnée dérivée, donc hors `WRITE_TOOLS`).
+- Aucun outil n'écrit `valuation_settings` ni `ticker_refs` : vérifié par un
+  test structurel qui balaie `mcp/`.
+- Preuve réelle sur copie de base : événement stock `RI.PA` créé, listé puis
+  supprimé ; `get_saved_valuation("RI.PA")` → `{"saved": null}` (aucun réglage
+  enregistré) ; `cache.sqlite` du dépôt inchangé (empreinte vérifiée).
+- Portes « Before commit » vertes. Reste : revue indépendante puis PR draft.

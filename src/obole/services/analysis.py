@@ -319,6 +319,20 @@ def _valuation_calc_payload(fundamentals, prices: PriceSeries, ticker: str) -> d
     }
 
 
+def saved_valuation(ticker: str) -> dict | None:
+    """Paramètres de la calculatrice de prix juste enregistrés pour un titre.
+
+    Lecture seule : le prix juste et ses hypothèses sont un **jugement humain**
+    (invariant #25), réglé dans la section Valorisation du front. Renvoie
+    `None` si rien n'a jamais été enregistré. Lève `ValueError` si le ticker
+    est vide.
+    """
+    key = (ticker or "").strip().upper()
+    if not key:
+        raise ValueError("Ticker requis")
+    return cache.get_valuation_settings(key)
+
+
 def benchmark_prices() -> PriceSeries | None:
     """Prix du benchmark de la section Risque (#33), lus via `data/` (cache TTL).
 

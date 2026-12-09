@@ -1,16 +1,23 @@
-"""Tests des outils MCP d'événements (#43) — sans réseau.
+"""Tests des outils MCP d'événements et de valorisation (#43) — sans réseau.
 
-La base est jetable (`config.CACHE_DB` sous `tmp_path`).
+La base est jetable (`config.CACHE_DB` sous `tmp_path`). `yahoo.refresh` et
+`services.analysis.analyze_ticker` sont monkeypatchés : le rafraîchissement est
+testé sans appel réseau.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+from types import SimpleNamespace
+
+import pandas as pd
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from obole import config
 from obole.data import cache
 from obole.mcp.tools import events as events_tools
+from obole.mcp.tools import valuation as valuation_tools
 
 
 @pytest.fixture(autouse=True)
@@ -56,3 +63,67 @@ class TestEventsTools:
     def test_invalid_ratio_ref_raises_tool_error(self):
         with pytest.raises(ToolError, match="ratio"):
             events_tools.list_events("ratio", "CW8.PA")
+
+
+class TestSavedValuationTool:
+    def test_without_setting_returns_null(self):
+        assert valuation_tools.get_saved_valuation("RI.PA") == {"saved": None}
+
+    def test_with_setting_returns_payload(self):
+        payload = {"target_yield": 8.0, "fair_price": 210.5, "growth": 4.0}
+        cache.set_valuation_settings("RI.PA", payload)
+        assert valuation_tools.get_saved_valuation(" ri.pa ") == {"saved": payload}
+
+    def test_empty_ticker_raises_tool_error(self):
+        with pytest.raises(ToolError, match="Ticker requis"):
+            valuation_tools.get_saved_valuation("  ")
+
+
+class TestRefreshTickerTool:
+    def test_purges_cache_then_returns_last_price(self, monkeypatch):
+        calls: list[str] = []
+
+        def fake_refresh(ticker: str) -> None:
+            calls.append(ticker)
+
+        def fake_analyze(ticker: str):
+            identity = SimpleNamespace(ticker=ticker.upper())
+            raw = pd.Series(
+                [123.4],
+                index=pd.DatetimeIndex([pd.Timestamp("2025-02-12")]),
+            )
+            return SimpleNamespace(identity=identity), SimpleNamespace(raw=raw)
+
+        monkeypatch.setattr(valuation_tools.yahoo, "refresh", fake_refresh)
+        monkeypatch.setattr(valuation_tools.analysis_service, "analyze_ticker", fake_analyze)
+
+        result = valuation_tools.refresh_ticker(" ri.pa ")
+
+        assert calls == ["ri.pa"]
+        assert result == {
+            "ticker": "RI.PA",
+            "last_price": 123.4,
+            "last_date": "2025-02-12",
+        }
+
+    def test_empty_ticker_raises_tool_error(self):
+        with pytest.raises(ToolError, match="Ticker requis"):
+            valuation_tools.refresh_ticker("")
+
+    def test_unknown_ticker_raises_tool_error(self, monkeypatch):
+        def fake_refresh(ticker: str) -> None:
+            raise valuation_tools.yahoo.TickerNotFound(ticker)
+
+        monkeypatch.setattr(valuation_tools.yahoo, "refresh", fake_refresh)
+        with pytest.raises(ToolError, match="introuvable"):
+            valuation_tools.refresh_ticker("XXXX")
+
+
+class TestNoValuationOrReferenceWritesInMcp:
+    """Invariant #25 : le MCP ne définit ni le prix juste ni la référence."""
+
+    def test_no_write_helper_called_from_mcp(self):
+        mcp_dir = Path(__file__).resolve().parents[1] / "src" / "obole" / "mcp"
+        sources = "\n".join(p.read_text(encoding="utf-8") for p in mcp_dir.rglob("*.py"))
+        assert "set_valuation_settings" not in sources
+        assert "set_ticker_ref" not in sources

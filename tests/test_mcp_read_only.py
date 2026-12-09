@@ -47,6 +47,7 @@ TOOL_MODULES = (
     "watchlist",
     "changes",
     "events",
+    "valuation",
 )
 
 
@@ -131,11 +132,15 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "get_changes_since",
         "review_thesis",
         "list_events",
+        "get_saved_valuation",
+        "refresh_ticker",
     } <= names
     for read_tool in (
         "get_changes_since",
         "review_thesis",
         "list_events",
+        "get_saved_valuation",
+        "refresh_ticker",
     ):
         assert read_tool not in tools_pkg.WRITE_TOOLS
     assert {"add_event", "delete_event"} <= tools_pkg.WRITE_TOOLS
