@@ -12,7 +12,10 @@ test("section Quantitatif : pastilles de dernière valeur sous les graphes", asy
   const pills = page.locator(".card-pills .pill");
   await expect(pills.first()).toBeVisible();
   expect(await pills.count()).toBeGreaterThan(5);
-  await expect(pills.filter({ hasText: "Marge brute" }).first()).toBeVisible();
+  // Métriques de BILAN seulement : Yahoo ne fournit pas toujours le compte de
+  // résultat d'un titre (RI.PA, décembre 2026 : CA, marges et EBITDA absents
+  // par intermittence). Le test vérifie le rendu, pas la disponibilité de la source.
+  await expect(pills.filter({ hasText: "ROE" }).first()).toBeVisible();
   await expect(pills.filter({ hasText: "ROIC" }).first()).toBeVisible();
 
   // La puce de couverture dit la vérité sur l'axe (une série courte = peu d'années).
@@ -27,10 +30,14 @@ test("section Quantitatif : comparateur multi-métriques en base 100", async ({ 
   await expect(page.locator(".compare-picker")).toBeVisible();
   await expect(page.locator(".compare-chip").first()).toBeVisible();
 
-  // Sélection de 2 métriques -> le graphe est tracé (légende + traces).
+  // Sélection de 2 métriques -> le graphe est tracé (légende + traces). On prend
+  // les deux premières puces proposées plutôt que des noms figés : la liste suit
+  // ce que Yahoo fournit (le compte de résultat de RI.PA manque par moments).
   const cmp = page.locator("#compare-chart");
-  await page.locator(".compare-chip", { hasText: "Chiffre d'affaires" }).click();
-  await page.locator(".compare-chip", { hasText: "Marge nette" }).click();
+  const chips = page.locator(".compare-chip");
+  expect(await chips.count()).toBeGreaterThanOrEqual(2);
+  await chips.nth(0).click();
+  await chips.nth(1).click();
   await expect(cmp).toBeVisible();
   await expect
     .poll(async () => cmp.locator(".legend .legendtext").count(), { timeout: 20_000 })

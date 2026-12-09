@@ -98,3 +98,28 @@ def trend_is_bullish(prices: pd.Series, ma_short: int, ma_long: int) -> bool | N
     if pd.isna(short) or pd.isna(long):
         return None
     return bool(short > long)
+
+
+def r_squared(prices: pd.Series, reg: RegressionResult) -> float:
+    """Coefficient de détermination R² de la droite sur la série fournie.
+
+    `R² = 1 − SS_res / SS_tot`, calculé sur les **log-prix** de `prices` (même
+    axe temps que `fit_log_regression`, même filtre `> 0`). La table Markovitz
+    affiche la **confiance** `1 − R²` : une confiance élevée (R² faible) signifie
+    une droite peu explicative, donc une décote à interpréter avec prudence.
+
+    Une série constante (`SS_tot = 0`, aux erreurs d'arrondi près) ou trop courte
+    renvoie `0.0`.
+    """
+    s = prices.dropna()
+    s = s[s > 0]
+    if len(s) < 2:
+        return 0.0
+    t = _years_axis(s.index)
+    y = np.log(s.to_numpy())
+    resid = y - (reg.a + reg.b * t)
+    ss_res = float(np.sum(resid**2))
+    ss_tot = float(np.sum((y - y.mean()) ** 2))
+    if np.isclose(ss_tot, 0.0):
+        return 0.0
+    return 1.0 - ss_res / ss_tot

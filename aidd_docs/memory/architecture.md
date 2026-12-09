@@ -67,6 +67,9 @@ Les dépendances vont dans **un seul sens** : `web → api → services → engi
   **Valorisation** (#33) : σ de bande, z, pente, MM court/long et confiance `1 − R²`
   sur la fenêtre choisie. Seules les fenêtres du sélecteur viennent du serveur
   (`config.MARKOWITZ_TABLE_WINDOWS`, exposé sous `markowitz` dans `/api/meta`).
+  Depuis #40, un **miroir serveur** (`services/regression_windows.py`, outil MCP
+  `get_regression_windows`) rejoue la même table sur la **pleine résolution** ;
+  le front, lui, reste sur la série décimée — écart assumé et documenté.
 - Le screener écrit en base depuis plusieurs threads : SQLite en WAL avec `busy_timeout`.
 - `spikes/` contient des scripts de calibration jetables, exclus du lint et du format.
 - Les assets statiques sont servis avec un hash de contenu (`/static/x.js?v=<hash>`),

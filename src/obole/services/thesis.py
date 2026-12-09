@@ -107,7 +107,8 @@ def write_thesis(ticker: object) -> dict:
 
     Renvoie `{"prompt": str, "data": dict, "warnings": list[str]}` : le prompt
     structuré, les données de l'analyse (payload identique à `GET /api/stock`,
-    privé de la série de prix `chart` — inutile à une thèse), et les
+    privé de la série de prix `chart` et des saisies manuelles brutes
+    `fundamentals.manual_entries` — inutiles à une thèse), et les
     avertissements de fiabilité.
     """
     if not isinstance(ticker, str):
@@ -182,7 +183,8 @@ def review_thesis(ticker: object) -> dict:
     Renvoie `{"prompt": str, "data": dict, "warnings": list[str]}`. `data` porte
     la thèse (contenu, `updated_at` ISO), les points de contrôle **ouverts**
     (`id`, `label`), le journal du titre (`changes_for_ticker`, ou `None` sans
-    photo) et l'analyse (payload de `write_thesis`, série de prix exclue).
+    photo) et l'analyse (payload de `write_thesis`, série de prix `chart` et
+    saisies manuelles brutes exclues).
     """
     if not isinstance(ticker, str) or not ticker.strip():
         raise ValueError("Ticker requis")
