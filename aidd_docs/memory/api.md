@@ -125,6 +125,21 @@ Les outils vivent dans `mcp/tools/` (leur docstring est la documentation lue par
 l'IA) et suivent les mêmes règles que l'API ; le mode `--read-only` masque les
 outils d'écriture.
 
+Depuis #43, l'IA peut annoter les graphes et lire la valorisation enregistrée :
+
+- `list_events(kind, ref)`, `add_event(kind, ref, date, label, description?)` et
+  `delete_event(event_id)` posent des annotations datées sur un titre, un ratio
+  (`ref="A/B"`, ex. `"CW8.PA/RI.PA"`) ou un indice. La normalisation de la cible
+  vit dans `services/events.py`, partagée avec la route : un événement créé par
+  l'IA apparaît sur le graphe du front. `add_event`/`delete_event` sont des
+  écritures (snapshot de la base, masqués en lecture seule) ;
+- `get_saved_valuation(ticker)` lit le prix juste enregistré
+  (`{"saved": {...}}`, ou `{"saved": null}`) sans jamais l'écrire : le prix juste
+  et la référence restent des jugements humains réglés dans le front ;
+- `refresh_ticker(ticker)` purge le cache du titre puis relit la fiche
+  (`ticker`, `last_price`, `last_date`). Il ne touche qu'à une donnée dérivée
+  (le cache) : il reste disponible en lecture seule et hors `WRITE_TOOLS`.
+
 Depuis #38, trois **prompts** — du texte, aucun appel LLM — exposent les routines
 de la méthode « droite d'Obole » :
 

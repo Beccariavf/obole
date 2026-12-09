@@ -31,6 +31,7 @@ from obole.mcp.tools import (
     changes,
     chart,
     checkpoints,
+    events,
     imports,
     indices,
     measure,
@@ -41,6 +42,7 @@ from obole.mcp.tools import (
     search,
     stock,
     thesis,
+    valuation,
     watchlist,
 )
 
@@ -78,6 +80,9 @@ WRITE_TOOLS = frozenset(
         # le prix juste ne sont PAS des outils MCP (jugements humains).
         "add_to_watchlist",
         "remove_from_watchlist",
+        # Événements (#43) : annotations datées. L'édition reste au front.
+        "add_event",
+        "delete_event",
     }
 )
 
@@ -170,3 +175,5 @@ def register(server) -> None:
     imports.register(target)
     watchlist.register(target)
     changes.register(target)
+    events.register(target)
+    valuation.register(target)
