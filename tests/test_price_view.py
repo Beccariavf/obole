@@ -17,7 +17,7 @@ import pytest
 from obole import config
 from obole.engine import regression as reg
 from obole.engine import summary as summary_mod
-from obole.models import PriceSeries
+from obole.models import CompanyKind, PriceSeries
 from obole.services import price_view
 from obole.services.price_view import price_chart
 
@@ -31,8 +31,10 @@ def _synthetic_prices(years: int = 35, seed: int = 7, b: float = 0.05) -> PriceS
     return PriceSeries(raw=raw, adjusted=raw * 1.03, fetched_at=idx[-1].date())
 
 
-def _fake_analyze(prices: PriceSeries, ticker: str = "FAKE"):
-    identity = SimpleNamespace(ticker=ticker, name="Fake Corp", currency="EUR")
+def _fake_analyze(
+    prices: PriceSeries, ticker: str = "FAKE", kind: CompanyKind = CompanyKind.INDUSTRIAL
+):
+    identity = SimpleNamespace(ticker=ticker, name="Fake Corp", currency="EUR", kind=kind)
     return SimpleNamespace(identity=identity), prices
 
 
@@ -101,22 +103,38 @@ class TestRegression:
             assert point["minus2"] < point["minus1"]
             assert point["plus1"] < point["plus2"]
 
+    def test_r2_independant(self, analyzed):
+        """R² recalculé hors du service (même axe temps, moindres carrés)."""
+        out = price_chart("FAKE", years=10)
+        fit = summary_mod.regression_window(analyzed.raw, 10)
+        t0 = fit.index[0]
+        t = np.array([(d - t0).days / 365.25 for d in fit.index])
+        y = np.log(fit.to_numpy())
+        fitted = np.polyval(np.polyfit(t, y, 1), t)
+        expected = 1 - np.sum((y - fitted) ** 2) / np.sum((y - y.mean()) ** 2)
+        assert out["regression"]["r2"] == pytest.approx(round(float(expected), 4))
+
 
 class TestPoints:
     def test_borne_et_dernier_cours(self, analyzed):
         out = price_chart("FAKE", years=10, points=60)
 
-        assert len(out["points"]) <= 60
+        assert len(out["points"]) == 60
         assert out["points"][-1]["date"] == analyzed.raw.index[-1].strftime("%Y-%m-%d")
         assert out["points"][-1]["close"] == pytest.approx(round(float(analyzed.raw.iloc[-1]), 4))
         assert out["last"]["date"] == out["points"][-1]["date"]
         assert out["last"]["close"] == pytest.approx(round(float(analyzed.raw.iloc[-1]), 4))
 
     def test_borne_respectee_meme_sur_fenetre_courte(self, analyzed):
-        """`_downsample` seul peut dépasser la borne : le service resserre le pas."""
+        """`points` est le nombre RENDU (pas seulement une borne supérieure)."""
         out = price_chart("FAKE", years=1, points=250)
-        assert len(out["points"]) <= 250
+        assert len(out["points"]) == 250
         assert out["points"][-1]["date"] == analyzed.raw.index[-1].strftime("%Y-%m-%d")
+
+    def test_nombre_minimal_de_points(self, analyzed):
+        assert len(price_chart("FAKE", points=config.MCP_CHART_MIN_POINTS)["points"]) == (
+            config.MCP_CHART_MIN_POINTS
+        )
 
     def test_journal_dates_croissantes(self, analyzed):
         dates = [p["date"] for p in price_chart("FAKE", points=60)["points"]]
@@ -167,9 +185,44 @@ class TestFenetres:
         assert out["window"]["start"] == analyzed.raw.index[0].strftime("%Y-%m-%d")
 
     def test_serie_ajustee(self, analyzed, monkeypatch):
+        """L'ajustée ne doit pas être le brut sous un facteur constant.
+
+        Dividendes réinvestis = facteur qui CROÎT avec le temps : une droite
+        ajustée sur le brut par erreur donnerait le même `b`, donc ce test le
+        distingue.
+        """
+        factor = 1.0 + 0.004 * np.arange(len(analyzed.raw))
+        adjusted = analyzed.raw * factor
+        custom = PriceSeries(raw=analyzed.raw, adjusted=adjusted, fetched_at=analyzed.fetched_at)
+        monkeypatch.setattr(
+            price_view.analysis_service,
+            "analyze_ticker",
+            lambda ticker: _fake_analyze(custom, ticker.upper()),
+        )
+
         out = price_chart("FAKE", series="adjusted")
+        raw = price_chart("FAKE", series="raw")
         assert out["series"] == "adjusted"
-        assert out["last"]["close"] == pytest.approx(round(float(analyzed.adjusted.iloc[-1]), 4))
+        assert out["last"]["close"] == pytest.approx(round(float(adjusted.iloc[-1]), 4))
+        assert out["regression"]["b"] != pytest.approx(raw["regression"]["b"])
+
+    def test_reference_financiere_utilise_30_ans(self, analyzed, prices, monkeypatch):
+        """Sans référence persistée, une financière suit la fenêtre 30 ans."""
+        identity = SimpleNamespace(
+            ticker="FAKE",
+            name="Fake Bank",
+            currency="EUR",
+            kind=CompanyKind.FINANCIAL,
+        )
+        monkeypatch.setattr(
+            price_view.analysis_service,
+            "analyze_ticker",
+            lambda ticker: (SimpleNamespace(identity=identity), prices),
+        )
+
+        out = price_chart("FAKE", regression="reference")
+        expected = summary_mod.regression_window(prices.raw, config.REGRESSION_YEARS_FINANCIAL)
+        assert out["regression"]["start"] == expected.index[0].strftime("%Y-%m-%d")
 
 
 class TestParametres:
@@ -196,6 +249,23 @@ class TestParametres:
     def test_ticker_vide(self):
         with pytest.raises(ValueError, match="Ticker requis"):
             price_chart("   ")
+
+
+class TestCasLimites:
+    def test_serie_plate_z_et_r2_none(self, monkeypatch, no_db):
+        """Une série constante ne produit ni z « spectaculaire » ni R² négatif."""
+        idx = pd.bdate_range("1990-01-02", periods=35 * 252)
+        raw = pd.Series(100.0, index=idx)
+        prices = PriceSeries(raw=raw, adjusted=raw, fetched_at=idx[-1].date())
+        monkeypatch.setattr(
+            price_view.analysis_service,
+            "analyze_ticker",
+            lambda ticker: _fake_analyze(prices, ticker.upper()),
+        )
+
+        out = price_chart("FAKE", years=10)
+        assert out["regression"]["z"] is None
+        assert out["regression"]["r2"] is None
 
 
 class TestSerialisation:

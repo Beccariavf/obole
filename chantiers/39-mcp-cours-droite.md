@@ -115,11 +115,19 @@ la fenêtre demandée. L'IA peut décrire le graphe héro sans le voir.
 - Doc : puce #39 dans `aidd_docs/memory/api.md` §MCP.
 
 **Portes (toutes vertes) :** `ruff check`, `ruff format --check`, `mypy` (périmètre
-`CLAUDE.md`), `pytest -m "not network"`.
+`CLAUDE.md`), `pytest -m "not network"` (1402 passed, 1 skipped).
 
 **Preuve réelle :** `price_chart("RI.PA", regression="reference")` sur le cache
-réel → fenêtre persistée depuis 2003-04-28, `z = -2.755`, payload 6 177 octets ;
-`/api/stock/RI.PA` → `watch.ref_stats.z = -2.7553` (écart ≈ 0.0003, ≤ 0.05).
+réel → fenêtre persistée depuis 2003-04-28, `z = -2.755`, payload 11 092 octets
+(60 points) ; `/api/stock/RI.PA` → `watch.ref_stats.z = -2.7553` (écart ≈ 0.0003,
+≤ 0.05). Comptes de points exacts : 10 → 10, 60 → 60, 250 → 250.
+
+**Corrections après revue indépendante :** `_decimate` rend désormais EXACTEMENT
+`points` points (l'ancien double pas en rendait la moitié) ; mode `reference`
+applique la fenêtre 30 ans d'une financière sans référence persistée ; `z`/`r2`
+valent `None` sur une série numériquement plate ; la docstring de l'outil donne
+les bornes 10–250 ; tests ajustés (compte exact, R² recalculé, ajustée non
+proportionnelle, financière 30 ans, série plate).
 
 **Reste à faire :** revue indépendante puis PR en brouillon (orchestrateur).
 Aucun code de `engine/regression.py` ni `serialize.py` modifié.

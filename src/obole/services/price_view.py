@@ -24,11 +24,17 @@ from obole import config
 from obole.data import cache
 from obole.engine import regression as reg
 from obole.engine import summary as summary_mod
+from obole.models import CompanyKind
 from obole.services import analysis as analysis_service
 from obole.services.serialize import _downsample, _moving_average
 
 _VALID_SERIES = ("raw", "adjusted")
 _VALID_REGRESSION = ("window", "reference", "full")
+
+# En deçà de cet écart-type (unités log), la droite est numériquement plate :
+# diviser par sigma donnerait un z spectaculaire mais vide de sens (titre
+# suspendu, série constante). On renvoie alors `None`, comme pour un non-fini.
+_MIN_SIGMA = 1e-9
 
 
 def _round(value: object, ndigits: int) -> float | None:
@@ -67,19 +73,26 @@ def _fit_window(
     base: pd.Series,
     display: pd.Series,
     mode: str,
+    kind: CompanyKind,
 ) -> pd.Series:
     """Série d'ajustement de la droite selon le mode demandé.
 
     - `window` : la fenêtre affichée (mode synchro du front) ;
     - `reference` : `services.analysis.reference_window` (référence persistée,
-      sinon 20 ans) — règle « non synchronisée » ;
+      sinon 20 ans) — règle « non synchronisée ». Sans référence persistée, une
+      financière suit la fenêtre 30 ans de la méthode (`identity.kind`), comme
+      le graphe non synchronisé ;
     - `full` : tout l'historique.
     """
     if mode == "window":
         return display
     if mode == "full":
         return base
-    window, _ref = analysis_service.reference_window(ticker, base)
+    window, ref = analysis_service.reference_window(ticker, base)
+    if ref is None and kind is CompanyKind.FINANCIAL:
+        window = summary_mod.regression_window(base, config.REGRESSION_YEARS_FINANCIAL)
+        window = window.dropna()
+        window = window[window > 0]
     return window
 
 
@@ -100,24 +113,23 @@ def _r_squared(prices: pd.Series, regression) -> float | None:
     fitted = regression.a + regression.b * t
     ss_res = float(np.sum((y - fitted) ** 2))
     ss_tot = float(np.sum((y - y.mean()) ** 2))
-    if ss_tot == 0:
+    if not math.isfinite(ss_tot) or ss_tot <= 1e-12:
         return None
     return 1.0 - ss_res / ss_tot
 
 
 def _decimate(series: pd.Series, points: int) -> pd.Series:
-    """Décime la série affichée en gardant le dernier point (`_downsample`).
+    """Décime la série affichée à `points` points, dernier cours conservé.
 
-    `_downsample` ne garantit qu'approximativement la borne (son pas est
-    `len // max_points`) : on resserre ensuite le pas pour que `len ≤ points`,
-    sans jamais perdre le dernier cours.
+    `_downsample` borne approximativement (son pas est `len // max_points`) et
+    peut rendre quelques points de trop. On prélève alors EXACTEMENT `points`
+    échantillons régulièrement espacés sur ce résultat (premier et dernier
+    inclus) : doubler le pas rendrait la moitié des points demandés.
     """
     out = _downsample(series, max_points=points)
     if len(out) > points:
-        step = math.ceil(len(out) / points)
-        out = out.iloc[::step]
-        if out.index[-1] != series.index[-1]:
-            out = pd.concat([out, series.iloc[[-1]]])
+        indices = np.linspace(0, len(out) - 1, points, dtype=int)
+        out = out.iloc[indices]
     return out
 
 
@@ -183,7 +195,7 @@ def price_chart(
     if display.empty:
         raise ValueError("Fenêtre vide : aucun cours sur l'intervalle demandé")
 
-    fit = _fit_window(analysis.identity.ticker, base, display, regression)
+    fit = _fit_window(analysis.identity.ticker, base, display, regression, analysis.identity.kind)
     regression_result = reg.fit_log_regression(fit)
     grid = _decimate(display, points)
 
@@ -215,6 +227,10 @@ def price_chart(
     ]
 
     last_close = float(base.iloc[-1])
+    sigma = regression_result.sigma
+    z = None
+    if math.isfinite(sigma) and sigma >= _MIN_SIGMA:
+        z = _round(reg.distance_sigma(regression_result, last_close), 3)
     return {
         "ticker": analysis.identity.ticker,
         "name": analysis.identity.name,
@@ -235,7 +251,7 @@ def price_chart(
             "sigma": regression_result.sigma,
             "slope_pct": _round(regression_result.perf_annual * 100, 2),
             "line_now": _round(regression_result.fitted_now, 4),
-            "z": _round(reg.distance_sigma(regression_result, last_close), 3),
+            "z": z,
             "potential_5y_pct": _round(
                 reg.annualized_potential(
                     regression_result, last_close, config.POTENTIAL_HORIZONS[0]

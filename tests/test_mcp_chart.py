@@ -91,7 +91,7 @@ async def test_outil_liste_et_appelable(fake_data):
     assert payload["ticker"] == "FAKE"
     assert payload["series"] == "raw"
     assert payload["regression_mode"] == "window"
-    assert len(payload["points"]) <= 60
+    assert len(payload["points"]) == 60
     assert payload["last"]["close"] == payload["points"][-1]["close"]
 
 
@@ -162,3 +162,13 @@ def test_l_outil_delegue_au_service():
     assert "obole.services" in src
     assert "obole.engine" not in src
     assert "obole.api" not in src
+
+
+def test_docstring_expose_les_bornes_numeriques():
+    """La doc de l'IA (docstring) donne les bornes concrètes, pas des symboles."""
+    from obole.mcp.tools import chart as chart_tool
+
+    doc = chart_tool.get_price_chart.__doc__ or ""
+    assert str(config.MCP_CHART_MIN_POINTS) in doc
+    assert str(config.MCP_CHART_MAX_POINTS) in doc
+    assert "<<" not in doc

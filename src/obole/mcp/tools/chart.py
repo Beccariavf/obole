@@ -34,17 +34,18 @@ def get_price_chart(
         ticker: symbole boursier Yahoo (ex. `"RI.PA"` pour Pernod Ricard).
         years: fenêtre affichée, en années (`10` par défaut ; `None` = tout
             l'historique).
-        points: nombre de points renvoyés (défaut `60`, borné à
-            `[config.MCP_CHART_MIN_POINTS, config.MCP_CHART_MAX_POINTS]`).
+        points: nombre de points renvoyés (défaut `60`, borné à **10–250** —
+            `config.MCP_CHART_MIN_POINTS` / `MCP_CHART_MAX_POINTS`).
         series: `"raw"` (cours brut, pour la valorisation et la distance σ) ou
             `"adjusted"` (dividendes réinvestis, pour la performance passée).
         regression: fenêtre d'ajustement de la droite. `"window"` suit la
             fenêtre affichée (mode synchronisé du graphe) ; `"reference"` prend
             la fenêtre de confiance du titre (référence persistée, sinon
-            20 ans) — c'est la règle « droite non synchronisée » ; `"full"`
-            ajuste sur tout l'historique. La droite et les bandes sont tracées
-            sur toute la fenêtre affichée, y compris hors de la fenêtre
-            d'ajustement (extrapolation assumée, comme le graphe héro).
+            20 ans, ou 30 ans pour une financière) — c'est la règle « droite
+            non synchronisée » ; `"full"` ajuste sur tout l'historique. La
+            droite et les bandes sont tracées sur toute la fenêtre affichée, y
+            compris hors de la fenêtre d'ajustement (extrapolation assumée,
+            comme le graphe héro).
 
     Returns:
         `ticker`, `name`, `currency`, `series`, `regression_mode`,
