@@ -68,9 +68,10 @@ La surface HTTP : son style, ses ressources et ses contrats.
   / `MCP_CHART_MAX_POINTS` ; `series` distingue le brut (valorisation) de
   l'ajusté (performance) ; `regression` choisit la fenêtre d'ajustement
   (`window`, `reference`, `full`). En `reference` sans référence persistée,
-  une financière ajuste sur **30 ans** (règle non synchronisée) — la fiche
-  `/api/stock` et `watch.ref_stats` restent, elles, à 20 ans pour toutes.
-  Lecture seule.
+  une financière ajuste sur **30 ans** (règle non synchronisée) ; la watchlist
+  et le prix juste restent sur `reference_window` (référence persistée, sinon
+  20 ans pour toutes), et `watch.ref_stats` n'est calculé que si une référence
+  est persistée. Lecture seule.
 - `GET /api/stock` expose `watch.ref_stats` (`start`, `end`, `n_points`, `a`, `b`, `sigma`,
   `line`, `z`, `ecart_type_pct`, `trend_gap_pct`, `pente_pct`) : `a`/`b`/`sigma` permettent
   au front de retracer exactement la droite persistée quand la fenêtre affichée est la
