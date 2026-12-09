@@ -47,6 +47,7 @@ TOOL_MODULES = (
     "imports",
     "watchlist",
     "changes",
+    "regression",
 )
 
 
@@ -128,9 +129,11 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "rank_watchlist",
         "get_changes_since",
         "review_thesis",
+        "get_regression_windows",
     } <= names
     assert "get_changes_since" not in tools_pkg.WRITE_TOOLS
     assert "review_thesis" not in tools_pkg.WRITE_TOOLS
+    assert "get_regression_windows" not in tools_pkg.WRITE_TOOLS
 
 
 def test_write_tools_covers_every_writing_verb():

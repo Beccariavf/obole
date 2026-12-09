@@ -72,6 +72,15 @@ La surface HTTP : son style, ses ressources et ses contrats.
   et le prix juste restent sur `reference_window` (référence persistée, sinon
   20 ans pour toutes), et `watch.ref_stats` n'est calculé que si une référence
   est persistée. Lecture seule.
+- MCP (#40) : l'outil de lecture `get_regression_windows(ticker, series)` rejoue
+  côté serveur la table « monde de Markovitz » de la Valorisation : la fenêtre
+  `Réf.` (référence persistée sinon 20 ans, via `reference_window`) puis les
+  fenêtres de `config.MARKOWITZ_TABLE_WINDOWS` (`1A`, `5A`, `10A`, `20A`, `MAX`),
+  sur la série `raw` (défaut, valorisation) ou `adjusted` (performance). Chaque
+  ligne porte σ, z, pente, la droite au dernier cours, les potentiels 5/10 ans,
+  R² et la confiance `1 − R²` ; une fenêtre trop courte reste **présente** avec
+  `error` et des mesures `null`. Le calcul porte sur la pleine résolution (la
+  table JS, elle, travaille sur la série décimée). Lecture seule.
 - `GET /api/stock` expose `watch.ref_stats` (`start`, `end`, `n_points`, `a`, `b`, `sigma`,
   `line`, `z`, `ecart_type_pct`, `trend_gap_pct`, `pente_pct`) : `a`/`b`/`sigma` permettent
   au front de retracer exactement la droite persistée quand la fenêtre affichée est la
