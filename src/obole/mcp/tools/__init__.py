@@ -29,6 +29,7 @@ from typing import Any
 from obole.data.backup import snapshot_before_write
 from obole.mcp.tools import (
     changes,
+    chart,
     checkpoints,
     imports,
     indices,
@@ -144,9 +145,10 @@ def _with_snapshot(fn: Callable[..., Any]) -> Callable[..., Any]:
 def register(server) -> None:
     """Branche les outils sur le serveur MCP (un module par famille).
 
-    Lecture : stock, ratio, search, indices, screener. Écriture pilotée : thèse,
-    portefeuille (MCP-B), points de contrôle suivis et staging d'import (le
-    brouillon est validé par l'utilisateur — aucun outil ne l'applique).
+    Lecture : stock, ratio, search, indices, screener, graphe compact. Écriture
+    pilotée : thèse, portefeuille (MCP-B), points de contrôle suivis et staging
+    d'import (le brouillon est validé par l'utilisateur — aucun outil ne
+    l'applique).
 
     En mode lecture seule, les outils de `WRITE_TOOLS` ne sont pas enregistrés ;
     sinon, chacun est précédé d'un snapshot de la base.
@@ -159,6 +161,7 @@ def register(server) -> None:
     search.register(target)
     indices.register(target)
     screener.register(target)
+    chart.register(target)
     thesis.register(target)
     portfolio.register(target)
     checkpoints.register(target)

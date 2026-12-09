@@ -38,7 +38,8 @@ def write_thesis(ticker: str) -> dict:
     Returns:
         `{"prompt": str, "data": dict, "warnings": [str]}` — le prompt markdown,
         les données de la fiche (identique à `GET /api/stock/{ticker}`, série de
-        prix `chart` exclue) et les avertissements de fiabilité.
+        prix `chart` et saisies manuelles brutes exclues) et les avertissements
+        de fiabilité.
 
     Raises:
         ToolError: ticker vide, introuvable, ou historique trop court.
@@ -74,7 +75,8 @@ def review_thesis(ticker: str) -> dict:
         `{"prompt": str, "data": dict, "warnings": [str]}` — `data` porte
         `thesis` (contenu, `updated_at` ISO), `open_checkpoints` (`id`, `label`),
         `changes` (journal du titre, ou `None` sans photo) et `analysis`
-        (identique à `write_thesis`, série de prix `chart` exclue).
+        (identique à `write_thesis`, série de prix `chart` et saisies manuelles
+        brutes exclues).
 
     Raises:
         ToolError: thèse absente, ticker vide ou introuvable, historique trop court.

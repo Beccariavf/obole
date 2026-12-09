@@ -40,6 +40,7 @@ TOOL_MODULES = (
     "search",
     "indices",
     "screener",
+    "chart",
     "thesis",
     "portfolio",
     "checkpoints",
