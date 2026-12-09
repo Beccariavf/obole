@@ -82,7 +82,8 @@ _Terminé — PR en brouillon ouverte._
   (`add_tickers_to_index`, `remove_tickers_from_index`, déclarés dans
   `WRITE_TOOLS`). Élagage récursif des listes de plus de
   `config.MCP_SUMMARY_MAX_LIST` (400) éléments en `view="summary"`
-  (`_shared.compact_long_lists`).
+  (`_shared.compact_long_lists`) ; pour `get_holding_performance`, `chart` et
+  `benchmark_curve` sont toujours remplacés en `summary`, même sous 400 points.
 - **Tests** : `tests/test_mcp_portfolio_reads.py` (parité `full` avec les routes,
   résumé sans liste longue, ancrage commun titre/benchmark, CAGR, ticker
   vide/introuvable) et `tests/test_mcp_index_members.py` (membres conservés,

@@ -145,6 +145,16 @@ async def test_read_only_keeps_read_tools(monkeypatch):
     assert "review_thesis" not in tools_pkg.WRITE_TOOLS
 
 
+@pytest.mark.anyio
+async def test_aucune_description_avec_jeton_de_gabarit():
+    """#44 : les descriptions exposées par le transport ne montrent aucun `<<…>>`."""
+    async with Client(_fresh_server()) as client:
+        tools = (await client.list_tools()).tools
+    assert tools
+    for tool in tools:
+        assert "<<" not in (tool.description or ""), tool.name
+
+
 def test_write_tools_covers_every_writing_verb():
     verbs = _verb_names()
     assert set(tools_pkg.WRITE_TOOLS) <= verbs

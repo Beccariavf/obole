@@ -8,6 +8,7 @@ plus ne contenir **aucune** liste de plus de `config.MCP_SUMMARY_MAX_LIST`
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import tempfile
 from contextlib import contextmanager
@@ -261,6 +262,15 @@ class TestHoldingPerformanceTool:
         assert summary["benchmark_perf_pct"] == pytest.approx(
             round((bench[-1] / bench[anchor] - 1.0) * 100.0, 2)
         )
+        days = (
+            dt.date.fromisoformat(api_payload["chart"]["dates"][-1])
+            - dt.date.fromisoformat(summary["start_date"])
+        ).days
+        if days >= 365:
+            expected_cagr = round(
+                ((prices[-1] / prices[anchor]) ** (1.0 / (days / 365.25)) - 1.0) * 100.0, 2
+            )
+            assert summary["cagr_pct"] == pytest.approx(expected_cagr)
 
     def test_summary_omet_la_courbe_meme_courte(self, monkeypatch):
         """Même sous 400 points, la courbe n'est servie qu'en `full` (4.3)."""

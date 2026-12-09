@@ -114,8 +114,11 @@ modifient membre par membre :
   `GET /api/portfolio/performance`, `/dividend-metrics` et `/security` en
   `view="full"`. En `view="summary"` (défaut), toute liste de plus de
   `config.MCP_SUMMARY_MAX_LIST` (400) éléments est remplacée par
-  `{"omitted": true, "length": n}` ; `get_holding_performance` y ajoute un bloc
-  `summary` (perf cumulée titre/benchmark, dates, CAGR si ≥ 1 an).
+  `{"omitted": true, "length": n}`. Pour `get_holding_performance`, `chart` et
+  `benchmark_curve` sont **toujours** remplacés en `summary`, même sous 400
+  points (exigence 4.3 : la courbe n'est servie qu'en `full`) ; l'outil y ajoute
+  un bloc `summary` (perf cumulée titre/benchmark ancrée au premier point
+  commun, dates, CAGR si ≥ 1 an).
 - `add_tickers_to_index` et `remove_tickers_from_index` modifient la composition
   d'un indice sans réécrire la liste complète, via le même cas d'usage que
   `update_index`. Retirer un ticker absent ou vider l'indice échoue
