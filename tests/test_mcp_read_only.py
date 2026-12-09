@@ -40,6 +40,8 @@ TOOL_MODULES = (
     "search",
     "indices",
     "screener",
+    "chart",
+    "measure",
     "thesis",
     "portfolio",
     "checkpoints",
@@ -47,6 +49,7 @@ TOOL_MODULES = (
     "watchlist",
     "changes",
     "events",
+    "regression",
     "valuation",
 )
 
@@ -131,6 +134,8 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "rank_watchlist",
         "get_changes_since",
         "review_thesis",
+        "get_regression_windows",
+        "measure_between",
         "list_events",
         "get_saved_valuation",
         "refresh_ticker",
@@ -138,6 +143,8 @@ async def test_read_only_keeps_read_tools(monkeypatch):
     for read_tool in (
         "get_changes_since",
         "review_thesis",
+        "get_regression_windows",
+        "measure_between",
         "list_events",
         "get_saved_valuation",
         "refresh_ticker",

@@ -60,6 +60,27 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `save_thesis` pour ajouter une section `## Revue du AAAA-MM-JJ` en fin de document).
   L'outil n'écrit rien et reste disponible en mode lecture seule. Sans photo de
   valorisation, le prompt dit « aucun historique » et n'invente aucun chiffre.
+- MCP (#39) : l'outil de lecture `get_price_chart(ticker, years, points,
+  series, regression)` renvoie un graphe compact — cours décimé, droite
+  d'Obole et bandes ±1σ/±2σ, moyennes mobiles et statistiques de la droite —
+  sans les ~200 Ko de `get_stock_analysis(view="full")` et avec la droite que
+  ce dernier n'expose pas. `points` est borné par `config.MCP_CHART_MIN_POINTS`
+  / `MCP_CHART_MAX_POINTS` ; `series` distingue le brut (valorisation) de
+  l'ajusté (performance) ; `regression` choisit la fenêtre d'ajustement
+  (`window`, `reference`, `full`). En `reference` sans référence persistée,
+  une financière ajuste sur **30 ans** (règle non synchronisée) ; la watchlist
+  et le prix juste restent sur `reference_window` (référence persistée, sinon
+  20 ans pour toutes), et `watch.ref_stats` n'est calculé que si une référence
+  est persistée. Lecture seule.
+- MCP (#40) : l'outil de lecture `get_regression_windows(ticker, series)` rejoue
+  côté serveur la table « monde de Markovitz » de la Valorisation : la fenêtre
+  `Réf.` (référence persistée sinon 20 ans, via `reference_window`) puis les
+  fenêtres de `config.MARKOWITZ_TABLE_WINDOWS` (`1A`, `5A`, `10A`, `20A`, `MAX`),
+  sur la série `raw` (défaut, valorisation) ou `adjusted` (performance). Chaque
+  ligne porte σ, z, pente, la droite au dernier cours, les potentiels 5/10 ans,
+  R² et la confiance `1 − R²` ; une fenêtre trop courte reste **présente** avec
+  `error` et des mesures `null`. Le calcul porte sur la pleine résolution (la
+  table JS, elle, travaille sur la série décimée). Lecture seule.
 - `GET /api/stock` expose `watch.ref_stats` (`start`, `end`, `n_points`, `a`, `b`, `sigma`,
   `line`, `z`, `ecart_type_pct`, `trend_gap_pct`, `pente_pct`) : `a`/`b`/`sigma` permettent
   au front de retracer exactement la droite persistée quand la fenêtre affichée est la
@@ -78,6 +99,24 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `/api/meta` expose le bloc `risk` (`vol_window`, `vol_anomaly_pctile`,
   `vol_min_points`, `mom_lookback`, `mom_skip`, `benchmark`, `default_years`) et
   `chart_heights.risk` ; aucun seuil littéral dans `risk.js`.
+- Fiche résumée (#41) : `GET /api/stock/<t>` et l'outil MCP `get_stock_analysis`
+  portent `market` et `risk_now` dans les **deux** vues (`summary` et `full`).
+  `market` donne, pour chaque multiple disponible (`p_fcf`, `p_s`, `p_b`,
+  `div_yield`, `sh_yield`), les clés `now`, `median_10y`, `min_10y`, `max_10y`,
+  `percentile_10y` et `as_of`, calculées sur les séries **pleine résolution**
+  (`config.MARKET_STATS_YEARS` = 10 ans ; `percentile_10y` = part des valeurs de
+  la fenêtre ≤ la valeur actuelle, 0-100) ; une série absente n'a pas de clé, un
+  `NaN`/`inf` est ignoré. Les `p_*` sont des multiples, `div_yield`/`sh_yield` des
+  pourcentages ; un centile haut signifie « cher » pour les premiers et « rendement
+  élevé » pour les seconds ; `now` est au cours du jour, `as_of` en donne la date. `risk_now` est l'instantané `chart.risk.now` (mêmes sept
+  scalaires, un seul chemin de calcul, benchmark indisponible → `bench_*` à
+  `null`). `regression` ajoute `raw` (valorisation, cours bruts) et `adjusted`
+  (performance, dividendes réinvestis), chacun portant `a`, `b`, `sigma`, `start`,
+  `end`, `n_points`, `line_now`, `plus1`, `minus1`, `plus2`, `minus2` et
+  `slope_pct` — bandes au dernier cours `line_now·e^{±kσ}` — sans retirer
+  `perf_annual_raw`, `start`, `end`, `n_points`. En `summary` seulement,
+  `fundamentals.manual_entries` (saisies brutes) est omis, `manual_years` reste ;
+  `chart` garde exactement sa forme en `full`.
 
 ## MCP
 
@@ -120,3 +159,13 @@ de la méthode « droite d'Obole » :
 Les prompts citent les noms d'outils entre backticks ; un test vérifie que
 chacun est réellement enregistré en mode nominal. Un ticker vide, invalide ou
 répété est refusé par une erreur MCP au message lisible.
+
+- MCP (#42) : l'outil de lecture `measure_between(ticker, start, end?, series)`
+  mesure un titre entre deux dates — variation, durée, CAGR (masqué sous un an),
+  pire repli pic→creux avec ses dates, hausse nécessaire pour revenir au départ
+  sur une chute, extrêmes de l'intervalle et positions σ des deux bornes. Les
+  bornes s'ancrent sur les séances ; la performance se lit en total-return
+  (`adjusted`, défaut), la valorisation (`z_start`/`z_end`) toujours sur les
+  cours bruts de la fenêtre de référence — extrapolée et signalée par `z_note`
+  si une borne la précède, ou absente avec une note si la droite est
+  inexploitable. Disponible en mode lecture seule.

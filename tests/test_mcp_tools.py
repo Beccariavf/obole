@@ -3,8 +3,9 @@
 Deux familles :
 
 - **Parité outil ↔ API** : un outil MCP renvoie le même payload que la route HTTP
-  équivalente — en `view="full"` strictement, ou une fois la clé `chart` retirée
-  en `view="summary"` (défaut). C'est l'invariant central du jalon : le MCP n'est
+  équivalente — en `view="full"` strictement, ou une fois la clé `chart` et les
+  saisies manuelles brutes (`fundamentals.manual_entries`) retirées en
+  `view="summary"` (défaut). C'est l'invariant central du jalon : le MCP n'est
   qu'un autre transport au-dessus des mêmes cas d'usage (`services/`).
 - **Invariants** : délégation (aucune formule dans `mcp/`), erreurs typées
   traduites en `ToolError`, entrée hostile validée.
@@ -86,14 +87,22 @@ def _assert_parite(tool_payload: dict, api_payload: dict, view: str) -> None:
     """Invariant de parité selon le niveau de détail demandé.
 
     `full` : payload STRICTEMENT identique à la route (aucune clé écartée).
-    `summary` : identique, moins la série de prix `chart` — et rien d'autre.
+    `summary` : identique, moins la série de prix `chart` et les saisies manuelles
+    brutes (`fundamentals.manual_entries`, #41) — et rien d'autre. Le graphe et
+    ces saisies ne servent qu'au front, jamais à la décision de l'IA.
     """
     if view == "full":
         assert "chart" in tool_payload
         assert tool_payload == api_payload
     else:
         assert "chart" not in tool_payload
-        assert tool_payload == {k: v for k, v in api_payload.items() if k != "chart"}
+        expected = {k: v for k, v in api_payload.items() if k != "chart"}
+        fundamentals = expected.get("fundamentals")
+        if isinstance(fundamentals, dict):
+            expected["fundamentals"] = {
+                k: v for k, v in fundamentals.items() if k != "manual_entries"
+            }
+        assert tool_payload == expected
 
 
 class TestPariteAvecLApi:
@@ -116,6 +125,43 @@ class TestPariteAvecLApi:
             tool_payload = await _call("get_stock_analysis", {"ticker": "FAKE", "view": view})
 
         _assert_parite(tool_payload, api_payload, view)
+
+    @pytest.mark.anyio
+    @pytest.mark.usefixtures("isolated_db")
+    async def test_stock_summary_porte_market_et_risk_now(self):
+        """Le résumé porte multiples, risque du jour et droites ; le graphe reste au full."""
+        from fastapi.testclient import TestClient
+        from tests.test_serialize_market import _fundamentals
+
+        prices = _make_prices()
+
+        def _funds(ticker, kind):
+            return _fundamentals(prices)
+
+        def _series(fundamentals, prices_arg, ticker):
+            return _fundamentals(prices).valuation_series
+
+        client = TestClient(app)
+        with (
+            patch("obole.services.analysis.yahoo.fetch_prices", return_value=prices),
+            patch("obole.services.analysis.yahoo.fetch_identity", side_effect=_fake_identity),
+            patch("obole.services.analysis.yahoo.fetch_fundamentals", side_effect=_funds),
+            # `analyze` reconstruit les séries de multiples depuis les comptes ;
+            # on injecte les séries synthétiques pour exercer `market` sans réseau.
+            patch("obole.services.analysis._valuation_series", side_effect=_series),
+        ):
+            api_payload = client.get("/api/stock/FAKE").json()
+            summary = await _call("get_stock_analysis", {"ticker": "FAKE"})
+            full = await _call("get_stock_analysis", {"ticker": "FAKE", "view": "full"})
+
+        _assert_parite(summary, api_payload, "summary")
+        assert {"p_fcf", "p_s", "p_b", "div_yield", "sh_yield"} <= set(summary["market"])
+        assert summary["risk_now"] == full["chart"]["risk"]["now"]
+        assert summary["risk_now"]["bench_vol_pct"] is not None
+        assert "manual_entries" not in summary["fundamentals"]
+        assert "manual_entries" in api_payload["fundamentals"]
+        assert summary["regression"]["raw"]["line_now"] is not None
+        assert summary["regression"]["adjusted"]["line_now"] is not None
 
     @pytest.mark.anyio
     @pytest.mark.parametrize("view", ["summary", "full"])
