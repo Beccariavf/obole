@@ -18,7 +18,7 @@ plus haut de 2022 ? » ou « quel CAGR depuis 2010 dividendes réinvestis ? » n
 ## 2. Objectif
 
 Un outil de lecture `measure_between(ticker, start, end, series)` qui renvoie les mesures de la
-règle, plus le pire repli et la meilleure remontée dans l'intervalle.
+règle, plus le pire repli et la hausse nécessaire pour revenir au départ sur une chute.
 
 ## 3. Non-objectifs
 

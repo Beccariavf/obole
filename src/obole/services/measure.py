@@ -1,11 +1,12 @@
 """Cas d'usage « mesure entre deux dates » (#42).
 
 Orchestre `data/` (prix mis en cache) et `engine/` (mesure pure). La performance
-se lit en **total-return** (`adjusted`, dividende réinvestis, défaut), tandis
+se lit en **total-return** (`adjusted`, dividendes réinvestis, défaut), tandis
 que la valorisation se lit toujours sur les cours **bruts** : les positions σ
 des deux bornes viennent de la droite de la fenêtre de référence ajustée sur la
 série `raw` (`analysis.reference_window`), aux mêmes dates. Une borne antérieure
-au début de cette fenêtre est extrapolée et signalée par `z_note`.
+au début de cette fenêtre est extrapolée, et une droite inexploitable laisse les
+positions vides ; les deux cas sont signalés par `z_note`.
 """
 
 from __future__ import annotations
@@ -21,6 +22,10 @@ from obole.engine import regression as reg
 from obole.services import analysis as analysis_service
 
 _SERIES_CHOICES = ("raw", "adjusted")
+
+# Bruit numérique d'une série parfaitement plate : sous ce seuil, l'écart-type
+# des résidus n'a pas de sens et un z serait trompeur (garde de `measure.js`).
+_MIN_SIGMA = 1e-12
 
 
 def _parse_date(value: str, label: str) -> date:
@@ -41,13 +46,17 @@ def _sigma_positions(
     La droite est ajustée sur les **cours bruts** de `analysis.reference_window`
     (référence persistée, sinon 20 ans). Chaque borne est lue sur `raw` à la
     séance effective ou, à défaut, sur la dernière séance antérieure ; une borne
-    avant le début de la fenêtre est extrapolée (t négatif) et signalée.
+    avant le début de la fenêtre est extrapolée (t négatif) et signalée. Une
+    droite inexploitable (trop courte, écart-type nul) laisse les deux positions
+    à `None` avec une note.
     """
     window, _ref = analysis_service.reference_window(ticker, raw)
     try:
         regression = reg.fit_log_regression(window)
     except ValueError:
         return None, None, "Droite de référence indisponible : positions σ non calculées"
+    if not (regression.sigma > _MIN_SIGMA):
+        return None, None, "Écart-type de la droite nul : positions σ non calculées"
 
     values = raw.dropna()
     values = values[values > 0].sort_index()
@@ -98,8 +107,9 @@ def measure_between(
     l'ajustée.
 
     Lève `yahoo.TickerNotFound` si le ticker est inconnu, `ValueError` (message
-    français) si une date est mal formée, si `start` ≥ `end` ou si l'intervalle
-    ne contient pas deux séances.
+    français) si une date est mal formée, si `start` ≥ `end`, si `start` est
+    postérieure au dernier cours disponible (quand `end` est omise) ou si
+    l'intervalle ne contient pas deux séances.
     """
     ticker = (ticker or "").strip()
     if not ticker:
@@ -115,8 +125,13 @@ def measure_between(
     usable = chosen.dropna()
     if usable.empty:
         raise ValueError(f"Aucun cours disponible pour {ticker}")
+    last_available = usable.index[-1].date()
     if end_date is None:
-        end_date = usable.index[-1].date()
+        if start_date > last_available:
+            raise ValueError(
+                f"Date de début postérieure au dernier cours disponible ({last_available.isoformat()})"
+            )
+        end_date = last_available
 
     result = measure_engine.measure(chosen, start_date, end_date)
 

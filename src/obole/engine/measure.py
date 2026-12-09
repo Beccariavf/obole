@@ -100,7 +100,7 @@ def measure(prices: pd.Series, start: date | str, end: date | str) -> dict:
         "start_price": _round(first_price, 4),
         "end_price": _round(last_price, 4),
         "change_pct": _round(change_pct),
-        "years": _round(years),
+        "years": _round(years, 4),
         "cagr_pct": None if cagr_pct is None else _round(cagr_pct),
         "max_drawdown_pct": _round(max_drawdown_pct),
         "peak_date": peak_ts.date().isoformat(),

@@ -34,8 +34,8 @@ def measure_between(
     quelques jours). La performance se lit en **total-return** (`adjusted`,
     défaut, dividendes réinvestis) ; `raw` mesure le cours brut. Les positions σ
     (`z_start`, `z_end`) se lisent **toujours** sur les cours bruts de la
-    fenêtre de référence, et sont extrapolées (`z_note`) si une borne précède
-    cette fenêtre.
+    fenêtre de référence ; `z_note` signale une extrapolation (borne antérieure
+    à la fenêtre) ou une droite inexploitable (positions absentes).
 
     Args:
         ticker: symbole boursier Yahoo (ex. `"RI.PA"` pour Pernod Ricard).

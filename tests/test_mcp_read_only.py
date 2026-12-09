@@ -40,6 +40,7 @@ TOOL_MODULES = (
     "search",
     "indices",
     "screener",
+    "measure",
     "thesis",
     "portfolio",
     "checkpoints",
@@ -127,6 +128,7 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "rank_watchlist",
         "get_changes_since",
         "review_thesis",
+        "measure_between",
     } <= names
     assert "get_changes_since" not in tools_pkg.WRITE_TOOLS
     assert "review_thesis" not in tools_pkg.WRITE_TOOLS

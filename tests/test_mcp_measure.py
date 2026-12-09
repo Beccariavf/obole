@@ -85,6 +85,16 @@ async def test_erreur_ticker_introuvable(monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_erreur_date_apres_l_historique(prices):
+    async with Client(mcp_server.mcp) as client:
+        result = await client.call_tool(
+            "measure_between", {"ticker": "RI.PA", "start": "2030-01-01"}
+        )
+    assert result.is_error is True
+    assert "postérieure au dernier cours" in result.content[0].text
+
+
+@pytest.mark.anyio
 async def test_erreur_date_invalide(prices):
     async with Client(mcp_server.mcp) as client:
         result = await client.call_tool(

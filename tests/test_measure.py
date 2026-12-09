@@ -11,6 +11,7 @@ référence est neutralisé. Deux familles :
 
 from __future__ import annotations
 
+import math
 from datetime import date
 
 import numpy as np
@@ -19,6 +20,7 @@ import pytest
 
 from obole.data import yahoo
 from obole.engine import measure as measure_engine
+from obole.engine import regression as reg
 from obole.models import PriceSeries
 from obole.services import analysis as analysis_service
 from obole.services import measure as measure_service
@@ -63,6 +65,17 @@ class TestMeasureEngine:
         result = measure_engine.measure(six_months, "2020-01-01", "2020-07-01")
         assert result["cagr_pct"] is None
         assert result["years"] == pytest.approx(0.5, abs=0.01)
+
+    def test_cagr_seuil_un_an(self):
+        one_year = pd.Series([100.0, 105.0], index=pd.DatetimeIndex(["2020-01-01", "2021-01-01"]))
+        assert measure_engine.measure(one_year, "2020-01-01", "2021-01-01")["cagr_pct"] is not None
+        just_under = pd.Series([100.0, 105.0], index=pd.DatetimeIndex(["2020-01-01", "2020-12-31"]))
+        assert measure_engine.measure(just_under, "2020-01-01", "2020-12-31")["cagr_pct"] is None
+
+    def test_years_non_arrondi_a_zero(self):
+        result = measure_engine.measure(_series([100.0, 101.0]), "2020-01-01", "2020-01-02")
+        assert result["years"] == pytest.approx(1 / 365.25, abs=1e-4)
+        assert result["years"] > 0
 
     def test_cagr_affiche_apres_un_an(self):
         two_years = pd.Series(
@@ -115,6 +128,14 @@ def _raw_series() -> pd.Series:
     return pd.Series(values, index=index)
 
 
+def _expected_z(raw: pd.Series, regression, iso: str) -> float:
+    """z attendu d'une borne sur la droite de référence (base brute)."""
+    stamp = pd.Timestamp(iso)
+    t = (stamp - pd.Timestamp(regression.start)).days / 365.25
+    price = float(raw.loc[stamp])
+    return (math.log(price) - (regression.a + regression.b * t)) / regression.sigma
+
+
 def _prices() -> PriceSeries:
     raw = _raw_series()
     adjusted = raw**1.1  # croissance différente : distingue bien les deux séries
@@ -148,10 +169,21 @@ class TestMeasureService:
         assert result["change_pct"] != adjusted["change_pct"]
 
     def test_positions_sigma_dans_la_fenetre(self, prices):
+        window, _ref = analysis_service.reference_window("RI.PA", prices.raw)
+        regression = reg.fit_log_regression(window)
         result = measure_service.measure_between("RI.PA", "2010-01-04", "2020-01-02")
-        assert isinstance(result["z_start"], float)
-        assert isinstance(result["z_end"], float)
+
+        assert result["z_start"] == pytest.approx(
+            _expected_z(prices.raw, regression, result["start"]), abs=0.01
+        )
+        assert result["z_end"] == pytest.approx(
+            _expected_z(prices.raw, regression, result["end"]), abs=0.01
+        )
         assert result["z_note"] is None
+
+        # La base est bien le cours BRUT : un z calculé sur l'ajustée diffère.
+        adjusted_z = _expected_z(prices.adjusted, regression, result["start"])
+        assert abs(result["z_start"] - adjusted_z) > 0.01
 
     def test_series_a_fuseau_horaire(self, monkeypatch):
         # Les prix réels portent un fuseau (Europe/Paris) : l'ancrage au jour
@@ -172,10 +204,27 @@ class TestMeasureService:
 
     def test_position_sigma_extrapolee_avant_la_fenetre(self, prices):
         # Fenêtre par défaut : 20 ans avant 2026 -> début 2006, borne en 2002.
+        window, _ref = analysis_service.reference_window("RI.PA", prices.raw)
+        regression = reg.fit_log_regression(window)
         result = measure_service.measure_between("RI.PA", "2002-06-03", "2005-01-03")
-        assert isinstance(result["z_start"], float)
+
+        assert result["z_start"] == pytest.approx(
+            _expected_z(prices.raw, regression, result["start"]), abs=0.01
+        )
         assert result["z_note"] is not None
         assert "extrapol" in result["z_note"]
+
+    def test_sigma_nul_laisse_les_positions_vides(self, monkeypatch):
+        data = _prices()
+        flat = pd.Series(100.0, index=data.raw.index)
+        flat_prices = PriceSeries(raw=flat, adjusted=flat, fetched_at=date(2026, 1, 1))
+        monkeypatch.setattr(measure_service.yahoo, "fetch_prices", lambda ticker: flat_prices)
+        monkeypatch.setattr(analysis_service.cache, "get_ticker_ref", lambda ticker: None)
+
+        result = measure_service.measure_between("RI.PA", "2010-01-04", "2020-01-02")
+        assert result["z_start"] is None
+        assert result["z_end"] is None
+        assert "Écart-type" in result["z_note"]
 
     def test_date_mal_formee(self, prices):
         with pytest.raises(ValueError, match="invalide"):
@@ -196,6 +245,10 @@ class TestMeasureService:
     def test_intervalle_vide(self, prices):
         with pytest.raises(ValueError, match="Moins de deux séances"):
             measure_service.measure_between("RI.PA", "2020-01-04", "2020-01-05")
+
+    def test_start_apres_le_dernier_cours(self, prices):
+        with pytest.raises(ValueError, match="postérieure au dernier cours"):
+            measure_service.measure_between("RI.PA", "2030-01-01")
 
     def test_ticker_introuvable(self, monkeypatch):
         def _raise(ticker: str):
