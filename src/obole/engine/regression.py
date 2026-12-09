@@ -70,6 +70,30 @@ def annualized_potential(reg: RegressionResult, current_price: float, horizon_ye
     return (target / current_price) ** (1 / horizon_years) - 1
 
 
+def r_squared(prices: pd.Series, reg: RegressionResult) -> float:
+    """Coefficient de détermination R² de la droite sur la série fournie.
+
+    `R² = 1 − SS_res / SS_tot`, calculé sur les **log-prix** de `prices` (même
+    axe temps que `fit_log_regression`, même filtre `> 0`). La table Markovitz
+    affiche la **confiance** `1 − R²` : une confiance élevée (R² faible) signifie
+    une droite peu explicative, donc une décote à interpréter avec prudence.
+
+    Une série constante (`SS_tot = 0`) ou trop courte renvoie `0.0`.
+    """
+    s = prices.dropna()
+    s = s[s > 0]
+    if len(s) < 2:
+        return 0.0
+    t = _years_axis(s.index)
+    y = np.log(s.to_numpy())
+    resid = y - (reg.a + reg.b * t)
+    ss_res = float(np.sum(resid**2))
+    ss_tot = float(np.sum((y - y.mean()) ** 2))
+    if ss_tot == 0:
+        return 0.0
+    return 1.0 - ss_res / ss_tot
+
+
 def regression_bands(reg: RegressionResult, index: pd.DatetimeIndex, ks=(1, 2)) -> dict:
     """Calcule la droite et les bandes ±k·sigma pour le tracé, sur un index donné.
 
