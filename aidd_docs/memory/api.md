@@ -78,6 +78,22 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `/api/meta` expose le bloc `risk` (`vol_window`, `vol_anomaly_pctile`,
   `vol_min_points`, `mom_lookback`, `mom_skip`, `benchmark`, `default_years`) et
   `chart_heights.risk` ; aucun seuil littéral dans `risk.js`.
+- Fiche résumée (#41) : `GET /api/stock/<t>` et l'outil MCP `get_stock_analysis`
+  portent `market` et `risk_now` dans les **deux** vues (`summary` et `full`).
+  `market` donne, pour chaque multiple disponible (`p_fcf`, `p_s`, `p_b`,
+  `div_yield`, `sh_yield`), les clés `now`, `median_10y`, `min_10y`, `max_10y`,
+  `percentile_10y` et `as_of`, calculées sur les séries **pleine résolution**
+  (`config.MARKET_STATS_YEARS` = 10 ans ; `percentile_10y` = part des valeurs de
+  la fenêtre ≤ la valeur actuelle, 0-100) ; une série absente n'a pas de clé, un
+  `NaN`/`inf` est ignoré. `risk_now` est l'instantané `chart.risk.now` (mêmes sept
+  scalaires, un seul chemin de calcul, benchmark indisponible → `bench_*` à
+  `null`). `regression` ajoute `raw` (valorisation, cours bruts) et `adjusted`
+  (performance, dividendes réinvestis), chacun portant `a`, `b`, `sigma`, `start`,
+  `end`, `n_points`, `line_now`, `plus1`, `minus1`, `plus2`, `minus2` et
+  `slope_pct` — bandes au dernier cours `line_now·e^{±kσ}` — sans retirer
+  `perf_annual_raw`, `start`, `end`, `n_points`. En `summary` seulement,
+  `fundamentals.manual_entries` (saisies brutes) est omis, `manual_years` reste ;
+  `chart` garde exactement sa forme en `full`.
 
 ## MCP
 

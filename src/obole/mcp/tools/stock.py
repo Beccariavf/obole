@@ -30,17 +30,36 @@ def get_stock_analysis(ticker: str, view: Literal["summary", "full"] = "summary"
     Args:
         ticker: symbole boursier Yahoo (ex. `"RI.PA"` pour Pernod Ricard).
         view: niveau de détail. `"summary"` (défaut) omet la série de prix du graphe
-            (`chart`, ~90 % du payload) — suffisant pour raisonner sur les
-            indicateurs et les comptes. `"full"` inclut la série de prix complète
-            (nécessaire seulement pour tracer le graphe).
+            (`chart`, ~90 % du payload) et les saisies manuelles brutes
+            (`fundamentals.manual_entries`) — suffisant pour raisonner sur les
+            indicateurs, les multiples et les comptes. `"full"` inclut la série de
+            prix complète (nécessaire seulement pour tracer le graphe).
 
     Returns:
         Le payload de la fiche : identité, indicateurs (avec libellés et polarité),
         régression, comptes, synthèse, avertissements — et, en `view="full"`
         uniquement, les séries du graphe. Identique à `GET /api/stock/{ticker}`
-        (sauf `chart` omis en `summary`). Le bloc `watch` porte le tier de la
-        valeur dans la watchlist et sa fenêtre de confiance (`ref`, `ref_stats`),
-        ou `null` si elle n'est pas suivie / sans référence.
+        (sauf `chart` et `manual_entries` omis en `summary`). Le bloc `watch` porte
+        le tier de la valeur dans la watchlist et sa fenêtre de confiance (`ref`,
+        `ref_stats`), ou `null` si elle n'est pas suivie / sans référence.
+
+        Trois blocs portent la lecture « investisseur » sans série temporelle :
+
+        - `market` : pour chaque multiple disponible (`p_fcf`, `p_s`, `p_b`,
+          `div_yield`, `sh_yield`), `{now, median_10y, min_10y, max_10y,
+          percentile_10y, as_of}` sur les 10 dernières années — `percentile_10y`
+          est la part des valeurs de la fenêtre ≤ la valeur actuelle (0-100),
+          un fait, pas un verdict. Une série absente n'a pas de clé.
+        - `risk_now` : instantané « du jour » de la section Risque (les sept
+          scalaires de `chart.risk.now`) — chute depuis le plus haut, volatilité
+          et son centile, 12-1 du titre et du CAC 40 (champs `bench_*` à `null`
+          si le benchmark est indisponible).
+        - `regression` : `raw` (valorisation, cours bruts) et `adjusted`
+          (performance, dividendes réinvestis), chacun `{a, b, sigma, start,
+          end, n_points, line_now, plus1, minus1, plus2, minus2, slope_pct}` —
+          `line_now` est la droite au dernier cours, les bandes `±1σ`/`±2σ` ses
+          enveloppes `line_now·e^{±kσ}`. Les clés historiques
+          (`perf_annual_raw`, `start`, `end`, `n_points`) restent.
 
     Raises:
         ToolError: ticker vide, introuvable, ou historique trop court.
@@ -59,7 +78,9 @@ def get_stock_analysis(ticker: str, view: Literal["summary", "full"] = "summary"
         analysis,
         prices,
         include_chart=include_chart,
-        benchmark=analysis_service.benchmark_prices() if include_chart else None,
+        # Le benchmark sert aussi le résumé (`risk_now`) : jamais le réseau en
+        # plus, `services/analysis.benchmark_prices` passe par le cache TTL.
+        benchmark=analysis_service.benchmark_prices(),
     )
     # État watchlist (#25) : même décoration que la route `/api/stock`, pour que
     # l'IA voie le tier et la fenêtre de confiance de la valeur qu'elle analyse.

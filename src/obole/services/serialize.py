@@ -10,9 +10,11 @@ d'usage (`services/analysis`), jamais par ce module.
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pandas as pd
 
 from obole import config
@@ -24,6 +26,7 @@ from obole.models import (
     CompanyKind,
     PriceSeries,
     RatioAnalysis,
+    RegressionResult,
     ScoredValue,
     ScreenResult,
     StockAnalysis,
@@ -147,6 +150,104 @@ def _downsample(series: pd.Series, max_points: int = 1200) -> pd.Series:
     return out
 
 
+def _market_stats(series: pd.Series, years: int) -> dict | None:
+    """Statistiques factuelles d'une série de multiples sur `years` ans (#41).
+
+    Renvoie `{now, median_10y, min_10y, max_10y, percentile_10y, as_of}` — ou
+    `None` si la série ne porte aucune valeur finie. Aucun verdict : le centile
+    dit seulement où se situe le dernier point dans sa propre histoire.
+
+    La fenêtre se découpe sur les **dates** (les `years` dernières années de la
+    série), jamais sur un nombre de points : une série quotidienne, hebdomadaire
+    ou annuelle donne la même fenêtre temporelle. `percentile_10y` = part des
+    valeurs de la fenêtre ≤ la valeur actuelle (0-100). Les valeurs non finies
+    (NaN, ±inf) sont ignorées, y compris en fin de série : `now` est la dernière
+    valeur exploitable et `as_of` sa date.
+    """
+    values = pd.to_numeric(series, errors="coerce").astype(float)
+    values = values[np.isfinite(values)]
+    if values.empty:
+        return None
+    window = values
+    if isinstance(values.index, pd.DatetimeIndex) and len(values) > 1:
+        cutoff = values.index[-1] - pd.DateOffset(years=years)
+        window = values[values.index >= cutoff]
+        if window.empty:  # index aberrant : la série entière reste la fenêtre
+            window = values
+    now = float(window.iloc[-1])
+    stamp = window.index[-1]
+    as_of = stamp.strftime("%Y-%m-%d") if hasattr(stamp, "strftime") else str(stamp)
+    return {
+        "now": round(now, 4),
+        "median_10y": round(float(window.median()), 4),
+        "min_10y": round(float(window.min()), 4),
+        "max_10y": round(float(window.max()), 4),
+        # Part des valeurs de la fenêtre ≤ la valeur actuelle, en pourcentage.
+        "percentile_10y": round(float((window <= now).mean()) * 100.0, 1),
+        "as_of": as_of,
+    }
+
+
+def _market_payload(fundamentals) -> dict:
+    """Bloc racine `market` : position historique des multiples (#41).
+
+    Calculé sur les séries **pleine résolution** déjà produites par
+    `services/analysis` (`valuation_series`, `dividend_yield`,
+    `shareholder_yield`), jamais sur les séries décimées du `chart`. Une série
+    absente laisse sa clé absente ; aucun multiple n'est recalculé ici.
+    """
+    if fundamentals is None:
+        return {}
+    multiples = fundamentals.valuation_series or {}
+    sources: tuple[tuple[str, pd.Series | None], ...] = (
+        ("p_fcf", multiples.get("p_fcf")),
+        ("p_s", multiples.get("p_s")),
+        ("p_b", multiples.get("p_b")),
+        ("div_yield", fundamentals.dividend_yield),
+        ("sh_yield", fundamentals.shareholder_yield),
+    )
+    market: dict[str, dict] = {}
+    for key, series in sources:
+        if series is None or not len(series):
+            continue
+        stats = _market_stats(series, config.MARKET_STATS_YEARS)
+        if stats is not None:
+            market[key] = stats
+    return market
+
+
+def _risk_now(
+    adj: pd.Series,
+    raw: pd.Series,
+    benchmark: PriceSeries | None,
+) -> tuple[dict, float | None]:
+    """Instantané « du jour » de la section Risque (#33) + seuil de vol anormal.
+
+    Chemin de calcul UNIQUE : `chart.risk` (vue full) et `risk_now` (les deux
+    vues) en sortent, donc ne peuvent pas diverger ; aucune formule n'est
+    dupliquée. Chute et volatilité se mesurent sur l'ajustée, le 12-1 sur la
+    brute. `benchmark` absent ou illisible laisse ses deux champs à `None`,
+    sans erreur.
+    """
+    snapshot = risk_engine.risk_snapshot(adj, raw)
+    bench_vol = None
+    bench_mom = None
+    if benchmark is not None:
+        bench_snapshot = risk_engine.risk_snapshot(benchmark.adjusted, benchmark.raw)
+        bench_vol = bench_snapshot["vol_pct"]
+        bench_mom = bench_snapshot["mom_12_1_pct"]
+    now = {
+        "drawdown_pct": snapshot["drawdown_pct"],
+        "peak_date": snapshot["peak_date"],
+        "vol_pct": snapshot["vol_pct"],
+        "vol_percentile": snapshot["vol_percentile"],
+        "bench_vol_pct": bench_vol,
+        "mom_12_1_pct": snapshot["mom_12_1_pct"],
+        "bench_mom_12_1_pct": bench_mom,
+    }
+    return now, snapshot["vol_threshold_pct"]
+
+
 def _risk_payload(
     adj: pd.Series,
     raw: pd.Series,
@@ -163,31 +264,16 @@ def _risk_payload(
     `benchmark` est lu une seule fois par le cas d'usage (`services/analysis`) :
     absent ou illisible, ses deux champs valent `None` — jamais d'exception.
     """
-    snapshot = risk_engine.risk_snapshot(adj, raw)
+    now, vol_threshold = _risk_now(adj, raw, benchmark)
     drawdown = risk_engine.drawdown_series(adj)
     vol = risk_engine.realized_vol_series(adj)
-
-    bench_vol = None
-    bench_mom = None
-    if benchmark is not None:
-        bench_snapshot = risk_engine.risk_snapshot(benchmark.adjusted, benchmark.raw)
-        bench_vol = bench_snapshot["vol_pct"]
-        bench_mom = bench_snapshot["mom_12_1_pct"]
 
     return {
         # Même longueur et même ordre que `chart.dates` (grille du cours décimé).
         "drawdown_pct": _vals(drawdown.reindex(grid)),
         "vol_pct": _vals(vol.reindex(grid)),
-        "vol_threshold_pct": snapshot["vol_threshold_pct"],
-        "now": {
-            "drawdown_pct": snapshot["drawdown_pct"],
-            "peak_date": snapshot["peak_date"],
-            "vol_pct": snapshot["vol_pct"],
-            "vol_percentile": snapshot["vol_percentile"],
-            "bench_vol_pct": bench_vol,
-            "mom_12_1_pct": snapshot["mom_12_1_pct"],
-            "bench_mom_12_1_pct": bench_mom,
-        },
+        "vol_threshold_pct": vol_threshold,
+        "now": now,
     }
 
 
@@ -532,7 +618,15 @@ def _manual_entries(ticker: str) -> list[dict]:
     return [{"year": e["year"], "metric": e["metric"]} for e in manual_data.get_manual(ticker)]
 
 
-def fundamentals_payload(analysis: StockAnalysis) -> dict | None:
+def fundamentals_payload(
+    analysis: StockAnalysis, *, include_manual_entries: bool = True
+) -> dict | None:
+    """Comptes d'une fiche action -> dict JSON.
+
+    `include_manual_entries=False` omet `manual_entries` (la liste des saisies
+    brutes, ~5 Ko) : les consommateurs qui ne tracent rien (outils MCP en
+    `summary`) n'en ont pas besoin. `manual_years` reste, il pèse quelques octets.
+    """
     f = analysis.fundamentals
     if f is None or f.table.empty:
         return None
@@ -547,11 +641,12 @@ def fundamentals_payload(analysis: StockAnalysis) -> dict | None:
         "valuation": None,
         "valuation_calc": f.valuation_calc,
         "manual_years": f.manual_years,
+    }
+    if include_manual_entries:
         # Entrées manuelles (année × métrique) : permet au front de compter un
         # « écrasement » EXACTEMENT comme le serveur (`metric in existing[year]`),
         # au lieu d'approximer sur les seules années. Léger (quelques dizaines).
-        "manual_entries": _manual_entries(analysis.identity.ticker),
-    }
+        payload["manual_entries"] = _manual_entries(analysis.identity.ticker)
     if f.valuation is not None and not f.valuation.empty:
         payload["valuation"] = {
             "years": [int(c) for c in f.valuation.columns],
@@ -892,6 +987,32 @@ def _events_payload(kind: str, ref: str | int) -> list[dict]:
         return []
 
 
+def _regression_block(regression: RegressionResult) -> dict:
+    """Une droite de régression -> bloc JSON complet (#41).
+
+    `line_now` = valeur de la droite au dernier cours ; les bandes sont les
+    enveloppes usuelles de la méthode, `line_now · e^{±kσ}` (k = 1 puis 2).
+    `a`/`b`/`sigma` restent en pleine précision : le front les réutilise pour
+    retracer exactement la droite. `slope_pct` est la pente annualisée lisible
+    (e^b − 1, en %) — même sens que `perf_annual_raw`, qui reste par compatibilité.
+    """
+    line = regression.fitted_now
+    return {
+        "a": regression.a,
+        "b": regression.b,
+        "sigma": regression.sigma,
+        "start": regression.start.isoformat(),
+        "end": regression.end.isoformat(),
+        "n_points": regression.n_points,
+        "line_now": line,
+        "plus1": line * math.exp(regression.sigma),
+        "minus1": line * math.exp(-regression.sigma),
+        "plus2": line * math.exp(2.0 * regression.sigma),
+        "minus2": line * math.exp(-2.0 * regression.sigma),
+        "slope_pct": round(regression.perf_annual * 100.0, 2),
+    }
+
+
 def analysis_to_dict(
     analysis: StockAnalysis,
     prices: PriceSeries,
@@ -902,10 +1023,12 @@ def analysis_to_dict(
 
     `include_chart=False` écarte la série de prix (le graphe) — qui pèse ~90 % du
     payload — pour les consommateurs qui ne tracent rien (outils MCP, prompt de
-    thèse). Le dict `chart` (dont `chart.risk`, #33) n'est alors PAS construit.
+    thèse). Le dict `chart` (dont `chart.risk`, #33) n'est alors PAS construit, et
+    `fundamentals.manual_entries` (saisies brutes, ~5 Ko) est omis ; `manual_years`
+    reste. `market` et `risk_now` sont présents dans les DEUX vues.
 
     `benchmark` = prix du CAC 40 lus par le cas d'usage (`services/analysis`) ;
-    absent, `chart.risk.now.bench_*` vaut `None`.
+    absent, `risk_now.bench_*` vaut `None`.
     """
     ind = analysis.indicators
     ident = analysis.identity
@@ -938,14 +1061,21 @@ def analysis_to_dict(
             "trend": _scored(ind.trend),
             "quality": _scored(ind.quality),
         },
+        # Position historique des multiples (séries pleine résolution) et
+        # instantané de risque : les deux vues les portent, sans série temporelle.
+        "market": _market_payload(analysis.fundamentals),
+        "risk_now": _risk_now(prices.adjusted, prices.raw, benchmark)[0],
         "regression": {
             "perf_annual_raw": round(analysis.regression_raw.perf_annual * 100, 2),
             "start": analysis.regression_raw.start.isoformat(),
             "end": analysis.regression_raw.end.isoformat(),
             "n_points": analysis.regression_raw.n_points,
+            # Droites complètes (#41) : brute (valorisation) et ajustée (perf).
+            "raw": _regression_block(analysis.regression_raw),
+            "adjusted": _regression_block(analysis.regression_adj),
         },
         "events": _events_payload("stock", ident.ticker),
-        "fundamentals": fundamentals_payload(analysis),
+        "fundamentals": fundamentals_payload(analysis, include_manual_entries=include_chart),
         "summary": [_summary_card(c) for c in analysis.summary],
         "profile": _profile_payload(ident),
         "has_thesis": _has_thesis(ident.ticker),
