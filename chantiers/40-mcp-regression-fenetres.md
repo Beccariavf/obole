@@ -120,6 +120,13 @@ la fenêtre de référence.
 - **Portes.** ruff check, ruff format --check, mypy (engine/services/mcp/models) et
   pytest hors réseau : verts. Test réseau (calibration Pernod) : vert, non skippé.
 
+- **Fenêtre `Réf.` : 20 ans par défaut.** La sélection passe par
+  `services.analysis.reference_window`, donc **20 ans** (pas 30 : cette règle
+  « financières » vit dans le miroir client `_mkwReferenceStart`). Une référence
+  persistée prime ; une financière sans référence peut donc diverger du front,
+  au-delà de la décimation — écart assumé, la source unique serveur restant
+  `reference_window`.
+
 - **Pour reprendre.** Aucun reste fonctionnel connu. Le front n'est pas touché
   (la table JS reste sur la série décimée ; écart assumé et documenté). Ticket #39
   (`get_price_chart`) n'était pas présent à l'implémentation : aucune dépendance.
