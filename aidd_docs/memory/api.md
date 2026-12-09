@@ -105,3 +105,18 @@ de la méthode « droite d'Obole » :
 Les prompts citent les noms d'outils entre backticks ; un test vérifie que
 chacun est réellement enregistré en mode nominal. Un ticker vide, invalide ou
 répété est refusé par une erreur MCP au message lisible.
+
+Depuis #44, la lecture du portefeuille couvre ses trois pages et les indices se
+modifient membre par membre :
+
+- `get_portfolio_performance`, `get_portfolio_dividends` et
+  `get_holding_performance` servent les mêmes payloads que
+  `GET /api/portfolio/performance`, `/dividend-metrics` et `/security` en
+  `view="full"`. En `view="summary"` (défaut), toute liste de plus de
+  `config.MCP_SUMMARY_MAX_LIST` (400) éléments est remplacée par
+  `{"omitted": true, "length": n}` ; `get_holding_performance` y ajoute un bloc
+  `summary` (perf cumulée titre/benchmark, dates, CAGR si ≥ 1 an).
+- `add_tickers_to_index` et `remove_tickers_from_index` modifient la composition
+  d'un indice sans réécrire la liste complète, via le même cas d'usage que
+  `update_index`. Retirer un ticker absent ou vider l'indice échoue
+  (`ToolError`) ; ce sont des outils d'écriture, masqués en mode lecture seule.

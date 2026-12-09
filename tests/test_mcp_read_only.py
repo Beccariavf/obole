@@ -89,9 +89,22 @@ async def test_nominal_exposes_write_tools():
         "add_transaction",
         "save_thesis",
         "create_index",
+        "add_tickers_to_index",
+        "remove_tickers_from_index",
         "add_to_watchlist",
         "remove_from_watchlist",
     } <= names
+
+
+@pytest.mark.anyio
+async def test_read_only_hides_index_membership_tools(monkeypatch):
+    """#44 : l'ajout/retrait d'un membre modifie la définition, donc masqué."""
+    monkeypatch.setenv("OBOLE_MCP_READ_ONLY", "1")
+    names = await _tool_names()
+    assert "add_tickers_to_index" not in names
+    assert "remove_tickers_from_index" not in names
+    assert "add_tickers_to_index" in tools_pkg.WRITE_TOOLS
+    assert "remove_tickers_from_index" in tools_pkg.WRITE_TOOLS
 
 
 @pytest.mark.anyio
