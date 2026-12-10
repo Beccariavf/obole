@@ -9,7 +9,11 @@ la garde explicite garantit un échec clair dans tous les cas.
 
 from __future__ import annotations
 
+from typing import Any
+
 from mcp.server.mcpserver.exceptions import ToolError
+
+from obole import config
 
 VALID_VIEWS = ("summary", "full")
 
@@ -29,3 +33,22 @@ def validate_view(view: str) -> str:
 def chart_enabled(view: str) -> bool:
     """Traduit `view` en `include_chart` (validation partagée via `validate_view`)."""
     return validate_view(view) == "full"
+
+
+def compact_long_lists(value: Any, max_length: int | None = None) -> Any:
+    """Remplace récursivement toute liste trop longue par un marqueur auditable.
+
+    En `view="summary"`, les séries jour par jour (courbes, dates) n'ont pas leur
+    place dans le contexte d'une IA : une liste de plus de `max_length` éléments
+    devient `{"omitted": True, "length": n}`. La longueur est conservée pour que
+    l'IA sache qu'une série existe et quelle taille elle a, sans en porter le
+    poids. Les listes courtes et les scalaires sont rendus inchangés.
+    """
+    limit = config.MCP_SUMMARY_MAX_LIST if max_length is None else max_length
+    if isinstance(value, list):
+        if len(value) > limit:
+            return {"omitted": True, "length": len(value)}
+        return [compact_long_lists(item, limit) for item in value]
+    if isinstance(value, dict):
+        return {key: compact_long_lists(item, limit) for key, item in value.items()}
+    return value

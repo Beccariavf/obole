@@ -1279,6 +1279,24 @@ class TestPortefeuilleViaOutil:
             assert f"`{bench['ticker']}`" in doc
         assert "<<" not in doc
 
+    def test_docstrings_des_nouvelles_lectures_sans_jeton(self):
+        """#44 : les docstrings exposées à l'IA n'ont aucun `<<…>>` non résolu."""
+        from obole import config
+        from obole.mcp.tools import portfolio as portfolio_tool
+
+        for fn in (
+            portfolio_tool.get_portfolio_performance,
+            portfolio_tool.get_portfolio_dividends,
+            portfolio_tool.get_holding_performance,
+        ):
+            assert "<<" not in (fn.__doc__ or ""), fn.__name__
+
+        doc = portfolio_tool.get_portfolio_performance.__doc__ or ""
+        for period in config.PORTFOLIO_PERIODS:
+            assert f"`{period}`" in doc
+        for bench in config.PORTFOLIO_BENCHMARKS:
+            assert f"`{bench['ticker']}`" in doc
+
 
 # --- Points de contrôle suivis (#21, bande « Suivi ») ------------------------
 

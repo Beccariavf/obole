@@ -159,6 +159,110 @@ def update_index(index_id: int, category_id: int, name: str, tickers: list[str])
     return {"status": "ok", "id": index_id}
 
 
+def add_tickers_to_index(index_id: int, tickers: list[str]) -> dict:
+    """Ajoute un ou plusieurs titres à un indice SANS réécrire sa composition.
+
+    Les membres existants sont **conservés** ; les tickers fournis sont
+    normalisés (espaces retirés, majuscules) et dédoublonnés comme dans
+    `update_index`. Un ticker déjà membre est ignoré (opération idempotente).
+    Passe par le même cas d'usage que `update_index` — aucun accès direct à la
+    base.
+
+    Args:
+        index_id: identifiant de l'indice (voir `list_indices`).
+        tickers: un ou plusieurs symboles Yahoo à ajouter (ex. `["MC.PA"]`).
+
+    Returns:
+        `{"status": "ok", "id": int, "tickers": [...]}` avec la composition
+        complète après ajout. Vérifiable ensuite via `list_indices`.
+
+    Raises:
+        ToolError: indice inconnu, liste vide après normalisation, ou ticker
+            invalide refusé par le cas d'usage.
+
+    Voir aussi `remove_tickers_from_index` pour l'opération inverse et
+    `get_index_analysis` pour analyser le panier après modification.
+    """
+    definition = _definition(index_id)
+    additions = _normalize_tickers(tickers)
+    if not additions:
+        raise ToolError("Aucun ticker à ajouter (liste vide après normalisation).")
+    members = list(definition["tickers"])
+    for code in additions:
+        if code not in members:
+            members.append(code)
+    if members != definition["tickers"]:
+        _rewrite(definition, members)
+    return {"status": "ok", "id": index_id, "tickers": members}
+
+
+def remove_tickers_from_index(index_id: int, tickers: list[str]) -> dict:
+    """Retire un ou plusieurs titres d'un indice SANS réécrire sa composition.
+
+    Les tickers fournis sont normalisés comme dans `update_index`. Un ticker
+    absent de l'indice fait échouer l'opération (jamais de retrait silencieux) ;
+    une suppression qui laisserait moins de 2 membres est refusée — pour
+    supprimer l'indice entier, utiliser `delete_index`.
+
+    Args:
+        index_id: identifiant de l'indice (voir `list_indices`).
+        tickers: un ou plusieurs symboles Yahoo à retirer.
+
+    Returns:
+        `{"status": "ok", "id": int, "tickers": [...]}` avec la composition
+        restante. Vérifiable ensuite via `list_indices`.
+
+    Raises:
+        ToolError: indice inconnu, liste vide, ticker absent, ou suppression
+            laissant moins de 2 membres.
+
+    Voir aussi `add_tickers_to_index` pour l'opération inverse et `delete_index`
+    pour supprimer l'indice entier.
+    """
+    definition = _definition(index_id)
+    removals = _normalize_tickers(tickers)
+    if not removals:
+        raise ToolError("Aucun ticker à retirer (liste vide après normalisation).")
+    members = list(definition["tickers"])
+    absent = [code for code in removals if code not in members]
+    if absent:
+        raise ToolError(f"Ticker(s) absent(s) de l'indice : {', '.join(absent)}")
+    remaining = [code for code in members if code not in set(removals)]
+    if len(remaining) < 2:
+        raise ToolError(
+            "Cette suppression laisserait moins de 2 membres : utiliser `delete_index` "
+            "pour supprimer l'indice entier."
+        )
+    _rewrite(definition, remaining)
+    return {"status": "ok", "id": index_id, "tickers": remaining}
+
+
+def _definition(index_id: int) -> dict:
+    """Définition d'un indice, ou `ToolError` s'il est inconnu."""
+    try:
+        return indices_service.get_index(index_id)
+    except IndexNotFound as exc:
+        raise ToolError(str(exc)) from None
+
+
+def _normalize_tickers(tickers: list[str]) -> list[str]:
+    """Normalise et dédoublonne via la règle unique de `services/indices`."""
+    try:
+        return indices_service.normalize_tickers(tickers)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+
+
+def _rewrite(definition: dict, members: list[str]) -> None:
+    """Réécrit la définition via le cas d'usage partagé (nom et catégorie conservés)."""
+    try:
+        indices_service.update_index(
+            definition["id"], definition["category_id"], definition["name"], members
+        )
+    except (IndexNotFound, ValueError) as exc:
+        raise ToolError(str(exc)) from None
+
+
 def delete_index(index_id: int) -> dict:
     """Supprime un indice (la catégorie et les autres indices sont conservés).
 
@@ -187,6 +291,8 @@ def register(server) -> None:
         delete_index_category,
         create_index,
         update_index,
+        add_tickers_to_index,
+        remove_tickers_from_index,
         delete_index,
     ):
         server.tool()(fn)

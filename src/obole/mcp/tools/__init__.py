@@ -72,6 +72,8 @@ WRITE_TOOLS = frozenset(
         "delete_index_category",
         "create_index",
         "update_index",
+        "add_tickers_to_index",
+        "remove_tickers_from_index",
         "delete_index",
         # Staging d'import (`propose_import` crée un brouillon : c'est une
         # écriture, même si son application reste réservée à l'utilisateur).

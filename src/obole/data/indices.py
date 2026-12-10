@@ -79,8 +79,14 @@ def delete_index(index_id: int) -> None:
     cache.delete_index(index_id)
 
 
-def _clean_tickers(tickers: list[str]) -> list[str]:
-    """Normalise (upper, strip) et dédoublonne en conservant l'ordre."""
+def normalize_tickers(tickers: list[str]) -> list[str]:
+    """Normalise (upper, strip) et dédoublonne en conservant l'ordre.
+
+    Règle **unique** de normalisation d'un membre d'indice, partagée par la
+    persistance (`_clean_tickers`) et la lecture fine côté MCP (#44). Aucune
+    contrainte de cardinalité ici : l'appelant décide du minimum (2 à la
+    création/mise à jour complète, 1 pour un ajout/retrait ciblé).
+    """
     seen: set[str] = set()
     out: list[str] = []
     for t in tickers:
@@ -89,6 +95,12 @@ def _clean_tickers(tickers: list[str]) -> list[str]:
             continue
         seen.add(t)
         out.append(t)
+    return out
+
+
+def _clean_tickers(tickers: list[str]) -> list[str]:
+    """Normalise (upper, strip), dédoublonne, puis exige au moins 2 membres."""
+    out = normalize_tickers(tickers)
     if len(out) < 2:
         raise ValueError("Un indice nécessite au moins 2 membres")
     return out

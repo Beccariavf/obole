@@ -94,11 +94,24 @@ async def test_nominal_exposes_write_tools():
         "add_transaction",
         "save_thesis",
         "create_index",
+        "add_tickers_to_index",
+        "remove_tickers_from_index",
         "add_to_watchlist",
         "remove_from_watchlist",
         "add_event",
         "delete_event",
     } <= names
+
+
+@pytest.mark.anyio
+async def test_read_only_hides_index_membership_tools(monkeypatch):
+    """#44 : l'ajout/retrait d'un membre modifie la définition, donc masqué."""
+    monkeypatch.setenv("OBOLE_MCP_READ_ONLY", "1")
+    names = await _tool_names()
+    assert "add_tickers_to_index" not in names
+    assert "remove_tickers_from_index" not in names
+    assert "add_tickers_to_index" in tools_pkg.WRITE_TOOLS
+    assert "remove_tickers_from_index" in tools_pkg.WRITE_TOOLS
 
 
 @pytest.mark.anyio
@@ -151,6 +164,16 @@ async def test_read_only_keeps_read_tools(monkeypatch):
     ):
         assert read_tool not in tools_pkg.WRITE_TOOLS
     assert {"add_event", "delete_event"} <= tools_pkg.WRITE_TOOLS
+
+
+@pytest.mark.anyio
+async def test_aucune_description_avec_jeton_de_gabarit():
+    """#44 : les descriptions exposées par le transport ne montrent aucun `<<…>>`."""
+    async with Client(_fresh_server()) as client:
+        tools = (await client.list_tools()).tools
+    assert tools
+    for tool in tools:
+        assert "<<" not in (tool.description or ""), tool.name
 
 
 def test_write_tools_covers_every_writing_verb():
