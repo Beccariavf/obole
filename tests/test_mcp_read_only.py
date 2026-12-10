@@ -51,6 +51,7 @@ TOOL_MODULES = (
     "events",
     "regression",
     "valuation",
+    "reference",
 )
 
 
@@ -152,6 +153,7 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "list_events",
         "get_saved_valuation",
         "refresh_ticker",
+        "get_method_reference",
     } <= names
     for read_tool in (
         "get_changes_since",
@@ -161,6 +163,7 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "list_events",
         "get_saved_valuation",
         "refresh_ticker",
+        "get_method_reference",
     ):
         assert read_tool not in tools_pkg.WRITE_TOOLS
     assert {"add_event", "delete_event"} <= tools_pkg.WRITE_TOOLS
