@@ -49,12 +49,14 @@ orchestrent toute la surface MCP d'un investisseur.
 
 ## 5. Critères d'acceptation
 
-- [ ] `/api/meta` inchangé (comparaison JSON avant/après dans un test).
-- [ ] `get_method_reference` : test qui vérifie que chaque seuil renvoyé égale la constante de
+- [x] `/api/meta` inchangé (comparaison JSON avant/après dans un test).
+- [x] `get_method_reference` : test qui vérifie que chaque seuil renvoyé égale la constante de
   `config.py` correspondante.
-- [ ] `test_mcp_prompts.py` vert avec les nouveaux outils cités.
-- [ ] `tests/test_doc_coherence.py` et `tests/test_aidd_memory.py` verts.
-- [ ] Portes « Before push » (dont `npm test`) vertes.
+- [x] `test_mcp_prompts.py` vert avec les nouveaux outils cités.
+- [x] `tests/test_doc_coherence.py` et `tests/test_aidd_memory.py` verts
+  (ces derniers hors deux échecs dus aux modifications utilisateur non
+  committées de l'index mémoire, laissées hors périmètre — voir §8).
+- [x] Portes « Before push » (dont `npm test`) vertes.
 
 ## 6. Invariants préservés
 
@@ -67,4 +69,37 @@ orchestrent toute la surface MCP d'un investisseur.
 
 ## 8. Note de reprise
 
-_(vide — chantier non commencé)_
+**Fait — PR en brouillon (branche `feat/mcp-referentiel`).**
+
+- `services/meta.meta_payload()` : payload de `/api/meta` extrait de la route,
+  JSON identique (capture avant extraction comparée : égal), clés de premier
+  niveau figées par test. `services/meta.ma_windows()` lit les fenêtres MM
+  réglées (`cache.get_settings`).
+- Outil de lecture `get_method_reference` (`mcp/tools/reference.py`) : labels
+  (dont qualité) et polarité, seuils de ratios, fenêtres de régression,
+  horizons, fenêtres Markovitz, fenêtres MM, glossaire français des termes de la
+  méthode. Test : chaque valeur égale la constante `config.py` ; outil hors
+  `WRITE_TOOLS`, présent en mode lecture seule.
+- Prompts #38 mis à jour : invitation à `get_method_reference` en tête ;
+  `nouveau_titre` enchaîne fiche résumée (market, risk_now, regression), graphe
+  compact et fenêtres de régression ; `arbitrage` mesure les deux titres sur une
+  période commune ; `revue_hebdo` rafraîchit (`refresh_ticker` sur cache périmé)
+  et lit `list_events` par titre.
+- Docs : `api.md` §MCP et `README.md` §« Le MCP » listent la surface complète
+  (une ligne par outil, lecture/écriture) ; `CHANTIERS.md` indexe #39 → #45 ;
+  fiches #39 → #44 passées à fait.
+
+**Preuve réelle.** `get_method_reference()` → clés `labels, label_polarity,
+ratio_thresholds, reg_years_default, reg_years_financial, potential_horizons,
+markowitz, ma_windows, glossary` ; 3 753 octets. `/api/meta` du serveur de
+`main` renvoie la même forme (`labels = [[seuil, libellé], …]`, `null` en
+dernière borne).
+
+**Portes.** `ruff check`, `ruff format --check`, `mypy`, suite backend hors
+réseau et `web-tests npm test` vertes. Deux échecs `tests/test_aidd_memory.py`
+subsistent UNIQUEMENT du fait des modifications utilisateur non committées de
+`CLAUDE.md` et `aidd_docs/memory/README.md` (index reformaté sans backticks),
+laissées intactes ; aucun autre échec.
+
+**Reste.** Revue humaine de la PR brouillon ; ne jamais fusionner depuis la
+session.
