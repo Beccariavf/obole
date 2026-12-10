@@ -1,6 +1,6 @@
 # #45 — MCP : référentiel de la méthode et prompts mis à jour
 
-> **Statut :** à faire · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** en cours · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/mcp-referentiel` · **Taille :** ~½ session
 > **Fiche parente :** série « MCP investisseur » (#39 → #45) — **dépend de #39 à #44**
 

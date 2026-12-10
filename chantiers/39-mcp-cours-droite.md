@@ -1,6 +1,6 @@
 # #39 — MCP : cours et droite compacts (`get_price_chart`)
 
-> **Statut :** à faire · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/mcp-cours-droite` · **Taille :** ~1 session
 > **Fiche parente :** série « MCP investisseur » (#39 → #45)
 
@@ -102,7 +102,7 @@ la fenêtre demandée. L'IA peut décrire le graphe héro sans le voir.
 
 ## 8. Note de reprise
 
-**Fait (branche `feat/mcp-cours-droite`) :**
+**Fait — fusionné sur `main` :**
 
 - `src/obole/services/price_view.py` : `price_chart` (modes `window` / `reference` /
   `full`, `raw` / `adjusted`, décimation `_downsample` + dernier point conservé,
@@ -129,6 +129,6 @@ valent `None` sur une série numériquement plate ; la docstring de l'outil donn
 les bornes 10–250 ; tests ajustés (compte exact, R² recalculé, ajustée non
 proportionnelle, financière 30 ans, série plate).
 
-**Reste à faire :** revue indépendante puis PR en brouillon (orchestrateur).
+**Reste à faire :** rien — fusionné sur `main`.
 Aucun code de `engine/regression.py` ni `serialize.py` modifié.
 

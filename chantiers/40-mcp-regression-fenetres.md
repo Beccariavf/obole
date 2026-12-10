@@ -1,6 +1,6 @@
 # #40 — MCP : droite sur plusieurs fenêtres (table Markovitz serveur)
 
-> **Statut :** en revue · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/mcp-regression-fenetres` · **Taille :** ~1 session
 > **Fiche parente :** série « MCP investisseur » (#39 → #45)
 
@@ -79,7 +79,7 @@ la fenêtre de référence.
 
 ## 8. Note de reprise
 
-**État : implémenté, testé, PR brouillon ouverte — rien de fusionné.**
+**État : fait — fusionné sur `main`.**
 
 - **Livré.**
   - `engine/regression.py::r_squared` (ajout seul) : `1 − SS_res/SS_tot` sur les
