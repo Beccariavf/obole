@@ -125,6 +125,75 @@ Les outils vivent dans `mcp/tools/` (leur docstring est la documentation lue par
 l'IA) et suivent les mêmes règles que l'API ; le mode `--read-only` masque les
 outils d'écriture.
 
+### Surface par famille
+
+Une ligne par outil ; `lecture` désigne un outil disponible aussi en mode
+`--read-only`, `écriture` un outil masqué dans ce mode (chaque écriture snapshot
+la base avant de s'exécuter).
+
+| Famille | Outil | Accès |
+|---|---|---|
+| Socle | `obole_status` | lecture |
+| Analyse & ratio | `get_stock_analysis` | lecture |
+| Analyse & ratio | `get_ratio_analysis` | lecture |
+| Analyse & ratio | `get_index_analysis` | lecture |
+| Recherche & screener | `search_tickers` | lecture |
+| Recherche & screener | `screen_french_stocks` | lecture |
+| Cours & régression | `get_price_chart` | lecture |
+| Cours & régression | `get_regression_windows` | lecture |
+| Cours & régression | `measure_between` | lecture |
+| Méthode | `get_method_reference` | lecture |
+| Journal & événements | `get_changes_since` | lecture |
+| Journal & événements | `review_thesis` | lecture |
+| Journal & événements | `list_events` | lecture |
+| Journal & événements | `get_saved_valuation` | lecture |
+| Journal & événements | `refresh_ticker` | lecture |
+| Journal & événements | `add_event` | écriture |
+| Journal & événements | `delete_event` | écriture |
+| Thèse & points de contrôle | `write_thesis` | lecture |
+| Thèse & points de contrôle | `get_thesis` | lecture |
+| Thèse & points de contrôle | `list_theses` | lecture |
+| Thèse & points de contrôle | `list_checkpoints` | lecture |
+| Thèse & points de contrôle | `save_thesis` | écriture |
+| Thèse & points de contrôle | `delete_thesis` | écriture |
+| Thèse & points de contrôle | `add_checkpoint` | écriture |
+| Thèse & points de contrôle | `update_checkpoint` | écriture |
+| Thèse & points de contrôle | `delete_checkpoint` | écriture |
+| Watchlist | `get_watchlist` | lecture |
+| Watchlist | `rank_watchlist` | lecture |
+| Watchlist | `add_to_watchlist` | écriture |
+| Watchlist | `remove_from_watchlist` | écriture |
+| Portefeuille | `get_portfolio_summary` | lecture |
+| Portefeuille | `get_portfolio_performance` | lecture |
+| Portefeuille | `get_portfolio_dividends` | lecture |
+| Portefeuille | `get_portfolio_risk` | lecture |
+| Portefeuille | `get_holding_performance` | lecture |
+| Portefeuille | `test_portfolio_correlation` | lecture |
+| Portefeuille | `list_accounts` | lecture |
+| Portefeuille | `list_transactions` | lecture |
+| Portefeuille | `list_dividends` | lecture |
+| Portefeuille | `list_positions` | lecture |
+| Portefeuille | `list_portfolio_tags` | lecture |
+| Portefeuille | `create_account` | écriture |
+| Portefeuille | `delete_account` | écriture |
+| Portefeuille | `add_transaction` | écriture |
+| Portefeuille | `update_transaction` | écriture |
+| Portefeuille | `delete_transaction` | écriture |
+| Portefeuille | `add_dividend` | écriture |
+| Portefeuille | `update_dividend` | écriture |
+| Portefeuille | `delete_dividend` | écriture |
+| Indices | `list_indices` | lecture |
+| Indices | `create_index` | écriture |
+| Indices | `update_index` | écriture |
+| Indices | `delete_index` | écriture |
+| Indices | `create_index_category` | écriture |
+| Indices | `delete_index_category` | écriture |
+| Indices | `add_tickers_to_index` | écriture |
+| Indices | `remove_tickers_from_index` | écriture |
+| Import CSV | `propose_import` | écriture (brouillon) |
+
+### Contrats détaillés
+
 Depuis #43, l'IA peut annoter les graphes et lire la valorisation enregistrée :
 
 - `list_events(kind, ref)`, `add_event(kind, ref, date, label, description?)` et
@@ -143,22 +212,29 @@ Depuis #43, l'IA peut annoter les graphes et lire la valorisation enregistrée :
 Depuis #38, trois **prompts** — du texte, aucun appel LLM — exposent les routines
 de la méthode « droite d'Obole » :
 
-- `revue_hebdo` : changements de la semaine (`get_changes_since` sur 7 jours),
-  revue de thèse (`review_thesis`) de chaque titre qui a un événement et une
-  thèse, puis classement de la watchlist par marge de sécurité, marges faibles
-  ou négatives **et**, séparément, cours proches de la droite (la marge ne
-  coïncide pas avec l'écart à la droite) ; thèses à relire, points de contrôle
-  ouverts, puis synthèse en actions possibles (sans décider à la place de
-  l'utilisateur) ;
-- `nouveau_titre` : analyse, lecture méthode (z, écart-type, potentiels,
-  tendance, qualité, type d'entreprise), thèse et proposition argumentée de tier ;
-- `arbitrage` : deux analyses et un ratio ; la marge de sécurité n'est comparée
-  que si les titres sont suivis (`rank_watchlist`), sinon prix juste et cours sont
+- `revue_hebdo` : rafraîchissement des titres suivis dont le cache est vieux
+  (`refresh_ticker`) et annotations récentes (`list_events`), puis changements
+  de la semaine (`get_changes_since` sur 7 jours), revue de thèse
+  (`review_thesis`) de chaque titre qui a un événement et une thèse, puis
+  classement de la watchlist par marge de sécurité, marges faibles ou négatives
+  **et**, séparément, cours proches de la droite (la marge ne coïncide pas avec
+  l'écart à la droite) ; thèses à relire, points de contrôle ouverts, puis
+  synthèse en actions possibles (sans décider à la place de l'utilisateur) ;
+- `nouveau_titre` : analyse (`get_stock_analysis`, blocs `market`, `risk_now` et
+  `regression`), graphe compact (`get_price_chart`), robustesse de la décote sur
+  plusieurs fenêtres (`get_regression_windows`), lecture méthode (z,
+  écart-type, potentiels, tendance, qualité, type d'entreprise), thèse et
+  proposition argumentée de tier ;
+- `arbitrage` : deux analyses et un ratio ; mesure des deux titres sur une
+  **même période** (`measure_between`) ; la marge de sécurité n'est comparée que
+  si les titres sont suivis (`rank_watchlist`), sinon prix juste et cours sont
   seuls confrontés — sans calcul de marge ni conseil personnalisé.
 
-Les prompts citent les noms d'outils entre backticks ; un test vérifie que
-chacun est réellement enregistré en mode nominal. Un ticker vide, invalide ou
-répété est refusé par une erreur MCP au message lisible.
+Chaque prompt ouvre sur une invitation à appeler `get_method_reference` quand
+l'IA doit expliquer un libellé, une couleur ou un seuil. Les prompts citent les
+noms d'outils entre backticks ; un test vérifie que chacun est réellement
+enregistré en mode nominal. Un ticker vide, invalide ou répété est refusé par
+une erreur MCP au message lisible.
 
 - MCP (#42) : l'outil de lecture `measure_between(ticker, start, end?, series)`
   mesure un titre entre deux dates — variation, durée, CAGR (masqué sous un an),
@@ -186,3 +262,13 @@ modifient membre par membre :
   d'un indice sans réécrire la liste complète, via le même cas d'usage que
   `update_index`. Retirer un ticker absent ou vider l'indice échoue
   (`ToolError`) ; ce sont des outils d'écriture, masqués en mode lecture seule.
+
+- MCP (#45) : l'outil de lecture `get_method_reference()` expose la grille de la
+  méthode — labels (distance σ, écart-type, performance, potentiel, qualité, β,
+  ρ) avec leur polarité, seuils de ratios, fenêtres de régression
+  (`reg_years_default`/`reg_years_financial`), horizons de potentiel, fenêtres
+  de la table Markovitz, fenêtres **réglées** des moyennes mobiles et un
+  glossaire des termes. Il lit `services.meta.meta_payload()` — le même payload
+  que `/api/meta`, dont la construction a été extraite de la route — et
+  `services.meta.ma_windows()` pour les réglages persistés : aucun seuil n'est
+  dupliqué. Lecture seule, disponible dans tous les modes.

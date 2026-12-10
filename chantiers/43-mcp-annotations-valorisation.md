@@ -1,6 +1,6 @@
 # #43 — MCP : annotations, prix juste enregistré, rafraîchissement
 
-> **Statut :** à faire · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/mcp-annotations` · **Taille :** ~1 session
 > **Fiche parente :** série « MCP investisseur » (#39 → #45)
 
@@ -85,4 +85,4 @@ J1 et J2 implémentés sur `feat/mcp-annotations`.
 - Preuve réelle sur copie de base : événement stock `RI.PA` créé, listé puis
   supprimé ; `get_saved_valuation("RI.PA")` → `{"saved": null}` (aucun réglage
   enregistré) ; `cache.sqlite` du dépôt inchangé (empreinte vérifiée).
-- Portes « Before commit » vertes. Reste : revue indépendante puis PR draft.
+- Portes « Before commit » vertes. Reste : rien — fusionné sur `main`.

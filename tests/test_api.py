@@ -338,6 +338,64 @@ class TestScreenerPing:
 class TestMeta:
     """#06 : /api/meta expose les seuils de config.py (source unique du front)."""
 
+    #: Clés de premier niveau **figées** (#45) : un ajout/retrait est un
+    #: changement de contrat pour le front et l'outil MCP `get_method_reference`.
+    TOP_LEVEL_KEYS = [
+        "labels",
+        "label_polarity",
+        "ratio_thresholds",
+        "reg_years_default",
+        "reg_years_financial",
+        "beta_min_points",
+        "corr_min_points",
+        "potential_horizons",
+        "markowitz",
+        "risk",
+        "quant_groups",
+        "dividend_groups",
+        "portfolio_dividend_groups",
+        "portfolio_dividend_polarity",
+        "portfolio_dividend_units",
+        "portfolio_dividend_gap_scale_pp",
+        "portfolio_stat_groups",
+        "portfolio_months",
+        "dividend_colors",
+        "dividend_cagr_horizons",
+        "dividend_default_window_years",
+        "dividend_min_window_years",
+        "chart_heights",
+        "metric_units",
+        "fundamental_metrics",
+        "valuation_metrics",
+        "valuation_groups",
+        "valuation_horizon_years",
+        "valuation_target_default",
+        "valuation_periods",
+        "valuation_period_default",
+        "valuation_matrix",
+        "valuation_color_ratios",
+        "valuation_chart",
+        "checkpoint_label_max",
+        "portfolio_tag_max",
+        "portfolio_corr_min_obs",
+        "portfolio_corr_annotate_max",
+        "watch",
+    ]
+
+    def test_payload_identique_a_meta_payload(self, client):
+        """#45 : la route et le service partagé rendent exactement le même JSON.
+
+        L'égalité route ↔ `meta_payload()` est le contrat du refactor (même forme
+        JSON) ; la liste figée des clés de premier niveau verrouille tout ajout ou
+        retrait d'une entrée. L'identité avec le JSON d'avant l'extraction a été
+        vérifiée hors test, par capture manuelle.
+        """
+        from obole.services.meta import meta_payload
+
+        route = client.get("/api/meta").json()
+        assert route == meta_payload()
+        assert list(route) == self.TOP_LEVEL_KEYS
+
     def test_200_serves_all_thresholds(self, client):
         from obole import config
 

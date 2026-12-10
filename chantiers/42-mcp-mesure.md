@@ -1,6 +1,6 @@
 # #42 — MCP : mesure entre deux dates (`measure_between`)
 
-> **Statut :** à faire · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/mcp-mesure` · **Taille :** ~½ session
 > **Fiche parente :** série « MCP investisseur » (#39 → #45)
 
@@ -73,5 +73,5 @@ Preuve réelle `RI.PA` : 2022-01-03 → 2026-12-09 (total-return) −57,21 %, CA
 pire repli −68,87 % ; 2010-01-04 → 2020-01-02 (brut) +163,60 %, CAGR +10,19 %, pire
 repli −24,70 %.
 
-Reste : revue humaine de la PR brouillon ; ne jamais fusionner sans elle.
+Reste : rien — fusionné sur `main`.
 

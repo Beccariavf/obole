@@ -1,6 +1,6 @@
 # #41 — MCP : fiche résumée complète (multiples, risque, droite)
 
-> **Statut :** en revue (PR draft) · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/mcp-fiche-resumee` · **Taille :** ~1 session
 > **Fiche parente :** série « MCP investisseur » (#39 → #45)
 
@@ -100,5 +100,4 @@ multiples (`p_fcf.now` 15,40 / centile 7,6 ; `div_yield` centile 92,3), `risk_no
 bout dans `tests/test_mcp_tools.py` ; la parité outil ↔ API en `summary` écarte
 `chart` **et** `manual_entries`. `chart` garde exactement ses clés en `full`.
 
-**Reste à faire.** Rien côté code ; la PR draft attend la revue humaine. Ne pas
-fusionner depuis la session.
+**Reste à faire.** Rien — fusionné sur `main`.

@@ -74,7 +74,7 @@ titre d'un indice sans réécrire sa composition.
 
 ## 8. Note de reprise
 
-_Terminé — PR en brouillon ouverte._
+_Terminé — fusionné sur `main`._
 
 - **Livré** : trois outils de lecture dans `mcp/tools/portfolio.py`
   (`get_portfolio_performance`, `get_portfolio_dividends`,
@@ -99,5 +99,4 @@ _Terminé — PR en brouillon ouverte._
   identique avant/après ; retrait absent et vidage refusés par `ToolError`.
 - **Portes** : ruff check, ruff format --check, mypy et pytest `not network`
   vertes.
-- **Suite** : rien en attente. Ne pas fusionner sans revue humaine ; mettre à
-  jour `CHANTIERS.md` à la fusion (hors de cette fiche).
+- **Suite** : rien en attente — fusionné sur `main` ; `CHANTIERS.md` porte le statut fait.

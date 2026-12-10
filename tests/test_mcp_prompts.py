@@ -122,8 +122,18 @@ async def test_rendu_revue_hebdo():
         "list_theses",
         "get_thesis",
         "list_checkpoints",
+        "refresh_ticker",
+        "list_events",
+        "get_method_reference",
     ):
         assert f"`{tool}`" in text
+    # #45 : le rafraîchissement ouvre la routine, avant les changements.
+    assert text.index("`refresh_ticker`") < text.index("`get_changes_since`")
+    # La fraîcheur se lit dans la fiche (date de fin de régression) et les
+    # annotations se lisent graphe par graphe, avec les arguments de `list_events`.
+    assert "regression.raw.end" in text
+    assert 'kind="stock"' in text
+    assert "ref=<ticker>" in text
     # #37 : les changements des 7 derniers jours ouvrent la routine, puis la
     # revue de thèse des titres qui ont un événement.
     assert "7 jours" in text
@@ -144,8 +154,21 @@ async def test_rendu_nouveau_titre_et_normalisation(nominal):
     # Le ticker est normalisé en majuscules dans le rendu.
     assert "RI.PA" in text
     assert "ri.pa" not in text
-    for tool in ("get_stock_analysis", "write_thesis", "save_thesis", "add_to_watchlist"):
+    for tool in (
+        "get_stock_analysis",
+        "write_thesis",
+        "save_thesis",
+        "add_to_watchlist",
+        "get_price_chart",
+        "get_regression_windows",
+        "get_method_reference",
+    ):
         assert f"`{tool}`" in text
+    # #45 : la fiche résumée se lit avec ses trois blocs (#41).
+    for block in ("market", "risk_now", "regression"):
+        assert block in text
+    # La décote se vérifie sur plusieurs fenêtres (#40).
+    assert "robuste" in text
     # Lecture méthode : z, écart-type, potentiels, tendance, qualité, type.
     for term in ("z", "écart-type", "potentiels", "tendance", "qualité", "industrielle"):
         assert term in text
@@ -163,6 +186,10 @@ async def test_rendu_arbitrage():
     assert "RI.PA" in text and "AI.PA" in text
     assert "`get_stock_analysis`" in text
     assert "`get_ratio_analysis`" in text
+    assert "`measure_between`" in text
+    assert "`get_method_reference`" in text
+    # #45 : la mesure porte sur une période commune aux deux titres.
+    assert "même période" in text
     for term in ("marge", "potentiel", "qualité", "tendance"):
         assert term in text
     # La marge n'existe que pour les titres suivis : source citée, aucun calcul.

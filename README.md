@@ -75,6 +75,76 @@ En mode nominal, chaque écriture pilotée par l'IA **copie la base** au préala
 Le serveur ne fait **aucun** appel de modèle : il expose des données et des opérations.
 L'IA raisonne, rédige et propose ; Obole calcule et persiste.
 
+### Outils exposés, par famille
+
+Une ligne par outil. Les outils d'**écriture** sont masqués par `--read-only` ; en mode
+nominal, chacun copie la base avant de s'exécuter.
+
+| Famille | Outil | Accès |
+|---|---|---|
+| Socle | `obole_status` | lecture |
+| Analyse & ratio | `get_stock_analysis` | lecture |
+| Analyse & ratio | `get_ratio_analysis` | lecture |
+| Analyse & ratio | `get_index_analysis` | lecture |
+| Recherche & screener | `search_tickers` | lecture |
+| Recherche & screener | `screen_french_stocks` | lecture |
+| Cours & régression | `get_price_chart` | lecture |
+| Cours & régression | `get_regression_windows` | lecture |
+| Cours & régression | `measure_between` | lecture |
+| Méthode | `get_method_reference` | lecture |
+| Journal & événements | `get_changes_since` | lecture |
+| Journal & événements | `review_thesis` | lecture |
+| Journal & événements | `list_events` | lecture |
+| Journal & événements | `get_saved_valuation` | lecture |
+| Journal & événements | `refresh_ticker` | lecture |
+| Journal & événements | `add_event` | écriture |
+| Journal & événements | `delete_event` | écriture |
+| Thèse & points de contrôle | `write_thesis` | lecture |
+| Thèse & points de contrôle | `get_thesis` | lecture |
+| Thèse & points de contrôle | `list_theses` | lecture |
+| Thèse & points de contrôle | `list_checkpoints` | lecture |
+| Thèse & points de contrôle | `save_thesis` | écriture |
+| Thèse & points de contrôle | `delete_thesis` | écriture |
+| Thèse & points de contrôle | `add_checkpoint` | écriture |
+| Thèse & points de contrôle | `update_checkpoint` | écriture |
+| Thèse & points de contrôle | `delete_checkpoint` | écriture |
+| Watchlist | `get_watchlist` | lecture |
+| Watchlist | `rank_watchlist` | lecture |
+| Watchlist | `add_to_watchlist` | écriture |
+| Watchlist | `remove_from_watchlist` | écriture |
+| Portefeuille | `get_portfolio_summary` | lecture |
+| Portefeuille | `get_portfolio_performance` | lecture |
+| Portefeuille | `get_portfolio_dividends` | lecture |
+| Portefeuille | `get_portfolio_risk` | lecture |
+| Portefeuille | `get_holding_performance` | lecture |
+| Portefeuille | `test_portfolio_correlation` | lecture |
+| Portefeuille | `list_accounts` | lecture |
+| Portefeuille | `list_transactions` | lecture |
+| Portefeuille | `list_dividends` | lecture |
+| Portefeuille | `list_positions` | lecture |
+| Portefeuille | `list_portfolio_tags` | lecture |
+| Portefeuille | `create_account` | écriture |
+| Portefeuille | `delete_account` | écriture |
+| Portefeuille | `add_transaction` | écriture |
+| Portefeuille | `update_transaction` | écriture |
+| Portefeuille | `delete_transaction` | écriture |
+| Portefeuille | `add_dividend` | écriture |
+| Portefeuille | `update_dividend` | écriture |
+| Portefeuille | `delete_dividend` | écriture |
+| Indices | `list_indices` | lecture |
+| Indices | `create_index` | écriture |
+| Indices | `update_index` | écriture |
+| Indices | `delete_index` | écriture |
+| Indices | `create_index_category` | écriture |
+| Indices | `delete_index_category` | écriture |
+| Indices | `add_tickers_to_index` | écriture |
+| Indices | `remove_tickers_from_index` | écriture |
+| Import CSV | `propose_import` | écriture (brouillon) |
+
+Trois **prompts** (du texte, aucun appel de modèle) orchestrent la méthode :
+`revue_hebdo`, `nouveau_titre` et `arbitrage`. Ils invitent l'IA à appeler
+`get_method_reference` pour expliquer un libellé, une couleur ou un seuil.
+
 Exemple de configuration cliente (Claude Desktop) :
 
 ```json

@@ -48,29 +48,40 @@ def revue_hebdo() -> str:
     """Revue hebdomadaire de la watchlist : changements, marges, thèses et points.
 
     Calcule la date d'il y a 7 jours, lit les franchissements (`get_changes_since`),
-    propose une revue (`review_thesis`) pour chaque titre qui a un événement et une
-    thèse, puis déroule un classement par marge de sécurité, relève **séparément**
-    les marges faibles ou négatives et les cours proches de la droite, et termine
-    par une synthèse courte en actions possibles — sans décider à la place de
-    l'utilisateur.
+    rafraîchit les titres au cache périmé (`refresh_ticker`), relève les annotations
+    récentes (`list_events`), propose une revue (`review_thesis`) pour chaque titre
+    qui a un événement et une thèse, puis déroule un classement par marge de
+    sécurité, relève **séparément** les marges faibles ou négatives et les cours
+    proches de la droite, et termine par une synthèse courte en actions possibles
+    — sans décider à la place de l'utilisateur.
     """
     return f"""\
 # Revue hebdomadaire de la watchlist
 
+Si tu dois expliquer un libellé, une couleur ou un seuil, appelle d'abord
+`get_method_reference` : il donne la grille de lecture de la méthode.
+
 Tu animes la revue hebdomadaire de la watchlist d'Obole. Avance par étapes et
 présente des faits : la décision revient à l'utilisateur.
 
-1. **Changements de la semaine.** Calcule la date d'il y a 7 jours (AAAA-MM-JJ)
+1. **Rafraîchissement et annotations récentes.** Appelle `get_watchlist` pour la
+   liste suivie. Avant de conclure sur un titre, appelle `get_stock_analysis` en
+   vue résumé et lis la date regression.raw.end (dernière séance en cache) :
+   si elle précède la dernière séance ouvrée, appelle `refresh_ticker` sur ce
+   titre — jamais en aveugle sur tout l'univers. Pour chaque titre suivi, appelle
+   ensuite `list_events` avec kind="stock" et ref=<ticker> ; retiens les
+   annotations récentes et cite-les dans la revue.
+2. **Changements de la semaine.** Calcule la date d'il y a 7 jours (AAAA-MM-JJ)
    et appelle `get_changes_since` avec cette date. Relève les titres qui portent
    au moins un événement : libellé de z, signe de marge, tendance ou tier.
-2. **Revue des thèses qui ont bougé.** Appelle `list_theses` pour connaître les
+3. **Revue des thèses qui ont bougé.** Appelle `list_theses` pour connaître les
    titres qui ont une thèse. Pour chaque titre à événement qui y figure, appelle
    `review_thesis` et déroule son prompt : un verdict par point ouvert, argumenté
    par un chiffre cité, puis les gestes proposés.
-3. **État des tiers.** Appelle `get_watchlist` pour lire les valeurs suivies,
-   leur tier et leur fenêtre de confiance. Les tiers sont fixés par
-   l'utilisateur : tu les rapportes, tu ne les réordonnes pas.
-4. **Classement par marge.** Appelle `rank_watchlist` pour obtenir les titres
+4. **État des tiers.** Reprends la liste de l'étape 1 : valeurs suivies, tier et
+   fenêtre de confiance. Les tiers sont fixés par l'utilisateur : tu les
+   rapportes, tu ne les réordonnes pas.
+5. **Classement par marge.** Appelle `rank_watchlist` pour obtenir les titres
    triés par marge de sécurité. La marge compare le prix juste au cours (prix
    juste enregistré, sinon prix d'entrée à 12 %/an jusqu'à la droite à 5 ans) :
    elle **ne coïncide pas** avec l'écart à la droite. Repère donc séparément :
@@ -79,12 +90,12 @@ présente des faits : la décision revient à l'utilisateur.
      droite faible).
    Cite la source du prix juste (saved ou regression) et le rendement cible de
    chaque ligne.
-5. **Thèses concernées.** Reprends la liste de `list_theses` et appelle
+6. **Thèses concernées.** Reprends la liste de `list_theses` et appelle
    `get_thesis` seulement sur les titres qui y figurent et qui ressortent du
    classement du jour.
-6. **Points ouverts.** Pour chaque action concernée, appelle `list_checkpoints`
+7. **Points ouverts.** Pour chaque action concernée, appelle `list_checkpoints`
    et relève les points non cochés.
-7. **Synthèse courte.** Termine par une liste d'actions possibles (relire une
+8. **Synthèse courte.** Termine par une liste d'actions possibles (relire une
    thèse, cocher un point, approfondir un titre), formulée comme des options.
    Ne tranche pas.
 
@@ -95,7 +106,9 @@ présente des faits : la décision revient à l'utilisateur.
 def nouveau_titre(ticker: str) -> str:
     """Analyse d'un nouveau titre : méthode, thèse et proposition de tier.
 
-    Lit l'analyse (`get_stock_analysis`), expose la lecture méthode (z, σ,
+    Lit l'analyse (`get_stock_analysis`, blocs `market`, `risk_now`, `regression`),
+    le graphe compact (`get_price_chart`) et la robustesse de la décote sur plusieurs
+    fenêtres (`get_regression_windows`), expose la lecture méthode (z, σ,
     potentiels, tendance, qualité, type d'entreprise), prépare la thèse
     (`write_thesis` puis `save_thesis` après validation), puis propose un tier
     argumenté (1..3). L'ajout en watchlist (`add_to_watchlist`) est proposé,
@@ -105,12 +118,25 @@ def nouveau_titre(ticker: str) -> str:
     return f"""\
 # Analyse d'un nouveau titre : {clean}
 
+Si tu dois expliquer un libellé, une couleur ou un seuil, appelle d'abord
+`get_method_reference` : il donne la grille de lecture de la méthode.
+
 Tu instruis la fiche d'un titre que l'utilisateur envisage d'ajouter. Tu exposes
 les faits, tu ne décides pas à sa place.
 
 1. **Analyse.** Appelle `get_stock_analysis` sur {clean} en vue résumé. Relève
-   l'identité, les comptes et les avertissements éventuels.
-2. **Lecture méthode.** Commente les chiffres clés, sans les recalculer :
+   l'identité, les comptes et les avertissements éventuels, puis lis les trois
+   blocs : market (multiples actuels, médiane et centile sur 10 ans),
+   risk_now (repli et volatilité du moment) et regression (droite brute et
+   ajustée, pente, σ, bandes, z).
+2. **Graphe compact.** Appelle `get_price_chart` sur {clean} (série brute pour la
+   valorisation, ajustée pour la performance) pour décrire le cours, la droite,
+   les bandes ±1σ/±2σ et les moyennes mobiles sans charger la fiche complète.
+3. **Robustesse de la décote.** Appelle `get_regression_windows` sur {clean} :
+   un z stable d'une fenêtre à l'autre signale une décote robuste ; un z qui
+   change de signe est un artefact de période, et une confiance 1 − R² élevée
+   rend le z fragile.
+4. **Lecture méthode.** Commente les chiffres clés, sans les recalculer :
    - z : distance en écarts-types à la droite de régression (un z négatif
      signifie un cours sous la droite) ;
    - écart-type : volatilité, avec sa polarité ;
@@ -119,12 +145,12 @@ les faits, tu ne décides pas à sa place.
    - qualité et ROE ;
    - type d'entreprise : industrielle ou financière (le schéma de comptes et la
      fenêtre de régression diffèrent).
-3. **Thèse.** Appelle `write_thesis` pour obtenir le prompt de thèse structuré et
+5. **Thèse.** Appelle `write_thesis` pour obtenir le prompt de thèse structuré et
    ses données, rédige la thèse, puis propose `save_thesis` si l'outil est
    disponible et si l'utilisateur la valide.
-4. **Tier.** Propose un tier (1, 2 ou 3) en l'argumentant à partir des chiffres
+6. **Tier.** Propose un tier (1, 2 ou 3) en l'argumentant à partir des chiffres
    ci-dessus. C'est une proposition : l'utilisateur choisit.
-5. **Watchlist.** Si `add_to_watchlist` est disponible, tu peux le proposer avec
+7. **Watchlist.** Si `add_to_watchlist` est disponible, tu peux le proposer avec
    le tier retenu, mais seulement après accord explicite ; ne l'impose jamais.
 
 {_CONVENTIONS}
@@ -134,9 +160,9 @@ les faits, tu ne décides pas à sa place.
 def arbitrage(ticker_a: str, ticker_b: str) -> str:
     """Arbitrage entre deux titres : analyses, ratio et comparaison des critères.
 
-    Confronte marge, potentiel 5 ans, qualité et tendance, puis expose
-    l'arbitrage sans conseil personnalisé. Les deux tickers doivent être
-    différents.
+    Confronte marge, potentiel 5 ans, qualité, tendance et la performance mesurée
+    sur une période commune (`measure_between`), puis expose l'arbitrage sans
+    conseil personnalisé. Les deux tickers doivent être différents.
     """
     a = _normalize(ticker_a)
     b = _normalize(ticker_b)
@@ -148,24 +174,32 @@ def arbitrage(ticker_a: str, ticker_b: str) -> str:
     return f"""\
 # Arbitrage entre deux titres : {a} vs {b}
 
+Si tu dois expliquer un libellé, une couleur ou un seuil, appelle d'abord
+`get_method_reference` : il donne la grille de lecture de la méthode.
+
 Tu compares deux titres pour éclairer un arbitrage. Tu exposes les faits, tu ne
 délivres aucun conseil personnalisé.
 
 1. **Analyses.** Appelle `get_stock_analysis` sur {a} et sur {b} en vue résumé.
 2. **Ratio.** Appelle `get_ratio_analysis` avec a = {a} et b = {b} pour situer
    {a} relativement à {b} (distance à la droite, tendance, β, ρ).
-3. **Marge.** La marge de sécurité n'est exposée que pour les titres suivis. Si
+3. **Mesure commune.** Appelle `measure_between` sur {a} et sur {b} avec la
+   **même période** (mêmes dates de début et de fin) : compare la performance
+   total-return, le CAGR et le pire repli sur une base commune, sans mélanger
+   deux fenêtres.
+4. **Marge.** La marge de sécurité n'est exposée que pour les titres suivis. Si
    les deux titres figurent dans la watchlist (`get_watchlist`), appelle
    `rank_watchlist` et lis leur marge et la source du prix juste. Sinon, dis que
    la marge n'est pas disponible : ne la calcule pas et compare seulement le prix
    juste au cours.
-4. **Comparaison.** Confronte, pour les deux titres :
+5. **Comparaison.** Confronte, pour les deux titres :
    - la marge de sécurité quand elle est disponible, et la source du prix juste ;
    - le potentiel à 5 ans ;
    - la qualité ;
-   - la tendance.
+   - la tendance ;
+   - la performance et le repli sur la période commune de `measure_between`.
    Dis explicitement sur quel critère chacun est favorisé.
-5. **Conclusion.** Expose l'arbitrage (ce que chaque titre apporte et ce qu'il
+6. **Conclusion.** Expose l'arbitrage (ce que chaque titre apporte et ce qu'il
    coûte), sans recommandation d'achat. La décision revient à l'utilisateur.
 
 {_CONVENTIONS}

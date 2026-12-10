@@ -37,6 +37,7 @@ from obole.mcp.tools import (
     measure,
     portfolio,
     ratio,
+    reference,
     regression,
     screener,
     search,
@@ -166,6 +167,7 @@ def register(server) -> None:
     stock.register(target)
     ratio.register(target)
     regression.register(target)
+    reference.register(target)
     search.register(target)
     indices.register(target)
     screener.register(target)
