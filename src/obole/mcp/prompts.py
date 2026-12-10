@@ -65,10 +65,12 @@ Tu animes la revue hebdomadaire de la watchlist d'Obole. Avance par étapes et
 présente des faits : la décision revient à l'utilisateur.
 
 1. **Rafraîchissement et annotations récentes.** Appelle `get_watchlist` pour la
-   liste suivie. Si le cours d'un titre peut être périmé (cache ancien, dernière
-   séance dépassée), appelle `refresh_ticker` sur ce titre — jamais en aveugle
-   sur tout l'univers. Appelle ensuite `list_events` pour retrouver les
-   annotations récentes et les citer dans la revue.
+   liste suivie. Avant de conclure sur un titre, appelle `get_stock_analysis` en
+   vue résumé et lis la date regression.raw.end (dernière séance en cache) :
+   si elle précède la dernière séance ouvrée, appelle `refresh_ticker` sur ce
+   titre — jamais en aveugle sur tout l'univers. Pour chaque titre suivi, appelle
+   ensuite `list_events` avec kind="stock" et ref=<ticker> ; retiens les
+   annotations récentes et cite-les dans la revue.
 2. **Changements de la semaine.** Calcule la date d'il y a 7 jours (AAAA-MM-JJ)
    et appelle `get_changes_since` avec cette date. Relève les titres qui portent
    au moins un événement : libellé de z, signe de marge, tendance ou tier.

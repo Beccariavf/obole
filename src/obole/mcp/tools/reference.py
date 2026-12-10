@@ -80,13 +80,18 @@ def get_method_reference() -> dict:
     """Grille de lecture de la méthode « droite d'Obole » : labels, seuils et glossaire.
 
     À appeler dès qu'il faut **expliquer** un libellé, une couleur ou un seuil
-    (« pourquoi −1,8 σ est décoté ? », « que veut dire “Haussière” ? »), ou pour
-    savoir à partir de quelle valeur un label change. Les libellés sont des
+    (« pourquoi −2,3 σ est “Décotée” ? », « que veut dire “Haussière” ? »), ou
+    pour savoir à partir de quelle valeur un label change. Les libellés sont des
     listes `[borne_sup_exclue, label]` : la première borne qui dépasse la valeur
-    donne le label, la dernière entrée (`null`) capte le reste. La polarité dit
-    si une valeur est « bonne » (bleu) ou « mauvaise » (rouge) : `"lt"` = bon si
-    la valeur est sous le seuil, `"ge"` = bon si elle est au-dessus. Les seuils
-    de ratios portent le même sens (`"le"` = bon si ≤ seuil).
+    donne le label, la dernière entrée (`null`) capte le reste.
+
+    Formes exactes :
+    - `label_polarity` : `{famille: [sens, seuil]}` — `"lt"` = bon si la valeur
+      est sous le seuil, `"ge"` = bon si elle est au-dessus ;
+    - `ratio_thresholds` : `{nom du ratio: [seuil, sens]}` — sens `"ge"` = bon
+      si ≥ seuil, `"le"` = bon si ≤ seuil ;
+    - `markowitz.table_windows` : fenêtres en années, où `0` désigne
+      l'historique complet (`MAX`).
 
     Returns:
         `{labels, label_polarity, ratio_thresholds, reg_years_default,

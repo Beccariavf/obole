@@ -385,9 +385,10 @@ class TestMeta:
     def test_payload_identique_a_meta_payload(self, client):
         """#45 : la route et le service partagé rendent exactement le même JSON.
 
-        Le JSON a été capturé tel quel avant l'extraction ; ce test verrouille
-        l'égalité route ↔ `meta_payload()` (même forme JSON) et la liste figée
-        des clés de premier niveau.
+        L'égalité route ↔ `meta_payload()` est le contrat du refactor (même forme
+        JSON) ; la liste figée des clés de premier niveau verrouille tout ajout ou
+        retrait d'une entrée. L'identité avec le JSON d'avant l'extraction a été
+        vérifiée hors test, par capture manuelle.
         """
         from obole.services.meta import meta_payload
 

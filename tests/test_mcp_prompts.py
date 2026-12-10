@@ -129,6 +129,11 @@ async def test_rendu_revue_hebdo():
         assert f"`{tool}`" in text
     # #45 : le rafraîchissement ouvre la routine, avant les changements.
     assert text.index("`refresh_ticker`") < text.index("`get_changes_since`")
+    # La fraîcheur se lit dans la fiche (date de fin de régression) et les
+    # annotations se lisent graphe par graphe, avec les arguments de `list_events`.
+    assert "regression.raw.end" in text
+    assert 'kind="stock"' in text
+    assert "ref=<ticker>" in text
     # #37 : les changements des 7 derniers jours ouvrent la routine, puis la
     # revue de thèse des titres qui ont un événement.
     assert "7 jours" in text
