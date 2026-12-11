@@ -25,9 +25,7 @@ _FILES_BLOCK = re.compile(r"<!-- files:start -->(.*?)<!-- files:end -->", re.DOT
 # `@aidd_docs/memory/api.md` (câblage lu par l'outil) et lien markdown
 # `[api.md](api.md)` (index lisible). Un sous-dossier (`internal/`, `external/`)
 # est lu sur demande : il n'appartient pas à l'ensemble des fichiers racine.
-_MD_LINK = re.compile(
-    r"`([^`]+\.md)`|@([\w./-]+\.md)|\[[^\]]*\]\(([^)\s]+\.md)\)"
-)
+_MD_LINK = re.compile(r"`([^`]+\.md)`|@([\w./-]+\.md)|\[[^\]]*\]\(([^)\s]+\.md)\)")
 
 
 def _memory_files() -> set[str]:
