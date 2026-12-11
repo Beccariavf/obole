@@ -63,9 +63,10 @@ EXCLUSIVEMENT de documents officiels et fiables.
 Un bandeau court, puis exactement quatre rubriques.
 
 **Bandeau** — les chiffres clés (chiffre d'affaires, marge, résultat, dette nette,
-guidance) confrontés à N-1, puis un verdict de surprise contre la guidance, à
-défaut contre le consensus s'il est disponible, à défaut contre N-1. Si une
-référence manque, écris « non mesurable » pour ce point : n'invente aucun chiffre.
+guidance) confrontés à N-1, puis un verdict de surprise (au-dessus, en ligne,
+en dessous) contre CHACUNE des trois références : la guidance de la direction,
+le consensus des analystes s'il est disponible, et N-1. Si une référence
+manque, écris « non mesurable » pour ce point : n'invente aucun chiffre.
 
 ## Ce qui a changé
 Ce qui diffère de la publication précédente (moteurs, guidance, ton, priorités).
