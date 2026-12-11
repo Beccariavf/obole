@@ -1833,6 +1833,56 @@ select.pf-ctl {
 .suivi-add .search-input { flex: 1; padding: 7px 10px; font-size: 13px; }
 .suivi-error { font-size: 12.5px; color: var(--bad); margin: 8px 0 0; }
 
+/* --- Résultats : sources, consigne, historique (#46) -------------------- */
+/* Le bloc réunit quatre éléments sous un seul titre. Les badges restent
+   NEUTRES (gris) : un site IR renseigné n'est ni un bien ni un mal. */
+.earnings-block { display: flex; flex-direction: column; gap: 14px; margin: 20px 0; }
+.earnings-title {
+  margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.01em;
+}
+.earnings-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.earnings-head .spacer { flex: 1; }
+.earnings-card-title { font-size: 13px; font-weight: 600; }
+.earnings-badge {
+  font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--text-soft);
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 999px; padding: 2px 8px;
+}
+.earnings-count { font-size: 12px; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+
+.earnings-form {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px;
+}
+.earnings-field {
+  display: flex; flex-direction: column; gap: 5px;
+  font-size: 12px; color: var(--text-soft); min-width: 160px; flex: 1 1 200px;
+}
+.earnings-field .search-input { width: 100%; padding: 7px 10px; font-size: 13px; }
+.earnings-form-actions { flex: 0 0 auto; }
+.earnings-msg { font-size: 12.5px; color: var(--text-soft); margin: 8px 0 0; }
+
+.earnings-list { list-style: none; margin: 0; padding: 0; }
+.earnings-item { border-top: 1px solid var(--border); padding: 6px 0; }
+.earnings-item:first-child { border-top: none; }
+.earnings-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.earnings-toggle {
+  display: flex; align-items: baseline; gap: 10px; flex: 1 1 220px;
+  background: none; border: none; padding: 6px 0; cursor: pointer;
+  text-align: left; color: var(--text); font-family: inherit;
+  border-radius: 6px;
+}
+.earnings-toggle:hover .earnings-period, .earnings-toggle:focus-visible .earnings-period {
+  color: var(--accent);
+}
+.earnings-period { font-size: 13.5px; font-weight: 600; }
+.earnings-date { font-size: 12px; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.earnings-chevron { font-size: 11px; color: var(--text-soft); }
+.earnings-source-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.earnings-source { text-decoration: none; }
+.earn-remove { flex: 0 0 auto; }
+.earnings-body { margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--border); }
+
 .thesis-conflict {
   display: flex; align-items: center; gap: 10px;
   background: var(--bad-bg); border: 1px solid var(--bad);

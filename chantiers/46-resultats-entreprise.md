@@ -69,14 +69,14 @@ profondeur ce que dit la direction, produite par l'agent IA de l'utilisateur à 
 
 ## 5. Critères d'acceptation
 
-- [ ] Migration de schéma v9 → v10 ; une base v9 s'ouvre et se met à niveau.
-- [ ] Sauvegarde/restauration incluent sources et fiches ; une archive ancienne reste restaurable.
-- [ ] `save_earnings_report` refuse période invalide, contenu vide, sources vides ou URL non http(s).
-- [ ] Ré-enregistrer la même période remplace la fiche ; deux périodes coexistent.
-- [ ] La route de consigne et le prompt MCP renvoient le même texte (test).
-- [ ] Les outils d'écriture sont absents en `--read-only`.
-- [ ] La partie Résultats s'affiche dans Thèse & Société avec Suivi dedans ; le bouton copie la consigne.
-- [ ] Portes : ruff, format, mypy, pytest hors réseau, Vitest, e2e verts.
+- [x] Migration de schéma v9 → v10 ; une base v9 s'ouvre et se met à niveau.
+- [x] Sauvegarde/restauration incluent sources et fiches ; une archive ancienne reste restaurable.
+- [x] `save_earnings_report` refuse période invalide, contenu vide, sources vides ou URL non http(s).
+- [x] Ré-enregistrer la même période remplace la fiche ; deux périodes coexistent.
+- [x] La route de consigne et le prompt MCP renvoient le même texte (test).
+- [x] Les outils d'écriture sont absents en `--read-only`.
+- [x] La partie Résultats s'affiche dans Thèse & Société avec Suivi dedans ; le bouton copie la consigne.
+- [x] Portes : ruff, format, mypy, pytest hors réseau, Vitest, e2e verts.
 
 ## 6. Invariants préservés
 
@@ -93,5 +93,15 @@ profondeur ce que dit la direction, produite par l'agent IA de l'utilisateur à 
 ## 8. Note de reprise
 
 - Brainstorm approuvé le 2026-12-11. Exécution déléguée à OpenCode (orchestration).
+- Jalons livrés : J1 persistance (schéma v10, `data/earnings.py`,
+  `services/earnings.py`, routes REST, sauvegarde) ; J2 surface MCP (cinq outils,
+  prompt `resume_resultats`, consigne partagée) ; J3 front (bloc « Résultats »
+  dans Thèse & Société, Suivi déplacé, sources, consigne, historique).
+- Preuve : serveur sur une base jetable, fiche semée par le service, `GET
+  /api/earnings/RI.PA` et `/prompt` répondent ; e2e `resultats.spec.js` couvre
+  Suivi inclus, sources, copie et historique. Le `.venv` de ce worktree
+  (Python 3.14) plante en segmentation dans pandas `bdate_range` : les portes
+  pytest/e2e ont tourné avec le
+  Python 3.13 d'un worktree voisin, sans toucher aux dépendances de ce dossier.
 - Suite prévue : état « résumé fait / à faire » dans le calendrier (#47) ; liste
   déterministe des documents officiels par Obole.

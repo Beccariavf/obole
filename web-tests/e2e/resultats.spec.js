@@ -1,0 +1,144 @@
+import { expect, test } from "@playwright/test";
+
+// Partie « Résultats » (#46) dans Thèse & Société : la bande Suivi y est
+// déplacée, les sources de la société se saisissent, la consigne se copie et
+// l'historique déplie le markdown. Le test SÈME sa fiche via la route REST de
+// semis (la CI part d'un checkout neuf, sans `cache.sqlite`) et restaure l'état.
+
+const SOURCES = [
+  {
+    type: "communique",
+    title: "Communiqué annuel 2025",
+    url: "https://exemple.fr/communique-2025",
+    date: "2025-08-28",
+  },
+  {
+    type: "presentation",
+    title: "Présentation FY25",
+    url: "https://exemple.fr/presentation-fy25",
+    date: "2025-08-28",
+  },
+];
+
+const CONTENU = [
+  "## Ce qui a changé",
+  "",
+  "La marge opérationnelle progresse de 40 points de base.",
+  "",
+  "## Moteurs par segment",
+  "",
+  "Les spiritueux stratégiques portent la croissance.",
+].join("\n");
+
+test("Résultats : Suivi dans le bloc, sources, consigne copiée et historique (#46)", async ({
+  page,
+  request,
+}) => {
+  // --- semis / sauvegarde de l'état ---------------------------------------
+  const avantSources = await request.get("/api/earnings/RI.PA/sources");
+  const sourcesPrecedentes = avantSources.ok() ? await avantSources.json() : null;
+  const avantFiche = await request.get("/api/earnings/RI.PA/FY%202025");
+
+  await request.put("/api/earnings/RI.PA/sources", {
+    data: {
+      ir_url: "https://exemple.fr/investisseurs",
+      isin: "FR0000120693",
+      lei: "52990012345678901234",
+    },
+  });
+  await request.put("/api/earnings/RI.PA/FY%202025", {
+    data: { published_on: "2025-08-28", content: CONTENU, sources: SOURCES },
+  });
+
+  try {
+    await page.goto("/#RI.PA/these");
+    await expect(page.locator(".header")).toBeVisible();
+
+    // Le bloc titré « Résultats » contient la bande Suivi (une seule copie).
+    const bloc = page.locator(".earnings-block");
+    await expect(bloc).toBeVisible();
+    await expect(bloc.locator(".earnings-title")).toHaveText("Résultats");
+    await expect(bloc.locator(".suivi-card")).toBeVisible();
+    await expect(page.locator("#these-section .suivi-card")).toHaveCount(1);
+
+    // Sources de la société : les valeurs enregistrées sont chargées.
+    const sources = bloc.locator(".earnings-sources");
+    await expect(sources).toBeVisible();
+    await expect(sources.locator('input[aria-label="Site relations investisseurs"]')).toHaveValue(
+      "https://exemple.fr/investisseurs",
+    );
+    await expect(sources.locator('input[aria-label="ISIN"]')).toHaveValue("FR0000120693");
+    await expect(sources.locator('input[aria-label="LEI"]')).toHaveValue(
+      "52990012345678901234",
+    );
+
+    // La consigne : on remplace la réponse réseau (aucune dépendance à yfinance)
+    // et on capture le presse-papiers pour prouver que le texte copié est bien
+    // celui de la route.
+    await page.route("**/api/earnings/RI.PA/prompt", (route) =>
+      route.fulfill({ json: { prompt: "CONSIGNE DE TEST #46" } }),
+    );
+    await page.evaluate(() => {
+      window.__copie = null;
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async (text) => {
+            window.__copie = text;
+          },
+        },
+      });
+    });
+    await bloc.locator("button", { hasText: "Copier la consigne" }).click();
+    await expect(bloc.locator("button", { hasText: "Consigne copiée" })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => window.__copie))
+      .toBe("CONSIGNE DE TEST #46");
+
+    // Historique : période, date, sources en liens, dépliage du markdown.
+    const historique = bloc.locator(".earnings-history");
+    await expect(historique).toBeVisible();
+    const ligne = historique.locator(".earnings-item", { hasText: "FY 2025" });
+    await expect(ligne).toBeVisible();
+    await expect(ligne.locator(".earnings-date")).toHaveText("2025-08-28");
+    await expect(ligne.locator(".earnings-source")).toHaveCount(2);
+    await expect(ligne.locator(".earnings-source").first()).toHaveAttribute(
+      "href",
+      SOURCES[0].url,
+    );
+    // Le corps n'est pas rendu avant le dépliage.
+    await expect(ligne.locator(".earnings-body")).toHaveCount(0);
+    await ligne.locator(".earnings-toggle").click();
+    await expect(ligne.locator(".earnings-body")).toBeVisible();
+    await expect(ligne.locator(".earnings-body h2").first()).toHaveText("Ce qui a changé");
+
+    // Suppression : confirmation acceptée, la ligne disparaît.
+    page.on("dialog", (dialog) => dialog.accept());
+    await ligne.locator(".earn-remove").click();
+    await expect(historique.locator(".earnings-item", { hasText: "FY 2025" })).toHaveCount(0);
+    await expect(historique).toContainText("Aucune fiche de résultats");
+  } finally {
+    await page.unroute("**/api/earnings/RI.PA/prompt").catch(() => {});
+    if (avantFiche.ok()) {
+      const fiche = await avantFiche.json();
+      await request.put("/api/earnings/RI.PA/FY%202025", {
+        data: {
+          published_on: fiche.published_on,
+          content: fiche.content,
+          sources: fiche.sources,
+        },
+      });
+    } else {
+      await request.delete("/api/earnings/RI.PA/FY%202025");
+    }
+    if (sourcesPrecedentes) {
+      await request.put("/api/earnings/RI.PA/sources", {
+        data: {
+          ir_url: sourcesPrecedentes.ir_url,
+          isin: sourcesPrecedentes.isin,
+          lei: sourcesPrecedentes.lei,
+        },
+      });
+    }
+  }
+});

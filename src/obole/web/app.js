@@ -24,6 +24,7 @@ import { valorisationMixin } from "./valorisation.js";
 import { riskMixin } from "./risk.js";
 import { thesisMixin } from "./thesis.js";
 import { checkpointsMixin } from "./suivi.js";
+import { earningsMixin } from "./earnings.js";
 import { watchlistMixin } from "./watchlist.js";
 import { convictionMixin } from "./conviction-mixin.js";
 
@@ -177,6 +178,7 @@ export function obole() {
     ...riskMixin,
     ...thesisMixin,
     ...checkpointsMixin,
+    ...earningsMixin,
     ...watchlistMixin,
     ...convictionMixin,
 
