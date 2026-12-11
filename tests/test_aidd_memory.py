@@ -21,11 +21,7 @@ _BLOCK = re.compile(
     re.DOTALL,
 )
 _FILES_BLOCK = re.compile(r"<!-- files:start -->(.*?)<!-- files:end -->", re.DOTALL)
-# Trois écritures admises pour une entrée : lien code (`` `api.md` ``), import
-# `@aidd_docs/memory/api.md` (câblage lu par l'outil) et lien markdown
-# `[api.md](api.md)` (index lisible). Un sous-dossier (`internal/`, `external/`)
-# est lu sur demande : il n'appartient pas à l'ensemble des fichiers racine.
-_MD_LINK = re.compile(r"`([^`]+\.md)`|@([\w./-]+\.md)|\[[^\]]*\]\(([^)\s]+\.md)\)")
+_MD_LINK = re.compile(r"`([^`]+\.md)`")
 
 
 def _memory_files() -> set[str]:
@@ -43,12 +39,8 @@ def _listed(block: str, where: str) -> set[str]:
     names = set()
     for line in block.splitlines():
         match = _MD_LINK.search(line)
-        if not match:
-            continue
-        path = next(group for group in match.groups() if group)
-        if path.startswith(("internal/", "external/")) or "/internal/" in path:
-            continue  # lu sur demande, hors ensemble des fichiers racine
-        names.add(Path(path).name)
+        if match:
+            names.add(Path(match.group(1)).name)
     assert names, f"aucun fichier listé dans {where}"
     return names
 
