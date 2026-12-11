@@ -20,6 +20,8 @@ outils d'écriture cités par `nouveau_titre`.
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
+from unittest.mock import patch
 
 import pytest
 from mcp import Client
@@ -31,7 +33,14 @@ from obole.mcp import prompts as prompts_pkg
 from obole.mcp import server as mcp_server
 from obole.mcp import tools as tools_pkg
 
-PROMPTS = {"revue_hebdo", "nouveau_titre", "arbitrage"}
+PROMPTS = {"revue_hebdo", "nouveau_titre", "arbitrage", "resume_resultats"}
+
+# Analyse simulée pour `resume_resultats` : la consigne lit l'identité et le
+# profil, jamais le réseau (aucun test ne touche yfinance hors marqueur réseau).
+_EARNINGS_PAYLOAD = {
+    "identity": {"ticker": "RI.PA", "name": "Pernod Ricard", "isin": "FR0000120693"},
+    "profile": {"next_earnings": "2027-02-15"},
+}
 
 CONVENTIONS = ("bleu = bien", "z négatif", "lecture seule", "n'invente jamais")
 
@@ -39,6 +48,22 @@ CONVENTIONS = ("bleu = bien", "z négatif", "lecture seule", "n'invente jamais")
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
+
+
+@contextmanager
+def _patch_earnings():
+    """Analyse simulée pour `resume_resultats` (aucun appel réseau)."""
+    with (
+        patch(
+            "obole.services.earnings.analysis_service.analyze_ticker",
+            return_value=(object(), None),
+        ),
+        patch(
+            "obole.services.earnings.serialize.analysis_to_dict",
+            return_value=_EARNINGS_PAYLOAD,
+        ),
+    ):
+        yield
 
 
 @pytest.fixture
@@ -89,7 +114,7 @@ async def _prompt_error(name: str, arguments: dict[str, str]) -> MCPError:
 
 
 @pytest.mark.anyio
-async def test_liste_les_trois_prompts_avec_description_francaise():
+async def test_liste_les_prompts_avec_description_francaise():
     prompts = await _list_prompts()
     names = {p.name for p in prompts}
     assert names == PROMPTS
@@ -105,6 +130,7 @@ async def test_arguments_des_prompts():
     assert [a.name for a in (by_name["revue_hebdo"].arguments or [])] == []
     assert [a.name for a in (by_name["nouveau_titre"].arguments or [])] == ["ticker"]
     assert [a.name for a in (by_name["arbitrage"].arguments or [])] == ["ticker_a", "ticker_b"]
+    assert [a.name for a in (by_name["resume_resultats"].arguments or [])] == ["ticker"]
 
 
 # --- Rendu -------------------------------------------------------------------
@@ -202,6 +228,30 @@ async def test_rendu_arbitrage():
         assert convention in text
 
 
+@pytest.mark.anyio
+async def test_rendu_resume_resultats(nominal):
+    from obole.data import earnings as earnings_data
+
+    earnings_data.save_company_sources("RI.PA", "https://x.fr/ir", None, None)
+    with _patch_earnings():
+        text = await _render("resume_resultats", {"ticker": "ri.pa"}, server=nominal)
+    assert "Pernod Ricard" in text
+    assert "RI.PA" in text and "ri.pa" not in text
+    assert "https://x.fr/ir" in text
+    assert "`save_earnings_report`" in text
+    assert "n'appelle pas `save_earnings_report`" in text
+    for rubrique in (
+        "## Ce qui a changé",
+        "## Moteurs par segment",
+        "## Q&A et non-dits",
+        "## Risques et signaux faibles",
+    ):
+        assert rubrique in text
+    # L'ordre des sources est explicitement imposé.
+    assert "info-financiere.fr" in text
+    assert text.index("info-financiere.fr") < text.index("Euronext")
+
+
 # --- Cohérence des backticks -------------------------------------------------
 
 
@@ -212,11 +262,13 @@ async def test_tout_backtick_est_un_outil_enregistre(nominal):
     Ce test protège #37 : ajouter un prompt qui cite `get_changes_since` ou
     `review_thesis` avant que l'outil existe le fait échouer.
     """
-    rendered = [
-        await _render("revue_hebdo", server=nominal),
-        await _render("nouveau_titre", {"ticker": "RI.PA"}, server=nominal),
-        await _render("arbitrage", {"ticker_a": "RI.PA", "ticker_b": "AI.PA"}, server=nominal),
-    ]
+    with _patch_earnings():
+        rendered = [
+            await _render("revue_hebdo", server=nominal),
+            await _render("nouveau_titre", {"ticker": "RI.PA"}, server=nominal),
+            await _render("arbitrage", {"ticker_a": "RI.PA", "ticker_b": "AI.PA"}, server=nominal),
+            await _render("resume_resultats", {"ticker": "RI.PA"}, server=nominal),
+        ]
     cited: set[str] = set()
     for text in rendered:
         cited.update(re.findall(r"`([^`]+)`", text))

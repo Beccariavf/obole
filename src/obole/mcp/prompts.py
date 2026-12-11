@@ -1,10 +1,15 @@
 """Prompts MCP d'Obole (#38) — les routines de la méthode en texte reproductible.
 
-Un prompt est du **texte** : aucun appel LLM, aucune lecture de données, aucun
-outil nouveau. L'IA cliente le reçoit comme une consigne et déroule elle-même les
-outils que le texte cite. Les trois routines (revue de la watchlist, analyse d'un
-nouveau titre, arbitrage entre deux titres) appliquent ainsi la même méthode
-« droite d'Obole » d'une session à l'autre.
+Un prompt est du **texte** : aucun appel LLM, aucun outil nouveau. L'IA cliente
+le reçoit comme une consigne et déroule elle-même les outils que le texte cite.
+Les routines (revue de la watchlist, analyse d'un nouveau titre, arbitrage entre
+deux titres, analyse d'une publication de résultats) appliquent ainsi la même
+méthode « droite d'Obole » d'une session à l'autre.
+
+`resume_resultats` fait exception à « aucune lecture de données » : sa consigne
+cite la société, ses identifiants et la dernière fiche, et elle est produite par
+`services.earnings.build_prompt` — **le même texte** que la route REST, par
+construction.
 
 **Cohérence garantie par test.** Tout nom cité entre backticks dans un prompt est
 un outil réellement enregistré en mode nominal : on n'y met donc QUE des noms
@@ -21,6 +26,8 @@ from __future__ import annotations
 from mcp.shared.exceptions import MCPError
 from mcp_types import INVALID_PARAMS
 
+from obole.data import yahoo
+from obole.services import earnings as earnings_service
 from obole.services import watchlist as watchlist_service
 
 # Rappels communs à toutes les routines : la polarité couleur, le sens de z, la
@@ -206,8 +213,37 @@ délivres aucun conseil personnalisé.
 """
 
 
+def resume_resultats(ticker: str) -> str:
+    """Consigne d'analyse d'une publication de résultats, prête à dérouler.
+
+    Sert **le même texte** que `GET /api/earnings/{ticker}/prompt` : la société
+    (nom, site IR, ISIN, LEI), la dernière et la prochaine échéance, la dernière
+    fiche enregistrée (période et extrait, pour dire ce qui a changé), l'ordre
+    imposé des sources (dépôt réglementé info-financiere.fr par ISIN/LEI, puis
+    communiqué et présentation du site IR, puis Euronext, enfin transcription et
+    consensus), l'obligation de citer chaque source avec sa date et son type, le
+    gabarit exact de la fiche, et la règle « sans document fiable, n'appelle pas
+    `save_earnings_report` ».
+
+    L'IA lit elle-même les documents, rédige la fiche puis la persiste avec
+    `save_earnings_report` ; aucun appel LLM n'est fait côté serveur. Si aucun
+    site IR n'est enregistré, la consigne demande de le proposer à l'utilisateur
+    (saisie humaine dans la fiche).
+    """
+    clean = _normalize(ticker)
+    try:
+        return earnings_service.build_prompt(clean)
+    except yahoo.TickerNotFound:
+        raise MCPError(
+            code=INVALID_PARAMS,
+            message=f"Ticker introuvable : {clean}",
+        ) from None
+    except ValueError as exc:
+        raise MCPError(code=INVALID_PARAMS, message=str(exc)) from None
+
+
 def register(server) -> None:
-    """Enregistre les trois prompts sur le serveur MCP."""
+    """Enregistre les prompts (routines de la méthode) sur le serveur MCP."""
     server.prompt(
         description="Revue hebdomadaire de la watchlist : marges, thèses et points ouverts."
     )(revue_hebdo)
@@ -217,3 +253,6 @@ def register(server) -> None:
     server.prompt(
         description="Arbitrage entre deux titres : analyses, ratio et comparaison des critères."
     )(arbitrage)
+    server.prompt(
+        description="Analyse d'une publication de résultats : sources officielles et gabarit."
+    )(resume_resultats)
