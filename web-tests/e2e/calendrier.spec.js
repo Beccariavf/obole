@@ -166,7 +166,10 @@ test("calendrier : un clic ouvre la fiche, le retour rouvre le calendrier", asyn
   await vue.locator(".cal-view-toggle button", { hasText: "Grille" }).click();
   await expect(vue.locator(".cal-grid")).toBeVisible();
 
-  // Résultat : la fiche est demandée sur « Thèse & Société ».
+  // Résultat : la fiche est demandée sur « Thèse & Société ». On prouve la
+  // section DEMANDÉE (le rendu de section est couvert par sections.test.js) et
+  // l'effacement de la demande après l'échec, pour qu'une recherche suivante
+  // ne l'applique pas.
   await vue.locator(".cal-chip", { hasText: "RI.PA" }).click();
   await expect(vue).toBeHidden();
   await expect(page.locator(".app-view.view-analyse")).toBeVisible();
@@ -177,6 +180,7 @@ test("calendrier : un clic ouvre la fiche, le retour rouvre le calendrier", asyn
   ).toBeVisible();
   await expect.poll(() => gates.has("RI.PA")).toBe(true);
   gates.get("RI.PA")();
+  await expect.poll(pendingSection).toBeNull();
 
   // Retour : le calendrier retrouve la grille, où un dividende demande
   // « Dividende » et non « Thèse & Société ».
@@ -188,4 +192,5 @@ test("calendrier : un clic ouvre la fiche, le retour rouvre le calendrier", asyn
   await expect.poll(pendingSection).toBe("dividende");
   await expect.poll(() => gates.has("AI.PA")).toBe(true);
   gates.get("AI.PA")();
+  await expect.poll(pendingSection).toBeNull();
 });

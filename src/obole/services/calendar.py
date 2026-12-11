@@ -227,6 +227,11 @@ def build(include_indices: bool = False, today: date | None = None) -> dict[str,
                     today=day,
                 )
             )
+        # Panne de source : condition routine, warning concis (pas de traceback en
+        # plus de celui déjà émis par `_with_retry`).
+        except _IdentityUnavailable as exc:
+            logger.warning("Calendrier : %s ignoré (%s)", ticker, exc)
+            warnings.append(f"{ticker} : {exc}")
         except Exception as exc:  # noqa: BLE001 — un ticker cassé ne bloque pas la vue
             logger.warning("Calendrier : %s ignoré (%s)", ticker, exc, exc_info=True)
             message = str(exc).strip() or type(exc).__name__

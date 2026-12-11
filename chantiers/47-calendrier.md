@@ -14,7 +14,7 @@
 - `data/yahoo.py::fetch_identity` expose déjà `next_earnings` + `next_earnings_estimated`
   (`_earnings_date`) et `ex_dividend` (`info.exDividendDate`), cachés avec l'identité.
 - La date de **paiement** du dividende n'est pas lue (disponible dans `t.calendar`,
-  clé `Dividend Date`).
+  clé `Dividend Date`, quand la source l'expose — cf. §8).
 - Ces dates ne sont visibles que fiche par fiche (bande Suivi, agenda du profil). Rien ne
   les rassemble pour le portefeuille et la watchlist.
 - Le rail (`web/nav.js::SPACES`) porte les espaces ; un espace est une **page** (vue sœur
@@ -90,6 +90,9 @@ dividendes du portefeuille et de la watchlist, pour ne rater aucune échéance.
 - **Identité muette** : `fetch_identity` ne lève pas sur une panne réseau ; le
   service traduit l'identité squelettique (`model_version == 0`, ni nom ni devise)
   en `warning` par ticker, et le ticker est ignoré.
+- **Échec transitoire de `t.calendar`** : si `info` répond mais que l'agenda échoue,
+  l'identité est cachée avec `dividend_date=None` pour 7 jours, sans warning — même
+  limite assumée ; le détachement et le résultat restent servis.
 - **Première ouverture à froid** : les identités sont lues séquentiellement (TTL
   7 jours, cache partagé avec la watchlist et le portefeuille) ; un périmètre large
   jamais analysé peut coûter plusieurs dizaines de secondes la première fois.
