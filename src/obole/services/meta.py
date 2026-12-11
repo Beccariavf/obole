@@ -176,5 +176,11 @@ def meta_payload() -> dict[str, Any]:
                 "min_ref_points": config.REGRESSION_MIN_POINTS,
                 "max_items": config.WATCHLIST_MAX_ITEMS,
             },
+            # Calendrier (#47) : fenêtre d'événements (jours avant / après) — le
+            # front ne réécrit aucune de ces bornes en dur.
+            "calendar": {
+                "past_days": config.CALENDAR_PAST_DAYS,
+                "future_days": config.CALENDAR_FUTURE_DAYS,
+            },
         }
     )

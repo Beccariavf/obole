@@ -9,7 +9,7 @@ const CONVICTION_JS_PATH = __CONVICTION_JS_PATH__;
 // #04 : `app.js` est désormais un module ES (plus de script classique évalué
 // par `vm`). On importe les modules réels : le composant Alpine vient de
 // `app.js`, les maths/seuils de `thresholds.js`, la charte de `theme.js`.
-import { applyMeta, applyPortfolioMeta, periodLabel, olsLog, classify, scored, ratioGood, LABELS, RATIO_THRESHOLDS, LABEL_POLARITY, REG_YEARS_DEFAULT, REG_YEARS_FINANCIAL, BETA_MIN_POINTS, CORR_MIN_POINTS, POTENTIAL_HORIZONS, QUANT_GROUPS, METRIC_UNITS, FUNDAMENTAL_METRICS, DIVIDEND_GROUPS, DIVIDEND_COLORS, DIVIDEND_CAGR_HORIZONS, DIVIDEND_DEFAULT_WINDOW_YEARS, DIVIDEND_MIN_WINDOW_YEARS, CHART_HEIGHTS, PORTFOLIO_BENCHMARKS, PORTFOLIO_BENCHMARK_DEFAULT, PORTFOLIO_PERIODS, PORTFOLIO_PERIOD_DEFAULT, PORTFOLIO_DETAIL_HORIZONS, PORTFOLIO_DETAIL_HORIZON_DEFAULT, PORTFOLIO_TOP_N, PORTFOLIO_TAG_MAX, PORTFOLIO_CORR_MIN_OBS, PORTFOLIO_CORR_ANNOTATE_MAX, VALUATION_METRICS, VALUATION_GROUPS, VALUATION_HORIZON_YEARS, VALUATION_PERIODS, VALUATION_MATRIX, VALUATION_COLOR_RATIOS, VALUATION_CHART, WATCH_TIERS, WATCH_MIN_REF_POINTS, WATCH_MAX_ITEMS, MARKOWITZ, RISK } from "../../src/obole/web/thresholds.js";
+import { applyMeta, applyPortfolioMeta, periodLabel, olsLog, classify, scored, ratioGood, LABELS, RATIO_THRESHOLDS, LABEL_POLARITY, REG_YEARS_DEFAULT, REG_YEARS_FINANCIAL, BETA_MIN_POINTS, CORR_MIN_POINTS, POTENTIAL_HORIZONS, QUANT_GROUPS, METRIC_UNITS, FUNDAMENTAL_METRICS, DIVIDEND_GROUPS, DIVIDEND_COLORS, DIVIDEND_CAGR_HORIZONS, DIVIDEND_DEFAULT_WINDOW_YEARS, DIVIDEND_MIN_WINDOW_YEARS, CHART_HEIGHTS, PORTFOLIO_BENCHMARKS, PORTFOLIO_BENCHMARK_DEFAULT, PORTFOLIO_PERIODS, PORTFOLIO_PERIOD_DEFAULT, PORTFOLIO_DETAIL_HORIZONS, PORTFOLIO_DETAIL_HORIZON_DEFAULT, PORTFOLIO_TOP_N, PORTFOLIO_TAG_MAX, PORTFOLIO_CORR_MIN_OBS, PORTFOLIO_CORR_ANNOTATE_MAX, VALUATION_METRICS, VALUATION_GROUPS, VALUATION_HORIZON_YEARS, VALUATION_PERIODS, VALUATION_MATRIX, VALUATION_COLOR_RATIOS, VALUATION_CHART, WATCH_TIERS, WATCH_MIN_REF_POINTS, WATCH_MAX_ITEMS, CALENDAR, MARKOWITZ, RISK } from "../../src/obole/web/thresholds.js";
 import { C } from "../../src/obole/web/theme.js";
 import { obole } from "../../src/obole/web/app.js";
 import { chartsMixin } from "../../src/obole/web/charts.js";
@@ -70,6 +70,7 @@ export function loadApp() {
     get WATCH_TIERS() { return WATCH_TIERS; },
     get WATCH_MIN_REF_POINTS() { return WATCH_MIN_REF_POINTS; },
     get WATCH_MAX_ITEMS() { return WATCH_MAX_ITEMS; },
+    get CALENDAR() { return CALENDAR; },
     fairPrice, safetyMargin, estimatedReturn, targetEntryPrice, matrixGrid, colorBucket, cagrFromSeries,
     valuationStatus, valuationSeries, valuationFan, valuationScale, valuationCorridor,
     spreadPills, valuationPillItems, dividendBars, valuationCagrRows, valuationNotes,
@@ -430,6 +431,10 @@ export function metaFromConfig(source) {
       tiers: parsePyWatchTiers(source),
       min_ref_points: Number(source.match(/REGRESSION_MIN_POINTS\s*=\s*(\d+)/)[1]),
       max_items: Number(source.match(/WATCHLIST_MAX_ITEMS\s*=\s*(\d+)/)[1]),
+    },
+    calendar: {
+      past_days: Number(source.match(/CALENDAR_PAST_DAYS\s*=\s*(\d+)/)[1]),
+      future_days: Number(source.match(/CALENDAR_FUTURE_DAYS\s*=\s*(\d+)/)[1]),
     },
   };
 }

@@ -21,6 +21,7 @@ from obole.data import manual as manual_data
 from obole.data import portfolio as portfolio_data
 from obole.data import screener as screener_data
 from obole.data import thesis_assets, yahoo
+from obole.services import calendar as calendar_service
 from obole.services import checkpoints as checkpoints_service
 from obole.services import events as events_service
 from obole.services import imports as imports_service
@@ -1322,6 +1323,17 @@ def run_watchlist(body: dict | None = None) -> dict:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return watchlist_run_to_dict(run, max_rows=max_rows)
+
+
+@app.get("/api/calendar")
+def get_calendar(indices: int = 0) -> dict:
+    """Événements du portefeuille et de la watchlist autour d'aujourd'hui (#47).
+
+    `indices=1` ajoute les membres des indices personnalisés. La fenêtre est
+    `config.CALENDAR_PAST_DAYS` / `CALENDAR_FUTURE_DAYS` (aussi dans `/api/meta`) ;
+    un ticker en erreur est signalé dans `warnings`, jamais un 500 global.
+    """
+    return calendar_service.build(include_indices=bool(indices))
 
 
 # --- Thèses d'entreprise (#21) ----------------------------------------------
