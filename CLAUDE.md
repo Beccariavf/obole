@@ -121,7 +121,7 @@ REST dans `api.md` ; le pipeline de données dans `data.md`.
 
 **Coquille de navigation du front — deux rangs, deux sens.** Le **rail gauche** (`nav.js`,
 `.app-rail`) porte les *espaces* : Analyse, Mes indices, Screener, Portefeuille, Watchlist,
-puis Paramètres en pied. Les **onglets horizontaux** (`.section-tabs`, alimentés par
+Calendrier, puis Paramètres en pied. Les **onglets horizontaux** (`.section-tabs`, alimentés par
 `sections.js::SECTIONS`) portent les *sections de la fiche* : Résumé, Quantitatif,
 Dividende, Finance, Thèse & Société, Valorisation, Risque & dynamique. Ne jamais mélanger les deux : une entrée
 d'espace n'est pas une section (elle bascule sur une **vue sœur** dans `.app-main`), et une

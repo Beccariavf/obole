@@ -54,11 +54,11 @@ dividendes du portefeuille et de la watchlist, pour ne rater aucune échéance.
 
 ## 5. Critères d'acceptation
 
-- [ ] `/api/calendar` : tests du service (périmètre, filtrage des estimés, fenêtre, total attendu, erreurs).
-- [ ] Le champ `dividend_date` est lu sans casser les identités déjà en cache.
-- [ ] Rail : l'entrée existe, s'active, respecte les règles de la coquille (page, pas de croix, Échap).
-- [ ] Liste et grille rendent les mêmes événements ; clic ouvre la bonne section.
-- [ ] Portes : ruff, format, mypy, pytest hors réseau, Vitest (dont `nav.test.js`), e2e verts.
+- [x] `/api/calendar` : tests du service (périmètre, filtrage des estimés, fenêtre, total attendu, erreurs).
+- [x] Le champ `dividend_date` est lu sans casser les identités déjà en cache.
+- [x] Rail : l'entrée existe, s'active, respecte les règles de la coquille (page, pas de croix, Échap).
+- [x] Liste et grille rendent les mêmes événements ; clic ouvre la bonne section.
+- [x] Portes : ruff, format, mypy, pytest hors réseau, Vitest (dont `nav.test.js`), e2e verts.
 
 ## 6. Invariants préservés
 
@@ -73,4 +73,12 @@ dividendes du portefeuille et de la watchlist, pour ne rater aucune échéance.
 ## 8. Note de reprise
 
 - Brainstorm approuvé le 2026-12-11. Exécution déléguée à OpenCode (orchestration).
+- **J1 livré** : `Identity.dividend_date` (lu une seule fois via `t.calendar`, sans
+  invalidation du cache), `services/calendar.py::build`, `GET /api/calendar`,
+  bloc `calendar` de `/api/meta`. Tests `tests/test_calendar.py`.
+- **J2 livré** : `web/calendar.js` (mixin + helpers purs), entrée de rail après
+  Watchlist, vue `.app-view.view-calendar` (liste par défaut, grille mensuelle,
+  case « Inclure mes indices »), e2e `web-tests/e2e/calendrier.spec.js`.
+- Portes vertes : ruff, format, mypy, pytest hors réseau, Vitest, e2e.
 - Suite : état « résumé fait / à faire » sur les résultats passés, une fois #46 fusionné.
+  Promotion de la PR brouillon laissée à l'utilisateur.
