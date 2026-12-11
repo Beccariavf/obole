@@ -12,6 +12,7 @@ import sqlite3
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -254,6 +255,42 @@ CREATE TABLE IF NOT EXISTS indicator_snapshots (
 )
 """
 
+# --- Résultats d'entreprise (#46) -------------------------------------------
+# Sources de la société, une ligne par ticker : site relations investisseurs,
+# ISIN et LEI. `updated_at` est un horodatage ISO (TEXT) — la table est révisée
+# rarement et l'ISO se lit tel quel. Les identifiants sont nullable : l'ISIN
+# peut venir de `identity.isin`, le LEI n'est pas toujours connu.
+_COMPANY_SOURCES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS company_sources (
+    ticker     TEXT PRIMARY KEY,
+    ir_url     TEXT,
+    isin       TEXT,
+    lei        TEXT,
+    updated_at TEXT
+)
+"""
+
+# Une fiche par `(ticker, période)` : la contrainte UNIQUE rend le réenregistrement
+# idempotent (upsert). `content` est du markdown, `sources` un JSON opaque (liste
+# validée côté service). `created_at` est préservé lors d'un remplacement.
+_EARNINGS_REPORTS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS earnings_reports (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticker       TEXT NOT NULL,
+    period       TEXT NOT NULL,
+    published_on TEXT NOT NULL,
+    content      TEXT NOT NULL,
+    sources      TEXT NOT NULL,
+    created_at   REAL NOT NULL,
+    updated_at   REAL NOT NULL,
+    UNIQUE (ticker, period)
+)
+"""
+_CREATE_EARNINGS_REPORTS_INDEX = (
+    "CREATE INDEX IF NOT EXISTS idx_earnings_reports_ticker "
+    "ON earnings_reports (ticker, published_on)"
+)
+
 
 # --- Versioning du schéma (#02) ---------------------------------------------
 # `PRAGMA user_version` porte le numéro de version réellement appliqué à la base.
@@ -396,6 +433,19 @@ def _migrate_8_to_9(conn: sqlite3.Connection) -> None:
     conn.execute(_INDICATOR_SNAPSHOTS_SCHEMA)
 
 
+def _migrate_9_to_10(conn: sqlite3.Connection) -> None:
+    """#46 : ajoute les sources de société et les fiches de résultats.
+
+    Idempotent (`CREATE TABLE/INDEX IF NOT EXISTS`) : une base v9 existante reçoit
+    les deux nouvelles tables sans perdre ses données. Les deux démarrent vides ;
+    une fiche n'entre en base que par le MCP ou la route de semis, jamais par une
+    migration.
+    """
+    conn.execute(_COMPANY_SOURCES_SCHEMA)
+    conn.execute(_EARNINGS_REPORTS_SCHEMA)
+    conn.execute(_CREATE_EARNINGS_REPORTS_INDEX)
+
+
 # Migrations ordonnées : clé = version source, valeur = passage n -> n+1.
 # Ajouter une évolution de schéma = une entrée ici + incrémenter
 # `config.SCHEMA_VERSION`. Aucune rétro-compatibilité descendante (YAGNI).
@@ -409,6 +459,7 @@ MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {
     6: _migrate_6_to_7,
     7: _migrate_7_to_8,
     8: _migrate_8_to_9,
+    9: _migrate_9_to_10,
 }
 
 
@@ -1655,3 +1706,131 @@ def _div_row(r: tuple) -> dict:
         "source": r[6],
         "created_at": r[7],
     }
+
+
+# --- Résultats d'entreprise (#46) -------------------------------------------
+# SQL confiné : `data/earnings.py` valide les tickers, périodes, sources et
+# bornes. Ici on ne fait que persister/relire. `sources` est un JSON opaque relu
+# de façon tolérante (une entrée corrompue retombe sur une liste vide, jamais sur
+# un crash d'affichage).
+
+
+def get_company_sources(ticker: str) -> dict | None:
+    """Sources de la société pour un ticker, ou None si jamais enregistrées."""
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT ticker, ir_url, isin, lei, updated_at FROM company_sources WHERE ticker=?",
+            (ticker.upper(),),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "ticker": row[0],
+        "ir_url": row[1],
+        "isin": row[2],
+        "lei": row[3],
+        "updated_at": row[4],
+    }
+
+
+def set_company_sources(ticker: str, ir_url: str | None, isin: str | None, lei: str | None) -> None:
+    """Enregistre (remplace) les sources de la société. Valeurs déjà validées."""
+    with _conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO company_sources (ticker, ir_url, isin, lei, updated_at) "
+            "VALUES (?,?,?,?,?)",
+            (ticker.upper(), ir_url, isin, lei, datetime.now(UTC).isoformat()),
+        )
+
+
+def _report_sources(raw: object) -> list[dict]:
+    """Liste de sources relue depuis son JSON (tolérante : corrompu -> vide)."""
+    try:
+        data = json.loads(str(raw))
+    except (json.JSONDecodeError, TypeError):
+        return []
+    return data if isinstance(data, list) else []
+
+
+_REPORT_COLUMNS = "id, ticker, period, published_on, content, sources, created_at, updated_at"
+
+
+def _report_row(row: tuple, include_content: bool = True) -> dict:
+    out = {
+        "id": row[0],
+        "ticker": row[1],
+        "period": row[2],
+        "published_on": row[3],
+        "sources": _report_sources(row[5]),
+        "created_at": row[6],
+        "updated_at": row[7],
+    }
+    if include_content:
+        out["content"] = row[4]
+    return out
+
+
+def list_earnings_reports(ticker: str, include_content: bool = True) -> list[dict]:
+    """Fiches d'un ticker, de la publication la plus récente à la plus ancienne."""
+    with _conn() as conn:
+        rows = conn.execute(
+            f"SELECT {_REPORT_COLUMNS} FROM earnings_reports WHERE ticker=? "
+            "ORDER BY published_on DESC, period DESC",
+            (ticker.upper(),),
+        ).fetchall()
+    return [_report_row(row, include_content) for row in rows]
+
+
+def get_earnings_report(ticker: str, period: str) -> dict | None:
+    """Une fiche par `(ticker, période)`, contenu inclus. None si absente."""
+    with _conn() as conn:
+        row = conn.execute(
+            f"SELECT {_REPORT_COLUMNS} FROM earnings_reports WHERE ticker=? AND period=?",
+            (ticker.upper(), period),
+        ).fetchone()
+    return None if row is None else _report_row(row)
+
+
+def upsert_earnings_report(
+    ticker: str,
+    period: str,
+    published_on: str,
+    content: str,
+    sources: list[dict],
+) -> int:
+    """Crée ou remplace une fiche `(ticker, période)`. Renvoie son id.
+
+    `created_at` est préservé lors d'un remplacement ; `updated_at` est réécrit.
+    """
+    now = time.time()
+    key = ticker.upper()
+    payload = json.dumps(sources, ensure_ascii=False)
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT id FROM earnings_reports WHERE ticker=? AND period=?",
+            (key, period),
+        ).fetchone()
+        if row is None:
+            cur = conn.execute(
+                "INSERT INTO earnings_reports "
+                "(ticker, period, published_on, content, sources, created_at, updated_at) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (key, period, published_on, content, payload, now, now),
+            )
+            return int(cur.lastrowid)
+        conn.execute(
+            "UPDATE earnings_reports SET published_on=?, content=?, sources=?, updated_at=? "
+            "WHERE id=?",
+            (published_on, content, payload, now, row[0]),
+        )
+        return int(row[0])
+
+
+def delete_earnings_report(ticker: str, period: str) -> bool:
+    """Supprime une fiche. Renvoie True si une ligne existait."""
+    with _conn() as conn:
+        cur = conn.execute(
+            "DELETE FROM earnings_reports WHERE ticker=? AND period=?",
+            (ticker.upper(), period),
+        )
+        return cur.rowcount > 0

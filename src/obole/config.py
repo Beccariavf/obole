@@ -53,6 +53,23 @@ THESIS_ASSETS_DIR = DATA_HOME / "thesis_assets"
 CHECKPOINT_LABEL_MAX = 120
 CHECKPOINT_MAX_PER_REF = 50
 
+# --- Résultats d'entreprise (#46) -------------------------------------------
+# Une publication est rattachée à `(ticker, période)`. La période est NORMALISÉE
+# (casse en majuscules) avant validation : cette expression est la source unique
+# partagée par la persistance, le service et l'IA (`data/earnings.py`).
+EARNINGS_PERIOD_RE = r"^(FY|H1|H2|Q1|Q2|Q3|Q4) \d{4}$"
+EARNINGS_CONTENT_MAX = 100_000  # markdown d'une fiche (comme une thèse)
+EARNINGS_MAX_SOURCES = 20  # sources citées par fiche
+EARNINGS_SOURCE_TITLE_MAX = 200
+EARNINGS_URL_MAX = 500
+# Types fermés d'une source : le prompt et le front s'y réfèrent, la validation
+# les refuse hors liste (une source non typée n'est pas citable).
+EARNINGS_SOURCE_TYPES = ("communique", "presentation", "transcription", "rapport", "autre")
+# Identifiants de la société. L'ISIN est facultatif (prérempli depuis
+# `identity.isin`) ; le LEI est le code 20 caractères du dépôt réglementé.
+EARNINGS_ISIN_RE = r"^[A-Z0-9]{12}$"
+EARNINGS_LEI_RE = r"^[A-Z0-9]{20}$"
+
 # --- Import CSV piloté (#23) -------------------------------------------------
 # Un CSV vient de l'extérieur (Excel FR, export courtier, collage de tableau) :
 # le format n'est jamais garanti. Ces bornes et cet ensemble fermé de raisons de
@@ -121,7 +138,7 @@ HEALTH_FAILURE_WINDOW_S = 300
 # Une base d'une version antérieure est mise à niveau automatiquement à la
 # première ouverture de la base ; `PRAGMA user_version` porte la version
 # réellement appliquée.
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 # --- Méthode « droite d'Obole » ---------------------------------------------
 # Horizons pour le potentiel annualisé.
