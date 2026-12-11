@@ -104,6 +104,9 @@ export let CHECKPOINT_LABEL_MAX = null;
 export let WATCH_TIERS = [];
 export let WATCH_MIN_REF_POINTS = 0;
 export let WATCH_MAX_ITEMS = 0;
+// Calendrier (#47) : fenêtre d'événements (jours passés / à venir), source
+// unique `config.CALENDAR_*` via `/api/meta`. Le front n'écrit aucune borne.
+export let CALENDAR = { past_days: 0, future_days: 0 };
 // Table « monde de Markovitz » (#33) : fenêtres du sélecteur (années ; 0 = max).
 // Source unique `config.py` via `/api/meta` — aucun seuil en dur dans le mixin.
 // Valeur neutre tant que le payload n'est pas chargé.
@@ -153,6 +156,7 @@ export function applyMeta(m) {
   WATCH_TIERS = (m.watch && m.watch.tiers) || [];
   WATCH_MIN_REF_POINTS = (m.watch && m.watch.min_ref_points) || 0;
   WATCH_MAX_ITEMS = (m.watch && m.watch.max_items) || 0;
+  CALENDAR = m.calendar || CALENDAR;
   PORTFOLIO_TAG_MAX = m.portfolio_tag_max || PORTFOLIO_TAG_MAX;
   PORTFOLIO_CORR_MIN_OBS = m.portfolio_corr_min_obs || PORTFOLIO_CORR_MIN_OBS;
   PORTFOLIO_CORR_ANNOTATE_MAX = m.portfolio_corr_annotate_max || PORTFOLIO_CORR_ANNOTATE_MAX;

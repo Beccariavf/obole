@@ -10,6 +10,7 @@ import { indicesMixin } from "../src/obole/web/indices.js";
 import { screenerMixin } from "../src/obole/web/screener.js";
 import { portfolioMixin } from "../src/obole/web/portfolio.js";
 import { watchlistMixin } from "../src/obole/web/watchlist.js";
+import { calendarMixin } from "../src/obole/web/calendar.js";
 import { settingsMixin } from "../src/obole/web/settings.js";
 import { searchMixin } from "../src/obole/web/search.js";
 import { sectionsMixin } from "../src/obole/web/sections.js";
@@ -27,6 +28,7 @@ const REAL_MIXINS = {
   screener: screenerMixin,
   portfolio: portfolioMixin,
   watchlist: watchlistMixin,
+  calendar: calendarMixin,
   settings: settingsMixin,
 };
 
@@ -36,6 +38,7 @@ function comp(overrides = {}) {
     screenerOpen: false,
     portfolioOpen: false,
     watchlistOpen: false,
+    calendarOpen: false,
     settingsOpen: false,
     data: { kind_payload: "stock", identity: { ticker: "RI.PA" } },
     error: "",
@@ -54,6 +57,8 @@ function comp(overrides = {}) {
     closePortfolio: vi.fn(function () { this.portfolioOpen = false; }),
     openWatchlist: vi.fn(),
     closeWatchlist: vi.fn(function () { this.watchlistOpen = false; }),
+    openCalendar: vi.fn(),
+    closeCalendar: vi.fn(function () { this.calendarOpen = false; }),
     openSettings: vi.fn(),
     closeSettings: vi.fn(function () { this.settingsOpen = false; }),
     ...navMixin,
@@ -62,13 +67,14 @@ function comp(overrides = {}) {
 }
 
 describe("registre des espaces", () => {
-  it("expose les 5 espaces de consultation dans l'ordre validé", () => {
+  it("expose les 6 espaces de consultation dans l'ordre validé", () => {
     expect(SPACES.map((s) => s.id)).toEqual([
       "analyse",
       "indices",
       "screener",
       "portfolio",
       "watchlist",
+      "calendar",
     ]);
   });
 
@@ -157,7 +163,7 @@ describe("openSpaceEntry — le déclencheur a déménagé, pas la vue", () => {
   it("« Analyse » sans espace ouvert ne fait rien", () => {
     const c = comp();
     c.openSpaceEntry("analyse");
-    for (const fn of [c.closeIndices, c.closeScreener, c.closePortfolio, c.closeWatchlist, c.closeSettings]) {
+    for (const fn of [c.closeIndices, c.closeScreener, c.closePortfolio, c.closeWatchlist, c.closeCalendar, c.closeSettings]) {
       expect(fn).not.toHaveBeenCalled();
     }
   });
@@ -173,7 +179,7 @@ describe("closeAnySpace — Échap referme l'espace ouvert", () => {
   it("sans espace ouvert, ne fait rien et renvoie false", () => {
     const c = comp();
     expect(c.closeAnySpace()).toBe(false);
-    for (const fn of [c.closeIndices, c.closeScreener, c.closePortfolio, c.closeWatchlist, c.closeSettings]) {
+    for (const fn of [c.closeIndices, c.closeScreener, c.closePortfolio, c.closeWatchlist, c.closeCalendar, c.closeSettings]) {
       expect(fn).not.toHaveBeenCalled();
     }
   });

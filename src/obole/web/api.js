@@ -122,6 +122,11 @@ export const api = {
     return _send(`/api/watchlist/ref/${encodeURIComponent(ticker)}`, "DELETE", {});
   },
 
+  // --- Calendrier (#47) -----------------------------------------------------
+  calendar(includeIndices = false) {
+    return _loadOrThrow(`/api/calendar?indices=${includeIndices ? 1 : 0}`);
+  },
+
   // --- Portefeuille (#17) --------------------------------------------------
   portfolioAccounts() {
     return _loadOrThrow("/api/portfolio/accounts");

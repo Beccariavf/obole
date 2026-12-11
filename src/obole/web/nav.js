@@ -44,6 +44,15 @@ export const SPACES = [
     hint: "Valeurs suivies : tiers de conviction et marges de sécurité",
     svg: icon('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'),
   },
+  {
+    id: "calendar",
+    label: "Calendrier",
+    hint: "Résultats et dividendes à venir de mes valeurs",
+    svg: icon(
+      '<rect x="3" y="4.5" width="18" height="16" rx="2"/>' +
+        '<path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+    ),
+  },
 ];
 
 export const RAIL_FOOT_SPACES = [
@@ -67,6 +76,7 @@ export const SPACE_OPENERS = {
   screener: { flag: "screenerOpen", open: "openScreener", close: "closeScreener" },
   portfolio: { flag: "portfolioOpen", open: "openPortfolio", close: "closePortfolio" },
   watchlist: { flag: "watchlistOpen", open: "openWatchlist", close: "closeWatchlist" },
+  calendar: { flag: "calendarOpen", open: "openCalendar", close: "closeCalendar" },
   settings: { flag: "settingsOpen", open: "openSettings", close: "closeSettings" },
 };
 
