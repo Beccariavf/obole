@@ -31,7 +31,11 @@ La surface HTTP : son style, ses ressources et ses contrats.
   d'où vient le ticker (portefeuille, watchlist, indice). Le montant est le
   **dernier dividende versé** (lu du cache, marqué « dernier versé ») ; une ligne
   détenue porte `expected_total = quantité × montant`. Un ticker en erreur est
-  ignoré et signalé dans `warnings` (pas de 500 global).
+  ignoré et signalé dans `warnings` (pas de 500 global) : une panne réseau rend
+  une identité squelettique que le service traduit en warning, sans la cacher.
+  **Limite de source** : le paiement n'est émis que si yfinance expose
+  `Dividend Date` (souvent absent des valeurs européennes) ; le détachement
+  (`ex_dividend`) reste servi pour toutes.
 - Paramètres, sauvegarde/restauration, santé.
 
 ## Contracts

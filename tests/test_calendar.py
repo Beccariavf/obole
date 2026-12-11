@@ -233,6 +233,25 @@ class TestEvents:
 
 
 class TestErrors:
+    def test_a_real_network_failure_is_reported(self, monkeypatch):
+        """Le VRAI chemin d'échec : `info` muet, pas un `fetch_identity` qui lève.
+
+        `fetch_identity` ne lève pas sur une panne : il rend une identité vide
+        sans la cacher. Le service doit la traduire en warning explicite.
+        """
+
+        class _Muette:
+            info = None  # `_with_retry` rend None sans lever
+
+        cache.upsert_watch_item("RI.PA", 1)
+        _seed_positions(monkeypatch, [])
+        monkeypatch.setattr(yahoo.yf, "Ticker", lambda *_a, **_k: _Muette())
+
+        data = calendar_service.build(today=TODAY)
+
+        assert data["events"] == []
+        assert data["warnings"] == ["RI.PA : identité indisponible (réseau ou source muette)"]
+
     def test_a_broken_ticker_is_skipped_and_reported(self, monkeypatch):
         cache.upsert_watch_item("BAD.PA", 1)
         cache.upsert_watch_item("RI.PA", 1)

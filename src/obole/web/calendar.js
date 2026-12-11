@@ -147,6 +147,7 @@ export const calendarMixin = {
   calendarIncludeIndices: false,
   calendarView: "list", // "list" | "grid"
   calendarMonth: null, // {year, month} ; null = mois courant
+  _calendarReload: false, // une case cochée pendant un chargement relance la requête
 
   // --- Ouverture / chargement ----------------------------------------------
   async openCalendar() {
@@ -171,7 +172,13 @@ export const calendarMixin = {
   },
 
   async loadCalendar() {
-    if (this.calendarLoading) return;
+    // Une requête est en vol : on mémorise la demande au lieu de la perdre (une
+    // case cochée pendant l'ouverture laissait sinon la vue sur les données
+    // d'avant, case pourtant cochée).
+    if (this.calendarLoading) {
+      this._calendarReload = true;
+      return;
+    }
     this.calendarLoading = true;
     this.calendarError = "";
     try {
@@ -183,6 +190,10 @@ export const calendarMixin = {
       this.calendarError = e.message || "Calendrier indisponible (réseau).";
     } finally {
       this.calendarLoading = false;
+      if (this._calendarReload) {
+        this._calendarReload = false;
+        this.loadCalendar();
+      }
     }
   },
 
@@ -203,10 +214,6 @@ export const calendarMixin = {
     // `metaReady` est lu pour que le `x-text` se réévalue quand /api/meta arrive :
     // `CALENDAR` est un binding de module, pas une propriété réactive d'Alpine.
     return this.metaReady ? calendarWindowHint() : "";
-  },
-
-  calendarTodayIso() {
-    return isoToday();
   },
 
   calendarDateLabel(iso) {

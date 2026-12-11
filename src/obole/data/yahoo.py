@@ -97,7 +97,7 @@ def _fresh_cached(obj, cls, required: tuple[str, ...]):
 # v8 : section Thèse & Société — profil société (`employees`, `officers`, `address`,
 #      `summary`) et agenda (prochain résultat + détachement de dividende).
 # #47 : `Identity.dividend_date` est ajouté SANS incrémenter la version — le champ
-# est optionnel et son absence signifie « paiement inconnu ». Pérer tout le cache
+# est optionnel et son absence signifie « paiement inconnu ». Périmer tout le cache
 # d'identité (7 jours × chaque titre) coûterait des dizaines d'appels réseau pour
 # une date qui se remplit au prochain passage naturel.
 MODEL_VERSION = 8

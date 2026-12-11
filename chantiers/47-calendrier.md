@@ -80,5 +80,18 @@ dividendes du portefeuille et de la watchlist, pour ne rater aucune échéance.
   Watchlist, vue `.app-view.view-calendar` (liste par défaut, grille mensuelle,
   case « Inclure mes indices »), e2e `web-tests/e2e/calendrier.spec.js`.
 - Portes vertes : ruff, format, mypy, pytest hors réseau, Vitest, e2e.
+- **Limite de source (paiement)** : `t.calendar["Dividend Date"]` est absent chez
+  yfinance 0.2.66 pour la plupart des valeurs européennes (RI.PA, AI.PA, TTE.PA…) —
+  le chemin `dividend_payment` ne se matérialise donc que pour les titres qui
+  l'exposent (US notamment). Le détachement, lui, reste servi partout. Pas de test
+  réseau requis (impact Pernod 🟢) ; la preuve réelle ne montre que `ex_dividend`
+  et `earnings` sur RI.PA. Un substitut `Ex-Dividend Date` serait sémantiquement
+  faux et n'a pas été retenu.
+- **Identité muette** : `fetch_identity` ne lève pas sur une panne réseau ; le
+  service traduit l'identité squelettique (`model_version == 0`, ni nom ni devise)
+  en `warning` par ticker, et le ticker est ignoré.
+- **Première ouverture à froid** : les identités sont lues séquentiellement (TTL
+  7 jours, cache partagé avec la watchlist et le portefeuille) ; un périmètre large
+  jamais analysé peut coûter plusieurs dizaines de secondes la première fois.
 - Suite : état « résumé fait / à faire » sur les résultats passés, une fois #46 fusionné.
   Promotion de la PR brouillon laissée à l'utilisateur.

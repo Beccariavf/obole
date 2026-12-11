@@ -47,7 +47,9 @@ flowchart LR
 - TTL : prix 1 jour, comptes et identité 7 jours, absence de comptes 6 heures (cache
   négatif), recherche 1 jour.
 - L'identité porte `dividend_date` (prochain **paiement** de dividende, lu de
-  `t.calendar`), distinct de `ex_dividend` (détachement). Le champ est optionnel et
+  `t.calendar`), distinct de `ex_dividend` (détachement) ; la clé `Dividend Date`
+  est souvent absente chez yfinance pour les valeurs européennes, d'où un champ
+  `None` fréquent (jamais un substitut sémantiquement faux). Le champ est optionnel et
   ajouté sans incrément de `MODEL_VERSION` : une identité cachée avant #47 reste
   valide et vaut simplement « paiement inconnu » (`None`) — pas d'invalidation
   globale du cache.

@@ -50,7 +50,7 @@ const PAYLOAD = {
       in_lists: ["portefeuille", "watchlist"],
     }),
     event({
-      date: SOON,
+      date: TODAY,
       ticker: "AI.PA",
       name: "Air Liquide",
       kind: "dividend_payment",
@@ -59,6 +59,14 @@ const PAYLOAD = {
       held_qty: 10,
       expected_total: 20,
       in_lists: ["portefeuille"],
+    }),
+    event({
+      date: SOON,
+      ticker: "OR.PA",
+      name: "L'Oréal",
+      kind: "ex_dividend",
+      amount_per_share: 4,
+      amount_note: "dernier versé",
     }),
   ],
   warnings: ["BAD.PA : Ticker introuvable"],
@@ -136,10 +144,17 @@ test("calendrier : ouverture, liste groupée, grille et retour à la liste", asy
 
 test("calendrier : un clic ouvre la fiche, le retour rouvre le calendrier", async ({ page }) => {
   await routeCalendar(page);
-  // Pas de réseau pour ce clic : on vérifie la navigation, pas la fiche.
-  await page.route(/\/api\/stock\/RI\.PA$/, (route) =>
-    route.fulfill({ status: 500, json: { detail: "stub e2e" } }),
-  );
+  // Pas de réseau pour ce clic : on vérifie la navigation, pas la fiche. La
+  // réponse est retenue derrière une porte pour lire la section demandée AVANT
+  // que l'échec ne l'efface.
+  const gates = new Map();
+  await page.route(/\/api\/stock\/(RI|AI)\.PA$/, async (route) => {
+    const ticker = decodeURIComponent(route.request().url().split("/").pop());
+    await new Promise((resolve) => gates.set(ticker, resolve));
+    return route.fulfill({ status: 500, json: { detail: "stub e2e" } });
+  });
+  const pendingSection = () =>
+    page.evaluate(() => window.Alpine.$data(document.querySelector(".wrap"))._pendingSection);
 
   await page.goto("/");
   await page.locator(".app-rail-btn[data-space='calendar']").click();
@@ -151,13 +166,26 @@ test("calendrier : un clic ouvre la fiche, le retour rouvre le calendrier", asyn
   await vue.locator(".cal-view-toggle button", { hasText: "Grille" }).click();
   await expect(vue.locator(".cal-grid")).toBeVisible();
 
+  // Résultat : la fiche est demandée sur « Thèse & Société ».
   await vue.locator(".cal-chip", { hasText: "RI.PA" }).click();
   await expect(vue).toBeHidden();
   await expect(page.locator(".app-view.view-analyse")).toBeVisible();
+  await expect.poll(pendingSection).toBe("these");
   await expect(page.locator(".searchbar input.search-input")).toHaveValue("RI.PA");
-  await expect(page.locator(".searchbar .btn.ghost", { hasText: "Retour à « Calendrier »" })).toBeVisible();
+  await expect(
+    page.locator(".searchbar .btn.ghost", { hasText: "Retour à « Calendrier »" }),
+  ).toBeVisible();
+  await expect.poll(() => gates.has("RI.PA")).toBe(true);
+  gates.get("RI.PA")();
 
+  // Retour : le calendrier retrouve la grille, où un dividende demande
+  // « Dividende » et non « Thèse & Société ».
   await page.locator(".searchbar .btn.ghost", { hasText: "Retour à « Calendrier »" }).click();
   await expect(vue).toBeVisible();
   await expect(vue.locator(".cal-grid")).toBeVisible();
+  await vue.locator(".cal-chip", { hasText: "AI.PA" }).click();
+  await expect(vue).toBeHidden();
+  await expect.poll(pendingSection).toBe("dividende");
+  await expect.poll(() => gates.has("AI.PA")).toBe(true);
+  gates.get("AI.PA")();
 });

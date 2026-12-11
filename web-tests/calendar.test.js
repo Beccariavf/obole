@@ -13,6 +13,7 @@ import {
   shiftMonth,
 } from "../src/obole/web/calendar.js";
 import { applyMeta, CALENDAR } from "../src/obole/web/thresholds.js";
+import { api } from "../src/obole/web/api.js";
 import { metaFromConfig, readConfigSource } from "./helpers/load-app.js";
 
 // Calendrier (#47) : les deux vues rendent les MÊMES événements (le serveur les
@@ -189,6 +190,30 @@ describe("calendrier — mixin", () => {
       expect(c._lastRef).toBeNull();
       expect(c.loadTicker).toHaveBeenCalledWith("RI.PA");
     }
+  });
+
+  it("une case cochée pendant le chargement relance la requête", async () => {
+    // Sans file d'attente, `loadCalendar` rendait la main et la nouvelle valeur
+    // de la case n'était jamais demandée : la vue restait sur l'ancien périmètre.
+    const calls = [];
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const spy = vi.spyOn(api, "calendar").mockImplementation((includeIndices) => {
+      calls.push(includeIndices);
+      return calls.length === 1 ? gate : Promise.resolve({ events: [], warnings: [] });
+    });
+
+    const c = comp({ metaReady: true });
+    const first = c.loadCalendar();
+    c.calendarIncludeIndices = true;
+    await c.loadCalendar(); // en vol : la demande est mémorisée
+    release({ events: [], warnings: [] });
+    await first;
+
+    await vi.waitFor(() => expect(calls).toEqual([false, true]));
+    spy.mockRestore();
   });
 
   it("un événement sans ticker ne navigue pas", () => {

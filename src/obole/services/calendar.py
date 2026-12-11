@@ -8,7 +8,9 @@ d'aujourd'hui :
   `in_lists` dit d'où vient chaque ticker ;
 - **identité** : `fetch_identity` (cache TTL 7 jours, réseau seulement si le
   titre n'y est pas) — un ticker en erreur est **ignoré** et signalé dans
-  `warnings`, jamais un crash global ;
+  `warnings`, jamais un crash global. `fetch_identity` ne lève pas sur un échec
+  réseau : il rend une identité squelettique (`model_version == 0`, sans nom ni
+  devise), que `_ticker_events` traduit en warning ;
 - **résultats** : seulement une date NON estimée (`next_earnings_estimated`
   n'est pas `True`), comme l'exige la fiche ;
 - **dividendes** : détachement (`ex_dividend`) et paiement (`dividend_date`,
@@ -41,6 +43,10 @@ logger = observability.get_logger(__name__)
 # Ordre d'affichage des provenances dans `in_lists` (stable pour le front).
 _IN_LISTS = ("portefeuille", "watchlist", "indice")
 _AMOUNT_NOTE = "dernier versé"
+
+
+class _IdentityUnavailable(Exception):
+    """`fetch_identity` n'a rendu qu'un squelette : la source n'a rien répondu."""
 
 
 def _parse_date(value: object) -> date | None:
@@ -156,6 +162,12 @@ def _ticker_events(
 ) -> list[dict[str, Any]]:
     """Événements d'un ticker dans la fenêtre (identité via cache/réseau TTL)."""
     identity = yahoo.fetch_identity(ticker, None)
+    # `fetch_identity` ne lève PAS sur un échec réseau : il rend une identité
+    # squelettique (version de modèle 0, ni nom ni devise) et ne la met pas en
+    # cache. Sans ce garde-fou, le ticker disparaîtrait en silence alors que le
+    # contrat promet un `warning` par valeur en erreur.
+    if identity.model_version == 0 and identity.name is None and identity.currency is None:
+        raise _IdentityUnavailable("identité indisponible (réseau ou source muette)")
     name = identity.name or ticker
 
     events: list[dict[str, Any]] = []
