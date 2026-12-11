@@ -194,6 +194,26 @@ describe("sources de la société", () => {
     expect(c.earnMsg).toBe("");
   });
 
+  it("une sauvegarde tardive n'écrase pas le formulaire de la fiche suivante", async () => {
+    const c = ctx({ earnSources: { ir_url: "https://ri.fr", isin: "", lei: "" } });
+    let resolveSave;
+    globalThis.fetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    const envoi = c.earnSaveSources({ preventDefault() {} });
+    c.data.identity.ticker = "AI.PA";
+    c.resetEarnings();
+    c.earnSources = { ir_url: "", isin: "", lei: "" };
+    resolveSave(reply(200, { ir_url: "https://ri.fr", isin: "", lei: "" }));
+    await envoi;
+    expect(c.earnSources.ir_url).toBe("");
+    expect(c.earnSourcesSaved.ir_url).toBe("");
+    expect(c.earnSavingSources).toBe(false);
+  });
+
   it("une panne réseau réactive le bouton et affiche l'erreur", async () => {
     const c = ctx({ earnSources: { ir_url: "https://x.fr", isin: "", lei: "" } });
     globalThis.fetch = vi.fn(async () => {
@@ -222,8 +242,8 @@ describe("consigne", () => {
       copied = text;
       return true;
     };
-    c.earnCopyPrompt();
-    await vi.waitFor(() => expect(copied).toBe("Tu es analyste actions long terme."));
+    await c.earnCopyPrompt();
+    expect(copied).toBe("Tu es analyste actions long terme.");
     const [url, opts] = globalThis.fetch.mock.calls[0];
     expect(url).toBe("/api/earnings/RI.PA/prompt");
     expect(opts?.method).toBeUndefined(); // GET
@@ -252,6 +272,7 @@ describe("consigne", () => {
     // Aucune API moderne : `execCommand` refusé -> false (pas de mensonge).
     const c = ctx();
     const initial = navigator.clipboard;
+    const execInitial = document.execCommand;
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
     document.execCommand = vi.fn(() => false);
     try {
@@ -260,6 +281,7 @@ describe("consigne", () => {
       await expect(c.earnWriteClipboard("x")).resolves.toBe(true);
     } finally {
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: initial });
+      document.execCommand = execInitial;
     }
   });
 

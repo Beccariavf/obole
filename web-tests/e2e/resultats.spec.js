@@ -124,11 +124,14 @@ test("Résultats : Suivi dans le bloc, sources, consigne copiée et historique (
     page.on("dialog", (dialog) => dialog.accept());
     await ligne.locator(".earn-remove").click();
     await expect(historique.locator(".earnings-item", { hasText: PERIODE })).toHaveCount(0);
-    await expect(historique).toContainText("Aucune fiche de résultats");
+    // Le `<p>` vide reste dans le DOM (x-show) : on vérifie le nombre réel de
+    // lignes, pas la présence du texte masqué.
+    await expect(historique.locator(".earnings-item")).toHaveCount(0);
+    await expect(historique.locator(".idx-hint", { hasText: "Aucune fiche" })).toBeVisible();
   } finally {
     await page.unroute("**/api/earnings/RI.PA/prompt").catch(() => {});
-    // Restauration EXACTE de ce que le test a remplacé : la fiche préexistante
-    // est réécrite à l'identique, sinon la période semée est supprimée.
+    // Restauration du CONTENU, de la date et des sources de la fiche remplacée
+    // (la ligne réinsérée reçoit un nouvel id, sans importance pour l'utilisateur).
     if (fichePrecedente) {
       await request.put(`/api/earnings/RI.PA/${encodeURIComponent(PERIODE)}`, {
         data: {
@@ -140,7 +143,12 @@ test("Résultats : Suivi dans le bloc, sources, consigne copiée et historique (
     } else {
       await request.delete(`/api/earnings/RI.PA/${encodeURIComponent(PERIODE)}`);
     }
-    if (sourcesPrecedentes) {
+    // Ne pas créer une ligne `company_sources` vide quand il n'y en avait pas :
+    // on ne réécrit que si au moins une valeur existait.
+    if (
+      sourcesPrecedentes &&
+      (sourcesPrecedentes.ir_url || sourcesPrecedentes.isin || sourcesPrecedentes.lei)
+    ) {
       await request.put("/api/earnings/RI.PA/sources", {
         data: {
           ir_url: sourcesPrecedentes.ir_url,

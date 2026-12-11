@@ -159,6 +159,9 @@ export const earningsMixin = {
     };
     try {
       const res = await api.saveEarningsSources(ticker, payload);
+      // Même garde que le chargement : la réponse d'une ancienne fiche ne doit
+      // pas repeupler le formulaire de la fiche courante.
+      if (!this._earnStillCurrent(ticker)) return;
       if (!res.ok) {
         this.earnError = res.data?.detail || `Enregistrement impossible (${res.status})`;
         return;
@@ -188,6 +191,7 @@ export const earningsMixin = {
     this.earnCopied = false;
     try {
       const payload = await api.earningsPrompt(ticker);
+      if (!this._earnStillCurrent(ticker)) return;
       const text = payload?.prompt || "";
       if (!text) {
         this.earnError = "Consigne vide : impossible de la copier.";
@@ -196,7 +200,9 @@ export const earningsMixin = {
       // Le retour visuel ne s'affiche QUE si la copie a réellement abouti :
       // afficher « Consigne copiée » sur un presse-papiers refusé ferait perdre
       // la consigne sans le dire.
-      if (!(await this.earnWriteClipboard(text))) {
+      const copied = await this.earnWriteClipboard(text);
+      if (!this._earnStillCurrent(ticker)) return;
+      if (!copied) {
         this.earnError = "Copie impossible : autorise le presse-papiers ou sélectionne le texte.";
         return;
       }

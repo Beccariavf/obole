@@ -326,17 +326,32 @@ class TestPrompt:
         `serialize.analysis_to_dict` produire le payload réel. Une rupture de
         câblage (`identity.isin`, `profile.next_earnings`) devient visible.
         """
+        from dataclasses import replace
+
         from tests.test_analysis import _fake_identity, _make_prices
 
+        def _identity_identifiants(ticker: str, last_price: float | None):
+            """Identité factice AVEC les deux champs que la consigne doit citer."""
+            return replace(
+                _fake_identity(ticker, last_price),
+                isin="FR0000120693",
+                next_earnings="2027-02-15",
+            )
+
         with (
-            patch("obole.services.analysis.yahoo.fetch_identity", side_effect=_fake_identity),
+            patch(
+                "obole.services.analysis.yahoo.fetch_identity",
+                side_effect=_identity_identifiants,
+            ),
             patch("obole.services.analysis.yahoo.fetch_fundamentals", return_value=None),
             patch("obole.services.analysis.yahoo.fetch_prices", return_value=_make_prices()),
         ):
             prompt = earnings_service.build_prompt("fake")
         assert "Fake Corp" in prompt
         assert "FAKE" in prompt
-        assert "non renseigné" in prompt  # ni ISIN ni LEI ni site IR dans la fixture
+        # Le câblage réel des deux champs est prouvé, pas seulement la forme.
+        assert "FR0000120693" in prompt
+        assert "2027-02-15" in prompt
 
     def test_sans_fiche_le_dit(self):
         p1, p2 = _patch_analysis()

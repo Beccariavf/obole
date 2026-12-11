@@ -195,7 +195,11 @@ def _last_report(ticker: str) -> dict | None:
 
 
 def _render_last_report(report: dict | None) -> str:
-    """Période + extrait de la dernière fiche, ou l'aveu explicite d'une absence."""
+    """Période + extrait de la dernière fiche, ou l'aveu explicite d'une absence.
+
+    La note finale évite l'auto-comparaison quand la période analysée est celle
+    qui est déjà enregistrée (réenregistrement explicitement prévu).
+    """
     if report is None:
         return (
             "Aucune fiche enregistrée pour ce titre : il n'y a pas de publication "
