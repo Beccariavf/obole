@@ -104,6 +104,10 @@ export const earningsMixin = {
         api.earningsSources(ticker),
         api.earningsReports(ticker),
       ]);
+      // Course inter-fiches : une réponse tardive du ticker précédent ne doit
+      // jamais écraser l'état du ticker courant (sinon une suppression viserait
+      // la mauvaise fiche, avec une période lue sur une autre société).
+      if (!this._earnStillCurrent(ticker)) return;
       this.earnTicker = ticker;
       this.earnSourcesSaved = {
         ir_url: sources?.ir_url || "",
@@ -115,15 +119,25 @@ export const earningsMixin = {
     } catch (e) {
       // Une liste vide est la réponse normale d'un titre sans fiche ; toute
       // autre erreur reste visible, jamais avalée.
+      if (!this._earnStillCurrent(ticker)) return;
       this.earnTicker = ticker;
       this.earnSourcesSaved = blankSources();
       this.earnSources = blankSources();
       this.earnReports = [];
       this.earnError = String(e?.message || e);
     } finally {
-      this.earnLoading = false;
-      this.earnLoaded = true;
+      // Le chargement courant seul éteint l'indicateur : une réponse périmée
+      // laisserait sinon la fiche courante en « Chargement… ».
+      if (this._earnStillCurrent(ticker)) {
+        this.earnLoading = false;
+        this.earnLoaded = true;
+      }
     }
+  },
+
+  // Le ticker demandé est-il encore celui de la fiche affichée ?
+  _earnStillCurrent(ticker) {
+    return this.data?.identity?.ticker === ticker;
   },
 
   // --- sources de la société ------------------------------------------------
@@ -143,68 +157,85 @@ export const earningsMixin = {
       isin: String(this.earnSources.isin || "").trim(),
       lei: String(this.earnSources.lei || "").trim(),
     };
-    const res = await api.saveEarningsSources(ticker, payload);
-    this.earnSavingSources = false;
-    if (!res.ok) {
-      this.earnError = res.data?.detail || `Enregistrement impossible (${res.status})`;
-      return;
+    try {
+      const res = await api.saveEarningsSources(ticker, payload);
+      if (!res.ok) {
+        this.earnError = res.data?.detail || `Enregistrement impossible (${res.status})`;
+        return;
+      }
+      this.earnSourcesSaved = {
+        ir_url: res.data?.ir_url || "",
+        isin: res.data?.isin || "",
+        lei: res.data?.lei || "",
+      };
+      this.earnSources = { ...this.earnSourcesSaved };
+      this.earnMsg = "Sources enregistrées.";
+    } catch (e) {
+      // Une panne réseau rejette la promesse : sans ce filet, le bouton
+      // resterait désactivé et l'erreur invisible.
+      this.earnError = String(e?.message || e);
+    } finally {
+      this.earnSavingSources = false;
     }
-    this.earnSourcesSaved = {
-      ir_url: res.data?.ir_url || "",
-      isin: res.data?.isin || "",
-      lei: res.data?.lei || "",
-    };
-    this.earnSources = { ...this.earnSourcesSaved };
-    this.earnMsg = "Sources enregistrées.";
   },
 
   // --- consigne -------------------------------------------------------------
 
-  earnCopyPrompt() {
+  async earnCopyPrompt() {
     const ticker = this.data?.identity?.ticker;
     if (!ticker) return;
     this.earnError = "";
     this.earnCopied = false;
-    api.earningsPrompt(ticker).then(
-      (payload) => {
-        const text = payload?.prompt || "";
-        if (!text) {
-          this.earnError = "Consigne vide : impossible de la copier.";
-          return;
-        }
-        this.earnWriteClipboard(text);
-        this.earnCopied = true;
-        setTimeout(() => {
-          this.earnCopied = false;
-        }, 2500);
-      },
-      (e) => {
-        this.earnError = String(e?.message || e);
-      },
-    );
+    try {
+      const payload = await api.earningsPrompt(ticker);
+      const text = payload?.prompt || "";
+      if (!text) {
+        this.earnError = "Consigne vide : impossible de la copier.";
+        return;
+      }
+      // Le retour visuel ne s'affiche QUE si la copie a réellement abouti :
+      // afficher « Consigne copiée » sur un presse-papiers refusé ferait perdre
+      // la consigne sans le dire.
+      if (!(await this.earnWriteClipboard(text))) {
+        this.earnError = "Copie impossible : autorise le presse-papiers ou sélectionne le texte.";
+        return;
+      }
+      this.earnCopied = true;
+      setTimeout(() => {
+        this.earnCopied = false;
+      }, 2500);
+    } catch (e) {
+      this.earnError = String(e?.message || e);
+    }
   },
 
   // Même procédé que `thesis.js::_writeClipboard` (presse-papiers moderne, repli
-  // sur `execCommand` quand l'API est absente) — dupliqué ici pour que le mixin
-  // reste testable seul, sans dépendre d'un autre domaine.
+  // sur `execCommand` quand l'API est absente), mais avec un **résultat** : le
+  // mixin reste testable seul et l'écran ne peut pas mentir sur une copie.
   earnWriteClipboard(text) {
     const fallback = () => {
-      if (typeof document === "undefined") return;
+      if (typeof document === "undefined") return false;
       const el = document.createElement("textarea");
       el.value = text;
       document.body.appendChild(el);
       el.select();
+      let ok = false;
       try {
-        document.execCommand("copy");
+        ok = document.execCommand("copy");
+      } catch {
+        ok = false;
       } finally {
         document.body.removeChild(el);
       }
+      return ok;
     };
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(text).catch(fallback);
-    } else {
-      fallback();
+      return navigator.clipboard.writeText(text).then(
+        () => true,
+        fallback,
+      );
     }
+    return Promise.resolve(fallback());
   },
 
   // --- historique -----------------------------------------------------------
@@ -221,23 +252,32 @@ export const earningsMixin = {
 
   async earnDelete(report) {
     if (!report?.period || this.earnBusy) return;
-    const ok =
-      typeof confirm === "function"
-        ? confirm(`Supprimer la fiche ${report.period} ?`)
-        : true;
-    if (!ok) return;
+    // Le ticker est CAPTURÉ et nommé dans la confirmation : la fiche supprimée
+    // est celle qu'on croit lire, même si un chargement a changé la fiche entre
+    // l'affichage et le geste.
     const ticker = this.data?.identity?.ticker;
     if (!ticker) return;
+    const ok =
+      typeof confirm === "function"
+        ? confirm(`Supprimer la fiche ${report.period} de ${ticker} ?`)
+        : true;
+    if (!ok) return;
     this.earnBusy = true;
     this.earnError = "";
     this.earnMsg = "";
-    const res = await api.deleteEarningsReport(ticker, report.period);
-    this.earnBusy = false;
-    if (!res.ok && res.status !== 404) {
-      this.earnError = res.data?.detail || `Suppression impossible (${res.status})`;
-      return;
+    try {
+      const res = await api.deleteEarningsReport(ticker, report.period);
+      if (!this._earnStillCurrent(ticker)) return;
+      if (!res.ok && res.status !== 404) {
+        this.earnError = res.data?.detail || `Suppression impossible (${res.status})`;
+        return;
+      }
+      this.earnReports = this.earnReports.filter((r) => r.period !== report.period);
+      this.earnMsg = "Fiche supprimée.";
+    } catch (e) {
+      this.earnError = String(e?.message || e);
+    } finally {
+      this.earnBusy = false;
     }
-    this.earnReports = this.earnReports.filter((r) => r.period !== report.period);
-    this.earnMsg = "Fiche supprimée.";
   },
 };

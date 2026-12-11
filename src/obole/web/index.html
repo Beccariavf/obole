@@ -1139,7 +1139,7 @@
             <button type="button" class="btn small ghost" @click="earnCopyPrompt()"
                     :disabled="earnLoading">
               <span x-show="!earnCopied">Copier la consigne</span>
-              <span x-show="earnCopied">Consigne copiée</span>
+              <span x-show="earnCopied" aria-live="polite">Consigne copiée</span>
             </button>
           </div>
           <p class="idx-hint">
@@ -1183,7 +1183,7 @@
             <span class="earnings-count" x-show="earnReports.length"
                   x-text="earnReports.length + (earnReports.length > 1 ? ' fiches' : ' fiche')"></span>
           </div>
-          <p class="idx-hint" x-show="earnLoaded && !earnReports.length">
+          <p class="idx-hint" x-show="earnLoaded && !earnReports.length && !earnError">
             Aucune fiche de résultats. Copie la consigne, fais-la dérouler par ton IA
             connectée (MCP), puis enregistre la fiche : elle apparaîtra ici, datée.
           </p>
@@ -1197,12 +1197,14 @@
                           @click="earnToggleReport(r)">
                     <span class="earnings-period" x-text="r.period"></span>
                     <span class="earnings-date" x-text="r.published_on"></span>
-                    <span class="earnings-chevron" x-text="earnReportOpen(r) ? '▾' : '▸'"></span>
+                    <span class="earnings-chevron" aria-hidden="true"
+                          x-text="earnReportOpen(r) ? '▾' : '▸'"></span>
                   </button>
                   <span class="earnings-source-list">
                     <template x-for="(s, i) in r.sources" :key="r.period + '-' + i">
                       <a class="chip earnings-source" :href="s.url" target="_blank" rel="noopener"
-                         :title="earnSourceTitle(s)" x-text="earnSourceLabel(s.type)"></a>
+                         :title="earnSourceTitle(s)" :aria-label="earnSourceTitle(s)"
+                         x-text="earnSourceLabel(s.type)"></a>
                     </template>
                   </span>
                   <button type="button" class="btn small ghost danger earn-remove"

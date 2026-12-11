@@ -5,6 +5,10 @@ import { expect, test } from "@playwright/test";
 // l'historique déplie le markdown. Le test SÈME sa fiche via la route REST de
 // semis (la CI part d'un checkout neuf, sans `cache.sqlite`) et restaure l'état.
 
+// Période volontairement improbable : le test sème et supprime SA fiche, sans
+// jamais toucher une publication réelle de l'utilisateur.
+const PERIODE = "Q4 2098";
+
 const SOURCES = [
   {
     type: "communique",
@@ -37,7 +41,11 @@ test("Résultats : Suivi dans le bloc, sources, consigne copiée et historique (
   // --- semis / sauvegarde de l'état ---------------------------------------
   const avantSources = await request.get("/api/earnings/RI.PA/sources");
   const sourcesPrecedentes = avantSources.ok() ? await avantSources.json() : null;
-  const avantFiche = await request.get("/api/earnings/RI.PA/FY%202025");
+  // La liste est la SEULE lecture par période : on y retrouve notre période
+  // avant de la remplacer, pour la restaurer à l'identique en sortie.
+  const avantFiches = await request.get("/api/earnings/RI.PA");
+  const fiches = avantFiches.ok() ? await avantFiches.json() : [];
+  const fichePrecedente = fiches.find((f) => f.period === PERIODE) || null;
 
   await request.put("/api/earnings/RI.PA/sources", {
     data: {
@@ -46,8 +54,8 @@ test("Résultats : Suivi dans le bloc, sources, consigne copiée et historique (
       lei: "52990012345678901234",
     },
   });
-  await request.put("/api/earnings/RI.PA/FY%202025", {
-    data: { published_on: "2025-08-28", content: CONTENU, sources: SOURCES },
+  await request.put(`/api/earnings/RI.PA/${encodeURIComponent(PERIODE)}`, {
+    data: { published_on: "2098-11-05", content: CONTENU, sources: SOURCES },
   });
 
   try {
@@ -98,9 +106,9 @@ test("Résultats : Suivi dans le bloc, sources, consigne copiée et historique (
     // Historique : période, date, sources en liens, dépliage du markdown.
     const historique = bloc.locator(".earnings-history");
     await expect(historique).toBeVisible();
-    const ligne = historique.locator(".earnings-item", { hasText: "FY 2025" });
+    const ligne = historique.locator(".earnings-item", { hasText: PERIODE });
     await expect(ligne).toBeVisible();
-    await expect(ligne.locator(".earnings-date")).toHaveText("2025-08-28");
+    await expect(ligne.locator(".earnings-date")).toHaveText("2098-11-05");
     await expect(ligne.locator(".earnings-source")).toHaveCount(2);
     await expect(ligne.locator(".earnings-source").first()).toHaveAttribute(
       "href",
@@ -115,21 +123,22 @@ test("Résultats : Suivi dans le bloc, sources, consigne copiée et historique (
     // Suppression : confirmation acceptée, la ligne disparaît.
     page.on("dialog", (dialog) => dialog.accept());
     await ligne.locator(".earn-remove").click();
-    await expect(historique.locator(".earnings-item", { hasText: "FY 2025" })).toHaveCount(0);
+    await expect(historique.locator(".earnings-item", { hasText: PERIODE })).toHaveCount(0);
     await expect(historique).toContainText("Aucune fiche de résultats");
   } finally {
     await page.unroute("**/api/earnings/RI.PA/prompt").catch(() => {});
-    if (avantFiche.ok()) {
-      const fiche = await avantFiche.json();
-      await request.put("/api/earnings/RI.PA/FY%202025", {
+    // Restauration EXACTE de ce que le test a remplacé : la fiche préexistante
+    // est réécrite à l'identique, sinon la période semée est supprimée.
+    if (fichePrecedente) {
+      await request.put(`/api/earnings/RI.PA/${encodeURIComponent(PERIODE)}`, {
         data: {
-          published_on: fiche.published_on,
-          content: fiche.content,
-          sources: fiche.sources,
+          published_on: fichePrecedente.published_on,
+          content: fichePrecedente.content,
+          sources: fichePrecedente.sources,
         },
       });
     } else {
-      await request.delete("/api/earnings/RI.PA/FY%202025");
+      await request.delete(`/api/earnings/RI.PA/${encodeURIComponent(PERIODE)}`);
     }
     if (sourcesPrecedentes) {
       await request.put("/api/earnings/RI.PA/sources", {

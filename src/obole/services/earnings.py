@@ -206,7 +206,9 @@ def _render_last_report(report: dict | None) -> str:
         excerpt = excerpt[:LAST_REPORT_EXCERPT].rstrip() + " […]"
     return (
         f"Période : {report.get('period')} (publiée le {report.get('published_on')})\n"
-        f"Extrait :\n{excerpt}"
+        f"Extrait :\n{excerpt}\n"
+        "Si cette fiche concerne déjà la période que tu analyses (réenregistrement), "
+        "ne te compare pas à elle-même : prends la période enregistrée précédente."
     )
 
 

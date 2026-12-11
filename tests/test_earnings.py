@@ -303,6 +303,8 @@ class TestPrompt:
         # La dernière fiche est citée par sa période et son extrait.
         assert "FY 2025" in prompt
         assert "Marge en hausse" in prompt
+        # Le réenregistrement d'une même période ne se compare pas à lui-même.
+        assert "ne te compare pas à elle-même" in prompt
         # L'ordre imposé des sources : dépôt réglementé avant Euronext.
         assert prompt.index("1. **info-financiere.fr**") < prompt.index(
             "3. **Communiqués Euronext**"
@@ -315,6 +317,26 @@ class TestPrompt:
             prompt = earnings_service.build_prompt("RI.PA")
         assert "non enregistré" in prompt
         assert "propose-le à" in prompt
+
+    def test_cable_reel_analyse_et_serialisation(self):
+        """Sans patcher `serialize` : le vrai câblage identité/profil est exercé.
+
+        Les tests voisins simulent `analysis_to_dict` ; celui-ci ne simule que
+        yfinance (prix et identité factices) et laisse `analyze_ticker` +
+        `serialize.analysis_to_dict` produire le payload réel. Une rupture de
+        câblage (`identity.isin`, `profile.next_earnings`) devient visible.
+        """
+        from tests.test_analysis import _fake_identity, _make_prices
+
+        with (
+            patch("obole.services.analysis.yahoo.fetch_identity", side_effect=_fake_identity),
+            patch("obole.services.analysis.yahoo.fetch_fundamentals", return_value=None),
+            patch("obole.services.analysis.yahoo.fetch_prices", return_value=_make_prices()),
+        ):
+            prompt = earnings_service.build_prompt("fake")
+        assert "Fake Corp" in prompt
+        assert "FAKE" in prompt
+        assert "non renseigné" in prompt  # ni ISIN ni LEI ni site IR dans la fixture
 
     def test_sans_fiche_le_dit(self):
         p1, p2 = _patch_analysis()
@@ -399,7 +421,8 @@ class TestEarningsApi:
             assert client.get("/api/earnings/NOPE/prompt").status_code == 404
 
     def test_prompt_ticker_vide_422(self, client):
-        assert client.get("/api/earnings/%20/prompt").status_code in (404, 422)
+        """Un ticker blanc est refusé par la validation du service (422)."""
+        assert client.get("/api/earnings/%20/prompt").status_code == 422
 
 
 # --- Sauvegarde (#03) ---------------------------------------------------------

@@ -124,6 +124,34 @@ describe("chargement (CA-46)", () => {
     expect(c.earnSources.ir_url).toBe("");
   });
 
+  it("une réponse tardive d'un ancien ticker n'écrase pas l'état courant", async () => {
+    // Course inter-fiches : A (RI.PA) répond APRÈS B (AI.PA). Sans garde, les
+    // sources et fiches de A s'afficheraient sous B, et une suppression viserait
+    // la mauvaise société.
+    const c = ctx();
+    let resolveRI;
+    const riReponse = new Promise((resolve) => {
+      resolveRI = resolve;
+    });
+    globalThis.fetch = vi.fn((url) => {
+      if (url.includes("RI.PA")) return riReponse;
+      if (url.endsWith("/sources")) return Promise.resolve(reply(200, { ir_url: "" }));
+      return Promise.resolve(reply(200, []));
+    });
+
+    const chargeA = c.loadEarnings(); // RI.PA, suspendu
+    c.data.identity.ticker = "AI.PA";
+    await c.loadEarnings(); // AI.PA, répond d'abord
+
+    resolveRI(reply(200, { ir_url: "https://ri.fr", isin: "", lei: "" }));
+    await chargeA;
+
+    expect(c.earnTicker).toBe("AI.PA");
+    expect(c.earnSourcesSaved.ir_url).toBe("");
+    expect(c.earnReports).toEqual([]);
+    expect(c.earnLoading).toBe(false);
+  });
+
   it("le reset remet l'état à zéro", () => {
     const c = ctx({ earnReports: [{ period: "FY 2025" }], earnTicker: "RI.PA", earnLoaded: true });
     c.resetEarnings();
@@ -166,6 +194,17 @@ describe("sources de la société", () => {
     expect(c.earnMsg).toBe("");
   });
 
+  it("une panne réseau réactive le bouton et affiche l'erreur", async () => {
+    const c = ctx({ earnSources: { ir_url: "https://x.fr", isin: "", lei: "" } });
+    globalThis.fetch = vi.fn(async () => {
+      throw new Error("Réseau coupé");
+    });
+    await c.earnSaveSources({ preventDefault() {} });
+    expect(c.earnSavingSources).toBe(false);
+    expect(c.earnError).toBe("Réseau coupé");
+    expect(c.earnMsg).toBe("");
+  });
+
   it("une sauvegarde en vol n'en lance pas une seconde", async () => {
     const c = ctx({ earnSavingSources: true });
     globalThis.fetch = vi.fn();
@@ -179,8 +218,9 @@ describe("consigne", () => {
     const c = ctx();
     mockApi({ prompt: "Tu es analyste actions long terme." });
     let copied = "";
-    c.earnWriteClipboard = (text) => {
+    c.earnWriteClipboard = async (text) => {
       copied = text;
+      return true;
     };
     c.earnCopyPrompt();
     await vi.waitFor(() => expect(copied).toBe("Tu es analyste actions long terme."));
@@ -191,12 +231,36 @@ describe("consigne", () => {
     expect(c.earnError).toBe("");
   });
 
-  it("un échec est visible, sans retour visuel « copiée »", async () => {
+  it("un échec réseau est visible, sans retour visuel « copiée »", async () => {
     const c = ctx();
     globalThis.fetch = vi.fn(async () => reply(404, { detail: "Ticker introuvable" }));
     c.earnCopyPrompt();
     await vi.waitFor(() => expect(c.earnError).toBe("Ticker introuvable"));
     expect(c.earnCopied).toBe(false);
+  });
+
+  it("un presse-papiers refusé ne prétend pas avoir copié", async () => {
+    const c = ctx();
+    mockApi({ prompt: "Consigne" });
+    c.earnWriteClipboard = async () => false;
+    await c.earnCopyPrompt();
+    expect(c.earnCopied).toBe(false);
+    expect(c.earnError).toContain("Copie impossible");
+  });
+
+  it("le fallback presse-papiers renvoie un vrai résultat", async () => {
+    // Aucune API moderne : `execCommand` refusé -> false (pas de mensonge).
+    const c = ctx();
+    const initial = navigator.clipboard;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    document.execCommand = vi.fn(() => false);
+    try {
+      await expect(c.earnWriteClipboard("x")).resolves.toBe(false);
+      document.execCommand = vi.fn(() => true);
+      await expect(c.earnWriteClipboard("x")).resolves.toBe(true);
+    } finally {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: initial });
+    }
   });
 
   it("sans ticker, aucun appel", () => {
