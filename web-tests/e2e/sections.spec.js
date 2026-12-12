@@ -12,16 +12,17 @@ test("fiche RI.PA : les onglets pilotent la section affichée", async ({ page })
   await search.press("Enter");
   await expect(page.locator(".header")).toBeVisible();
 
-  // Le ruban expose les 7 sections dans l’ordre validé (identifiants stables,
+  // Le ruban expose les 8 sections dans l’ordre validé (identifiants stables,
   // indépendants du libellé d'infobulle qui peut être enrichi).
   const rail = page.locator(".section-tabs .section-tab");
-  await expect(rail).toHaveCount(7);
+  await expect(rail).toHaveCount(8);
   expect(await rail.evaluateAll((els) => els.map((e) => e.dataset.section))).toEqual([
     "resume",
     "quantitatif",
     "dividende",
     "finance",
     "these",
+    "resultats",
     "valorisation",
     "risque",
   ]);
@@ -118,7 +119,7 @@ test("fiche RI.PA : les onglets sont un ruban horizontal de libellés lisibles",
     .evaluateAll((els) =>
       els.map((e) => ({ text: e.textContent.trim(), w: e.getBoundingClientRect().width })),
     );
-  expect(labels).toHaveLength(7);
+  expect(labels).toHaveLength(8);
   for (const l of labels) {
     expect(l.text, "libellé vide").not.toBe("");
     expect(l.w, `libellé « ${l.text} » non rendu`).toBeGreaterThan(0);
@@ -184,12 +185,12 @@ test("la bande « Suivi » porte l'échéance et les points de contrôle (#21, #
   }
 
   try {
-    await page.goto("/#RI.PA/these");
+    await page.goto("/#RI.PA/resultats");
     await expect(page.locator(".header")).toBeVisible();
 
-    const suivi = page.locator(".suivi-card");
+    const suivi = page.locator("#resultats-section .suivi-card");
     await expect(suivi).toBeVisible();
-    await expect(suivi.locator(".suivi-title")).toHaveText("Suivi");
+    await expect(page.locator("#resultats-section > h2").first()).toHaveText("Suivi");
 
     // L'échéance vit ICI et nulle part ailleurs sur la fiche (pas de doublon avec
     // l'agenda du profil société).

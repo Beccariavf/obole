@@ -39,7 +39,7 @@ export const CALENDAR_KINDS = {
 // Section de la fiche ouverte par un événement : un résultat se lit dans
 // « Thèse & Société », un dividende dans « Dividende ».
 export function calendarSection(kind) {
-  return kind === "earnings" ? "these" : "dividende";
+  return kind === "earnings" ? "resultats" : "dividende";
 }
 
 export function calendarKindLabel(kind) {

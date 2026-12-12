@@ -59,15 +59,17 @@ test("Résultats : Suivi dans le bloc, sources, consigne copiée et historique (
   });
 
   try {
-    await page.goto("/#RI.PA/these");
+    await page.goto("/#RI.PA/resultats");
     await expect(page.locator(".header")).toBeVisible();
 
-    // Le bloc titré « Résultats » contient la bande Suivi (une seule copie).
-    const bloc = page.locator(".earnings-block");
+    // L'onglet « Résultats » est actif et porte la bande Suivi (une seule copie),
+    // qui a quitté Thèse & Société.
+    await expect(page.locator(".section-tab.active")).toHaveAttribute("data-section", "resultats");
+    const bloc = page.locator("#resultats-section");
     await expect(bloc).toBeVisible();
-    await expect(bloc.locator(".earnings-title")).toHaveText("Résultats");
     await expect(bloc.locator(".suivi-card")).toBeVisible();
-    await expect(page.locator("#these-section .suivi-card")).toHaveCount(1);
+    await expect(page.locator(".suivi-card")).toHaveCount(1);
+    await expect(page.locator("#these-section .suivi-card")).toHaveCount(0);
 
     // Sources de la société : les valeurs enregistrées sont chargées.
     const sources = bloc.locator(".earnings-sources");
@@ -127,7 +129,7 @@ test("Résultats : Suivi dans le bloc, sources, consigne copiée et historique (
     // Le `<p>` vide reste dans le DOM (x-show) : on vérifie le nombre réel de
     // lignes, pas la présence du texte masqué.
     await expect(historique.locator(".earnings-item")).toHaveCount(0);
-    await expect(historique.locator(".idx-hint", { hasText: "Aucune fiche" })).toBeVisible();
+    await expect(historique.locator(".earnings-steps")).toBeVisible();
   } finally {
     await page.unroute("**/api/earnings/RI.PA/prompt").catch(() => {});
     // Restauration du CONTENU, de la date et des sources de la fiche remplacée

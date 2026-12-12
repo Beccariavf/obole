@@ -181,7 +181,7 @@ body {
 .section-tab {
   position: relative;
   display: flex; align-items: center; gap: 7px;
-  padding: 10px 14px; margin-bottom: -1px;
+  padding: 10px 12px; margin-bottom: -1px;
   border: none; border-bottom: 2px solid transparent; background: none;
   font-family: inherit; font-size: 13.5px; font-weight: 500;
   color: var(--text-soft); cursor: pointer;
@@ -198,6 +198,13 @@ body {
 .section-tab-dot {
   width: 6px; height: 6px; border-radius: 50%;
   background: var(--accent); flex: 0 0 6px;
+}
+/* Huit onglets doivent tenir sur UN rang tant que la colonne le permet : sous
+   1280 px (rail en icônes), on resserre le rembourrage plutôt que de laisser
+   « Risque & dynamique » passer seul à la ligne (deux rangs d'onglets doubleraient
+   l'en-tête collant). */
+@media (max-width: 1279px) {
+  .section-tab { padding: 10px 9px; gap: 6px; }
 }
 @media (max-width: 720px) {
   /* Les icônes se retirent avant les libellés : c'est le sens des onglets. */
@@ -1767,15 +1774,7 @@ select.pf-ctl {
 .save-status.error { color: var(--bad); }
 
 /* --- Bande « Suivi » : échéance + points de contrôle ------------------- */
-.suivi-card { padding: 16px 20px; }
-.suivi-head {
-  display: flex; align-items: center; gap: 10px;
-  margin-bottom: 10px;
-}
-.suivi-title {
-  font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
-  color: var(--text-soft); font-weight: 600;
-}
+.suivi-card { padding: 18px 22px; }
 .suivi-label { font-size: 12px; color: var(--text-soft); }
 /* Ligne de tête unique (#21.4) : échéance à gauche, compteur à droite. Le
    compteur est poussé par `margin-left: auto` (pas de `.spacer` global : il
@@ -1836,34 +1835,73 @@ select.pf-ctl {
 .suivi-add .search-input { flex: 1; padding: 7px 10px; font-size: 13px; }
 .suivi-error { font-size: 12.5px; color: var(--bad); margin: 8px 0 0; }
 
-/* --- Résultats : sources, consigne, historique (#46) -------------------- */
-/* Le bloc réunit quatre éléments sous un seul titre. Les badges restent
-   NEUTRES (gris) : un site IR renseigné n'est ni un bien ni un mal. */
-.earnings-block { display: flex; flex-direction: column; gap: 14px; margin: 20px 0; }
-.earnings-title {
-  margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.01em;
+/* --- Onglet « Résultats » : suivi, fiches, sources (#46) ---------------- */
+/* Trois cartes au MÊME gabarit (rembourrage de la carte profil), chacune sous
+   un h2 de section : le titre vit hors de la carte, la carte porte le contenu. */
+#resultats-section > h2:not(:first-child) { margin-top: 26px; }
+.res-card { padding: 18px 22px; }
+.res-card-head {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 14px; padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
 }
-.earnings-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.earnings-head .spacer { flex: 1; }
-.earnings-card-title { font-size: 13px; font-weight: 600; }
+.res-card-head .spacer { flex: 1; }
+.res-hint { font-size: 13px; color: var(--text-soft); margin: 0 0 14px; line-height: 1.5; }
 .earnings-badge {
   font-size: 10.5px; font-weight: 600; text-transform: uppercase;
   letter-spacing: .05em; color: var(--text-soft);
   background: var(--bg); border: 1px solid var(--border);
   border-radius: 999px; padding: 2px 8px;
 }
-.earnings-count { font-size: 12px; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.earnings-count { font-size: 13px; color: var(--text-soft); font-variant-numeric: tabular-nums; }
 
+/* État vide : les trois gestes numérotés, au lieu d'une phrase dense. */
+.earnings-steps {
+  margin: 0; padding: 0; list-style: none; counter-reset: step;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;
+}
+.earnings-steps li {
+  counter-increment: step; position: relative;
+  font-size: 13px; line-height: 1.5; color: var(--text-soft);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 14px 12px 44px;
+}
+.earnings-steps li::before {
+  content: counter(step); position: absolute; left: 14px; top: 12px;
+  width: 20px; height: 20px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11.5px; font-weight: 600; color: var(--accent);
+  background: var(--card); border: 1px solid var(--border);
+}
+.earnings-steps b { color: var(--text); font-weight: 600; }
+
+/* Formulaire des sources : largeurs à la mesure du contenu (un ISIN fait 12
+   caractères, un LEI 20) ; le site IR prend le reste. Le bouton s'aligne sur
+   la ligne des champs, pas sur celle des libellés. */
 .earnings-form {
-  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px;
+  display: grid; align-items: end; gap: 12px;
+  grid-template-columns: minmax(220px, 1fr) 170px 250px auto;
 }
 .earnings-field {
-  display: flex; flex-direction: column; gap: 5px;
-  font-size: 12px; color: var(--text-soft); min-width: 160px; flex: 1 1 200px;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  font-size: 12px; font-weight: 500; color: var(--text-soft);
 }
-.earnings-field .search-input { width: 100%; padding: 7px 10px; font-size: 13px; }
-.earnings-form-actions { flex: 0 0 auto; }
-.earnings-msg { font-size: 12.5px; color: var(--text-soft); margin: 8px 0 0; }
+.earnings-field .search-input {
+  width: 100%; height: 36px; padding: 0 10px; font-size: 13px; box-sizing: border-box;
+}
+.field-isin .search-input, .field-lei .search-input {
+  font-variant-numeric: tabular-nums; letter-spacing: .02em;
+}
+.earnings-save { height: 36px; }
+.earnings-msg { font-size: 12.5px; color: var(--text-soft); margin: 10px 0 0; }
+@media (max-width: 900px) {
+  .earnings-form { grid-template-columns: 1fr 1fr; }
+  .field-url { grid-column: 1 / -1; }
+  .earnings-save { grid-column: 1 / -1; justify-self: start; }
+}
+@media (max-width: 520px) {
+  .earnings-form { grid-template-columns: 1fr; }
+}
 
 .earnings-list { list-style: none; margin: 0; padding: 0; }
 .earnings-item { border-top: 1px solid var(--border); padding: 6px 0; }

@@ -130,7 +130,7 @@ describe("calendrier — helpers purs", () => {
   });
 
   it("chaque type ouvre la bonne section de la fiche", () => {
-    expect(calendarSection("earnings")).toBe("these");
+    expect(calendarSection("earnings")).toBe("resultats");
     expect(calendarSection("ex_dividend")).toBe("dividende");
     expect(calendarSection("dividend_payment")).toBe("dividende");
     expect(calendarKindLabel("earnings")).toBe("Résultat");
@@ -176,7 +176,7 @@ describe("calendrier — mixin", () => {
 
   it("un clic ferme le calendrier et ouvre la fiche sur la bonne section", () => {
     for (const [kind, section] of [
-      ["earnings", "these"],
+      ["earnings", "resultats"],
       ["dividend_payment", "dividende"],
       ["ex_dividend", "dividende"],
     ]) {

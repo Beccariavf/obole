@@ -241,15 +241,16 @@ async def test_rendu_resume_resultats(nominal):
     assert "`save_earnings_report`" in text
     assert "n'appelle pas `save_earnings_report`" in text
     for rubrique in (
-        "## Ce qui a changé",
-        "## Moteurs par segment",
-        "## Q&A et non-dits",
-        "## Risques et signaux faibles",
+        "Synthèse exécutive",
+        "Chiffres clés",
+        "Analyse par pôle",
+        "Guidance et stratégie",
+        "Q&A",
+        "Points de vigilance",
     ):
         assert rubrique in text
-    # L'ordre des sources est explicitement imposé.
-    assert "info-financiere.fr" in text
-    assert text.index("info-financiere.fr") < text.index("Euronext")
+    # La transcription passe avant le dépôt réglementé, qui sert à vérifier.
+    assert text.index("transcription") < text.index("info-financiere.fr")
 
 
 # --- Cohérence des backticks -------------------------------------------------

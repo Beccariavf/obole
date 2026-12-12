@@ -34,13 +34,14 @@ beforeEach(() => {
 });
 
 describe("registre des sections", () => {
-  it("expose les 7 sections dans l'ordre validé", () => {
+  it("expose les 8 sections dans l'ordre validé", () => {
     expect(SECTIONS.map((s) => s.id)).toEqual([
       "resume",
       "quantitatif",
       "dividende",
       "finance",
       "these",
+      "resultats",
       "valorisation",
       "risque",
     ]);
@@ -218,7 +219,7 @@ describe("applySectionsAfterLoad — section à l'ouverture d'une fiche", () => 
 
 describe("sections planifiées (« à venir ») — toutes livrées", () => {
   it("aucune section n'est « à venir » : la thèse est livrée (#21)", () => {
-    for (const id of ["resume", "quantitatif", "dividende", "finance", "these", "valorisation", "risque"]) {
+    for (const id of ["resume", "quantitatif", "dividende", "finance", "these", "resultats", "valorisation", "risque"]) {
       expect(sectionPlanned(id), `${id} ne doit pas être « à venir »`).toBe(false);
     }
   });
@@ -409,5 +410,29 @@ describe("onHashChange — bouton retour du navigateur", () => {
     c.onHashChange();
     expect(c.activeSection).toBe("quantitatif");
     expect(loaded).toBe(0);
+  });
+});
+
+describe("onglet « Résultats » : chargement à la demande", () => {
+  function charge(section) {
+    const appels = [];
+    const c = comp({
+      data: { kind_payload: "stock", identity: { ticker: "RI.PA" } },
+      activeSection: section,
+      loadCheckpoints: async () => appels.push("suivi"),
+      loadEarnings: async () => appels.push("fiches"),
+      loadThesis: async () => appels.push("these"),
+      stopThesisScrollSpy: () => appels.push("stop-plan"),
+    });
+    c._loadThesisIfNeeded();
+    return appels;
+  }
+
+  it("l'onglet Résultats charge Suivi et fiches, sans la thèse", () => {
+    expect(charge("resultats")).toEqual(["stop-plan", "suivi", "fiches"]);
+  });
+
+  it("Thèse & Société ne charge plus que la thèse", () => {
+    expect(charge("these")).toEqual(["these"]);
   });
 });

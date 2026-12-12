@@ -71,7 +71,7 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   badges **catégoriels** par type — Résultat (bleu), Détachement (teal), Paiement
   (violet) : aucune couleur de jugement. Le montant affiché est le **dernier
   dividende versé** ; une ligne détenue ajoute le total attendu (quantité ×
-  montant). Un clic ouvre la fiche : section **Thèse & Société** pour un résultat,
+  montant). Un clic ouvre la fiche : onglet **Résultats** pour un résultat,
   **Dividende** pour un dividende.
 - **Monde de Markovitz** (#33) : table de six mesures (σ de bande, z, pente, MM
   court/long, confiance `1 − R²`) en bas de la section **Valorisation**, dans une
@@ -101,13 +101,17 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   ou changement d'échelle (zoom, redimensionnement) l'efface au lieu de la reprojeter.
   **Bleu = hausse, rouge = chute**, étiquette tenue dans le cadre (`clamp`/`centerX`). Le
   curseur vit dans une couche distincte et n'est pas modifié.
-- **Résultats d'entreprise** (#46) : dans Thèse & Société, un bloc titré « Résultats »
-  réunit la bande **Suivi** (inchangée), le formulaire des **sources de la société**
-  (site IR, ISIN, LEI), le bouton **« Copier la consigne »** (retour visuel
-  « Consigne copiée » pendant 2,5 s) et l'**historique des publications** (période,
-  date, sources en badges neutres, dépliage du markdown rendu, suppression
-  confirmée). Aucune couleur de jugement : « renseignées », les types de source et
-  le compteur restent gris/neutres ; le bleu ne sert qu'à l'état actif.
+- **Résultats d'entreprise** (#46) : un **onglet de section à part** (`#<ticker>/resultats`,
+  entre Thèse & Société et Valorisation), pas un bloc dans la thèse. Trois cartes au
+  **même gabarit** (`.res-card`, rembourrage 18 × 22 px), chacune sous un `h2` de
+  section comme « Profil société » : **Suivi** (échéance + points de contrôle),
+  **Fiches de résultats** (en-tête : compteur à gauche, **« Copier la consigne »** en
+  bouton primaire à droite ; état vide en trois étapes numérotées ; historique
+  dépliable, sources en badges neutres, suppression confirmée), puis **Sources de la
+  société** (site IR, ISIN, LEI). Le formulaire est une grille à largeurs mesurées
+  (site IR fluide, ISIN 170 px, LEI 250 px, bouton aligné sur les champs), repliée en
+  deux colonnes sous 900 px et une sous 520 px. Aucune couleur de jugement : les
+  types de source et le compteur restent neutres.
 - **Risque & dynamique** (#33) : deux étages à axe X partagé — chute
   depuis le plus haut (aire neutre gris/ardoise) et volatilité `RISK_VOL_WINDOW`
   (ligne d'accent). Le seuil d'anomalie est une pointillée neutre ; **seuls** les
@@ -124,7 +128,7 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   Screener, Portefeuille, Watchlist, Calendrier, puis **Paramètres en pied** (séparé
   par un filet — ce n'est pas un espace de consultation). Les **onglets horizontaux** au-dessus du contenu
   changent de section DANS la fiche : Résumé, Quantitatif, Dividende, Finance,
-  Thèse & Société, Valorisation, Risque & dynamique.
+  Thèse & Société, Résultats, Valorisation, Risque & dynamique.
 - **Un espace est une PAGE, pas une couche.** Les six espaces sont des vues **sœurs** de
   l'analyse dans `.app-main` (`.app-view.view-<espace>`), sur lesquelles `x-show` bascule :
   le rail reste donc visible ET cliquable en permanence, et passer d'un espace à l'autre

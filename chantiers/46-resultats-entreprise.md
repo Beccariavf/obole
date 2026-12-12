@@ -103,5 +103,14 @@ profondeur ce que dit la direction, produite par l'agent IA de l'utilisateur à 
   (Python 3.14) plante en segmentation dans pandas `bdate_range` : les portes
   pytest/e2e ont tourné avec le
   Python 3.13 d'un worktree voisin, sans toucher aux dépendances de ce dossier.
+- Retouche après livraison (2026-12-12) : « Résultats » devient un **onglet de
+  section à part** (`#<ticker>/resultats`), sorti de Thèse & Société, avec trois
+  cartes homogènes (Suivi, fiches, sources) et un état vide en étapes ; le
+  calendrier ouvre désormais cet onglet pour un résultat.
+- Consigne réécrite (2026-12-12) après un essai réel sur ACA.PA : la grille de
+  conformité (bandeau, verdict triple, « non mesurable », quatre rubriques)
+  produisait un audit. L'IA joue désormais un analyste du secteur, part de la
+  transcription, et suit une structure adaptée au métier (blocs financier ou
+  industriel). Les §4.3 et §4.4 ci-dessus décrivent la première version.
 - Suite prévue : état « résumé fait / à faire » dans le calendrier (#47) ; liste
   déterministe des documents officiels par Obole.

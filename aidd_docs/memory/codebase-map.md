@@ -51,7 +51,7 @@ vues d'espace, retour à l'accueil), `search.js`, `screener.js`, `indices.js`, `
 `portfolio.js`, `portfolio-dividends.js`, `dividend.js`, `valorisation.js`,
 `risk.js`,
 `thesis.js`,
-`suivi.js`, `earnings.js` (partie « Résultats » : sources de société, consigne,
+`suivi.js`, `earnings.js` (onglet « Résultats » : sources de société, consigne,
 historique des fiches), `watchlist.js`, `watchlist-dials.js`, `calendar.js`,
 `conviction.js`, `conviction-mixin.js`, `markdown.js`.
 Utilitaires : `api.js` (centralise tous les `fetch`), `thresholds.js`

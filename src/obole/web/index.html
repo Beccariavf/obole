@@ -1040,185 +1040,6 @@
           </template>
         </div>
 
-        <!-- ====================== RÉSULTATS (#46) ====================== -->
-        <!-- Un seul bloc titré, dans cet ordre : la bande Suivi (inchangée), les
-             sources de la société (saisie humaine), la consigne à copier, puis
-             l'historique des fiches. Les fiches sont écrites par l'IA via le
-             MCP ; l'app les affiche et ne les rédige jamais. -->
-        <div class="earnings-block" x-show="earnVisible()">
-          <h3 class="earnings-title">Résultats</h3>
-
-        <!-- Bande « Suivi » (#21) : la date du prochain résultat et la liste des
-             points de contrôle suivis. Deux informations qu'on consulte avant de
-             lire, donc AVANT le document. L'échéance ne vient pas du profil
-             (une seule occurrence par fiche) et les points de contrôle sont
-             persistés par ticker, indépendamment du markdown de la thèse. -->
-        <div class="card suivi-card" x-show="cpVisible()">
-          <div class="suivi-head">
-            <span class="suivi-title">Suivi</span>
-          </div>
-
-          <!-- UNE SEULE ligne de tête (#21.4) : l'échéance à gauche, le compteur
-               des points de contrôle à droite. Le libellé « Points de contrôle »
-               a été retiré — le compteur seul suffit, et son intitulé accessible
-               le dit au lecteur d'écran. -->
-          <div class="suivi-topline" x-show="cpEarnings() || cpTotal()">
-            <div class="suivi-earnings" x-show="cpEarnings()">
-              <span class="suivi-label">Prochain résultat</span>
-              <span class="suivi-earnings-value">
-                <span x-text="cpEarnings()?.date"></span>
-                <span class="suivi-rel" x-show="cpEarnings()?.relative"
-                      x-text="'· ' + cpEarnings()?.relative"></span>
-                <span class="suivi-rel" x-show="cpEarnings()?.after"
-                      x-text="'· ' + cpEarnings()?.after"></span>
-                <span class="chip warn" x-show="cpEarnings()?.estimated">estimé</span>
-              </span>
-            </div>
-            <!-- Compteur « 0/1 » seul. Neutre à 0 coché, accent dès le premier.
-                 Le chiffre visible est décoratif (`aria-hidden`) : son sens est
-                 porté par un nœud `.sr-only`, seul procédé réellement exposé aux
-                 technologies d'assistance (un `aria-label` sur un `<span>` sans
-                 rôle est ignoré — il ne suffit pas de poser l'attribut). -->
-            <span class="suivi-count" x-show="cpTotal() && cpListVisible()"
-                  :class="{ done: cpHasDone() }" :title="cpLabelTitle()">
-              <span aria-hidden="true" x-text="cpLabel()"></span>
-              <span class="sr-only" x-text="cpLabelTitle()"></span>
-            </span>
-          </div>
-
-          <div class="suivi-checkpoints" x-show="cpListVisible()">
-            <!-- Barre de progression : seulement à partir de 2 points suivis
-                 (à 1, une barre vide se lit comme un filet sans information). -->
-            <div class="suivi-bar" x-show="cpBarVisible()" role="progressbar"
-                 :aria-valuenow="cpProgress()" aria-valuemin="0" aria-valuemax="100">
-              <span class="suivi-bar-fill" :style="'width:' + cpProgress() + '%'"></span>
-            </div>
-
-            <p class="idx-hint" x-show="cpLoaded && !cpTotal()">
-              Aucun point de contrôle suivi pour ce titre.
-            </p>
-            <ul class="suivi-cp-list" x-show="cpTotal()">
-              <template x-for="cp in cpItems" :key="cp.id">
-                <li class="suivi-cp" :class="{ done: cp.done }">
-                  <input type="checkbox" :checked="cp.done" :id="'cp-' + cp.id"
-                         :disabled="cpBusy" @change="cpToggle(cp, $event.target.checked)" />
-                  <label :for="'cp-' + cp.id" x-text="cp.label"></label>
-                  <button type="button" class="suivi-cp-remove" title="Supprimer ce point"
-                          :disabled="cpBusy" @click="cpRemove(cp)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                         stroke-linecap="round" aria-hidden="true">
-                      <path d="M6 6l12 12M18 6L6 18"/>
-                    </svg>
-                  </button>
-                </li>
-              </template>
-            </ul>
-
-            <form class="suivi-add" @submit="cpSubmit($event)">
-              <input type="text" class="search-input" x-model="cpDraft"
-                     :maxlength="cpLabelMax()" :disabled="cpBusy"
-                     placeholder="Ajouter un point de contrôle…"
-                     aria-label="Ajouter un point de contrôle" />
-              <button type="submit" class="btn small ghost" :disabled="cpBusy || !cpDraft.trim()">
-                Ajouter
-              </button>
-            </form>
-            <p class="suivi-error" x-show="cpError" x-text="cpError"></p>
-          </div>
-        </div>
-
-        <!-- Sources de la société : site IR, ISIN, LEI. Ce sont des jugements
-             humains : le MCP les LIT, aucun outil ne les écrit. L'ISIN vide est
-             complété par `identity.isin` (le placeholder le montre) ; la
-             consigne applique la même règle de repli. -->
-        <div class="card earnings-sources">
-          <div class="earnings-head">
-            <span class="earnings-card-title">Sources de la société</span>
-            <span class="earnings-badge" x-show="earnSourcesFilled()">renseignées</span>
-            <span class="spacer"></span>
-            <button type="button" class="btn small ghost" @click="earnCopyPrompt()"
-                    :disabled="earnLoading">
-              <span x-show="!earnCopied">Copier la consigne</span>
-              <span x-show="earnCopied" aria-live="polite">Consigne copiée</span>
-            </button>
-          </div>
-          <p class="idx-hint">
-            Le site relations investisseurs et le LEI servent à l'IA pour trouver les
-            documents officiels ; l'ISIN la mène au dépôt réglementé.
-          </p>
-          <form class="earnings-form" @submit="earnSaveSources($event)">
-            <label class="earnings-field">
-              <span>Site relations investisseurs</span>
-              <input class="search-input" type="url" inputmode="url" x-model="earnSources.ir_url"
-                     placeholder="https://…" aria-label="Site relations investisseurs" />
-            </label>
-            <label class="earnings-field">
-              <span>ISIN</span>
-              <input class="search-input" type="text" x-model="earnSources.isin"
-                     :placeholder="earnIsinPlaceholder()" maxlength="12"
-                     aria-label="ISIN" />
-            </label>
-            <label class="earnings-field">
-              <span>LEI</span>
-              <input class="search-input" type="text" x-model="earnSources.lei"
-                     placeholder="20 caractères" maxlength="20" aria-label="LEI" />
-            </label>
-            <div class="earnings-form-actions">
-              <button type="submit" class="btn small" :disabled="earnSavingSources">
-                <span x-show="!earnSavingSources">Enregistrer</span>
-                <span x-show="earnSavingSources">Enregistrement…</span>
-              </button>
-            </div>
-          </form>
-          <p class="earnings-msg" x-show="earnMsg" x-text="earnMsg"></p>
-          <p class="suivi-error" x-show="earnError" x-text="earnError"></p>
-        </div>
-
-        <!-- Historique : une ligne par publication, la plus récente d'abord. Le
-             markdown n'est rendu qu'au dépliage (`earnings.js`). -->
-        <div class="card earnings-history">
-          <div class="earnings-head">
-            <span class="earnings-card-title">Historique des publications</span>
-            <span class="spacer"></span>
-            <span class="earnings-count" x-show="earnReports.length"
-                  x-text="earnReports.length + (earnReports.length > 1 ? ' fiches' : ' fiche')"></span>
-          </div>
-          <p class="idx-hint" x-show="earnLoaded && !earnReports.length && !earnError">
-            Aucune fiche de résultats. Copie la consigne, fais-la dérouler par ton IA
-            connectée (MCP), puis enregistre la fiche : elle apparaîtra ici, datée.
-          </p>
-          <p class="idx-hint" x-show="earnLoading">Chargement des fiches…</p>
-          <ul class="earnings-list" x-show="earnReports.length">
-            <template x-for="r in earnReports" :key="r.period">
-              <li class="earnings-item">
-                <div class="earnings-row">
-                  <button type="button" class="earnings-toggle"
-                          :aria-expanded="earnReportOpen(r) ? 'true' : 'false'"
-                          @click="earnToggleReport(r)">
-                    <span class="earnings-period" x-text="r.period"></span>
-                    <span class="earnings-date" x-text="r.published_on"></span>
-                    <span class="earnings-chevron" aria-hidden="true"
-                          x-text="earnReportOpen(r) ? '▾' : '▸'"></span>
-                  </button>
-                  <span class="earnings-source-list">
-                    <template x-for="(s, i) in r.sources" :key="r.period + '-' + i">
-                      <a class="chip earnings-source" :href="s.url" target="_blank" rel="noopener"
-                         :title="earnSourceTitle(s)" :aria-label="earnSourceTitle(s)"
-                         x-text="earnSourceLabel(s.type)"></a>
-                    </template>
-                  </span>
-                  <button type="button" class="btn small ghost danger earn-remove"
-                          :disabled="earnBusy" @click="earnDelete(r)">Supprimer</button>
-                </div>
-                <template x-if="earnReportOpen(r)">
-                  <article class="md-body earnings-body" x-html="r.html || ''"></article>
-                </template>
-              </li>
-            </template>
-          </ul>
-        </div>
-        </div><!-- /earnings-block -->
-
         <!-- Thèse : une CARTE (en-tête / corps / pied). L'action primaire vit dans
              l'objet qu'elle commande — comme la calculatrice de prix juste et la
              bande de données manuelles — au lieu de flotter sur le fond de page. -->
@@ -1401,6 +1222,171 @@
           <button class="btn small ghost danger" @click="deleteThesisNow()">Supprimer la thèse</button>
         </div>
         </div><!-- /thesis-card -->
+      </div>
+
+      <!-- ========================= RÉSULTATS (#46) ========================= -->
+      <!-- Onglet à part entière : le suivi de la prochaine publication, puis les
+           fiches de résultats (écrites par l'IA via le MCP, jamais rédigées par
+           l'app), puis les sources officielles qui guident cette IA. -->
+      <div class="section" id="resultats-section" x-show="activeSection === 'resultats'">
+        <h2>Suivi</h2>
+        <div class="card res-card suivi-card">
+          <!-- UNE SEULE ligne de tête (#21.4) : l'échéance à gauche, le compteur
+               des points de contrôle à droite. Le libellé « Points de contrôle »
+               a été retiré — le compteur seul suffit, et son intitulé accessible
+               le dit au lecteur d'écran. -->
+          <div class="suivi-topline" x-show="cpEarnings() || cpTotal()">
+            <div class="suivi-earnings" x-show="cpEarnings()">
+              <span class="suivi-label">Prochain résultat</span>
+              <span class="suivi-earnings-value">
+                <span x-text="cpEarnings()?.date"></span>
+                <span class="suivi-rel" x-show="cpEarnings()?.relative"
+                      x-text="'· ' + cpEarnings()?.relative"></span>
+                <span class="suivi-rel" x-show="cpEarnings()?.after"
+                      x-text="'· ' + cpEarnings()?.after"></span>
+                <span class="chip warn" x-show="cpEarnings()?.estimated">estimé</span>
+              </span>
+            </div>
+            <!-- Compteur « 0/1 » seul. Neutre à 0 coché, accent dès le premier.
+                 Le chiffre visible est décoratif (`aria-hidden`) : son sens est
+                 porté par un nœud `.sr-only`, seul procédé réellement exposé aux
+                 technologies d'assistance (un `aria-label` sur un `<span>` sans
+                 rôle est ignoré — il ne suffit pas de poser l'attribut). -->
+            <span class="suivi-count" x-show="cpTotal() && cpListVisible()"
+                  :class="{ done: cpHasDone() }" :title="cpLabelTitle()">
+              <span aria-hidden="true" x-text="cpLabel()"></span>
+              <span class="sr-only" x-text="cpLabelTitle()"></span>
+            </span>
+          </div>
+
+          <div class="suivi-checkpoints" x-show="cpListVisible()">
+            <!-- Barre de progression : seulement à partir de 2 points suivis
+                 (à 1, une barre vide se lit comme un filet sans information). -->
+            <div class="suivi-bar" x-show="cpBarVisible()" role="progressbar"
+                 :aria-valuenow="cpProgress()" aria-valuemin="0" aria-valuemax="100">
+              <span class="suivi-bar-fill" :style="'width:' + cpProgress() + '%'"></span>
+            </div>
+
+            <p class="idx-hint" x-show="cpLoaded && !cpTotal()">
+              Aucun point de contrôle suivi pour ce titre.
+            </p>
+            <ul class="suivi-cp-list" x-show="cpTotal()">
+              <template x-for="cp in cpItems" :key="cp.id">
+                <li class="suivi-cp" :class="{ done: cp.done }">
+                  <input type="checkbox" :checked="cp.done" :id="'cp-' + cp.id"
+                         :disabled="cpBusy" @change="cpToggle(cp, $event.target.checked)" />
+                  <label :for="'cp-' + cp.id" x-text="cp.label"></label>
+                  <button type="button" class="suivi-cp-remove" title="Supprimer ce point"
+                          :disabled="cpBusy" @click="cpRemove(cp)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                         stroke-linecap="round" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6L6 18"/>
+                    </svg>
+                  </button>
+                </li>
+              </template>
+            </ul>
+
+            <form class="suivi-add" @submit="cpSubmit($event)">
+              <input type="text" class="search-input" x-model="cpDraft"
+                     :maxlength="cpLabelMax()" :disabled="cpBusy"
+                     placeholder="Ajouter un point de contrôle…"
+                     aria-label="Ajouter un point de contrôle" />
+              <button type="submit" class="btn small ghost" :disabled="cpBusy || !cpDraft.trim()">
+                Ajouter
+              </button>
+            </form>
+            <p class="suivi-error" x-show="cpError" x-text="cpError"></p>
+          </div>
+        </div>
+
+        <h2>Fiches de résultats</h2>
+        <div class="card res-card earnings-history">
+          <div class="res-card-head">
+            <span class="earnings-count" x-show="earnReports.length"
+                  x-text="earnReports.length + (earnReports.length > 1 ? ' fiches enregistrées' : ' fiche enregistrée')"></span>
+            <span class="earnings-count" x-show="earnLoaded && !earnReports.length && !earnError">
+              Aucune fiche pour l'instant.</span>
+            <span class="spacer"></span>
+            <button type="button" class="btn small" @click="earnCopyPrompt()"
+                    :disabled="earnLoading">
+              <span x-show="!earnCopied">Copier la consigne</span>
+              <span x-show="earnCopied" aria-live="polite">Consigne copiée</span>
+            </button>
+          </div>
+          <!-- État vide : les trois gestes, dans l'ordre, au lieu d'une phrase. -->
+          <ol class="earnings-steps" x-show="earnLoaded && !earnReports.length && !earnError">
+            <li><b>Copie la consigne</b> : elle nomme le titre et ses sources.</li>
+            <li><b>Colle-la à ton IA connectée</b> à Obole (MCP) : elle lit les documents
+              officiels et rédige la fiche.</li>
+            <li><b>La fiche s'enregistre ici</b>, datée, une par publication.</li>
+          </ol>
+          <p class="idx-hint" x-show="earnLoading">Chargement des fiches…</p>
+          <ul class="earnings-list" x-show="earnReports.length">
+            <template x-for="r in earnReports" :key="r.period">
+              <li class="earnings-item">
+                <div class="earnings-row">
+                  <button type="button" class="earnings-toggle"
+                          :aria-expanded="earnReportOpen(r) ? 'true' : 'false'"
+                          @click="earnToggleReport(r)">
+                    <span class="earnings-period" x-text="r.period"></span>
+                    <span class="earnings-date" x-text="r.published_on"></span>
+                    <span class="earnings-chevron" aria-hidden="true"
+                          x-text="earnReportOpen(r) ? '▾' : '▸'"></span>
+                  </button>
+                  <span class="earnings-source-list">
+                    <template x-for="(s, i) in r.sources" :key="r.period + '-' + i">
+                      <a class="chip earnings-source" :href="s.url" target="_blank" rel="noopener"
+                         :title="earnSourceTitle(s)" :aria-label="earnSourceTitle(s)"
+                         x-text="earnSourceLabel(s.type)"></a>
+                    </template>
+                  </span>
+                  <button type="button" class="btn small ghost danger earn-remove"
+                          :disabled="earnBusy" @click="earnDelete(r)">Supprimer</button>
+                </div>
+                <template x-if="earnReportOpen(r)">
+                  <article class="md-body earnings-body" x-html="r.html || ''"></article>
+                </template>
+              </li>
+            </template>
+          </ul>
+        </div>
+
+        <h2>Sources de la société</h2>
+        <!-- Sources de la société : site IR, ISIN, LEI. Ce sont des jugements
+             humains : le MCP les LIT, aucun outil ne les écrit. L'ISIN vide est
+             complété par `identity.isin` (le placeholder le montre) ; la
+             consigne applique la même règle de repli. -->
+        <div class="card res-card earnings-sources">
+          <p class="res-hint">
+            Le site relations investisseurs et le LEI guident l'IA vers les documents
+            officiels ; l'ISIN la mène au dépôt réglementé.
+          </p>
+          <form class="earnings-form" @submit="earnSaveSources($event)">
+            <label class="earnings-field field-url">
+              <span>Site relations investisseurs</span>
+              <input class="search-input" type="url" inputmode="url" x-model="earnSources.ir_url"
+                     placeholder="https://…" aria-label="Site relations investisseurs" />
+            </label>
+            <label class="earnings-field field-isin">
+              <span>ISIN</span>
+              <input class="search-input" type="text" x-model="earnSources.isin"
+                     :placeholder="earnIsinPlaceholder()" maxlength="12"
+                     aria-label="ISIN" />
+            </label>
+            <label class="earnings-field field-lei">
+              <span>LEI</span>
+              <input class="search-input" type="text" x-model="earnSources.lei"
+                     placeholder="20 caractères" maxlength="20" aria-label="LEI" />
+            </label>
+            <button type="submit" class="btn small ghost earnings-save" :disabled="earnSavingSources">
+              <span x-show="!earnSavingSources">Enregistrer</span>
+              <span x-show="earnSavingSources">Enregistrement…</span>
+            </button>
+          </form>
+          <p class="earnings-msg" x-show="earnMsg" x-text="earnMsg"></p>
+          <p class="suivi-error" x-show="earnError" x-text="earnError"></p>
+        </div>
       </div>
       </div><!-- /fiche-main -->
     </div>

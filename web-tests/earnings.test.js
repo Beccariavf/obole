@@ -368,15 +368,18 @@ describe("structure du module", () => {
     expect(src).toMatch(/import \{ api \}/);
   });
 
-  it("la partie Résultats est RÉELLEMENT branchée dans la section Thèse & Société", () => {
+  it("Résultats est un ONGLET à part : Suivi, fiches puis sources, hors de Thèse & Société", () => {
     const html = readFileSync(join(process.cwd(), "..", "src", "obole", "web", "index.html"), "utf8");
-    const section = html.slice(html.indexOf('id="these-section"'), html.indexOf("<!-- Thèse : une CARTE"));
-    expect(section).toMatch(/class="earnings-block"/);
-    expect(section).toMatch(/<h3 class="earnings-title">Résultats<\/h3>/);
-    // La bande Suivi est DANS le bloc (avant les sources et l'historique).
-    expect(section).toMatch(/class="earnings-block"[\s\S]*class="card suivi-card"/);
-    expect(section.indexOf("suivi-card")).toBeLessThan(section.indexOf("earnings-sources"));
-    expect(section.indexOf("earnings-sources")).toBeLessThan(section.indexOf("earnings-history"));
+    const start = html.indexOf('id="resultats-section"');
+    expect(start).toBeGreaterThan(-1);
+    expect(html).toMatch(/id="resultats-section" x-show="activeSection === 'resultats'"/);
+    const section = html.slice(start, html.indexOf("</div><!-- /fiche-main -->"));
+    // Thèse & Société ne porte plus ni la bande Suivi ni les fiches.
+    const these = html.slice(html.indexOf('id="these-section"'), start);
+    expect(these).not.toMatch(/suivi-card|earnings-/);
+    // Ordre : Suivi, puis les fiches, puis les sources qui les guident.
+    expect(section.indexOf("suivi-card")).toBeLessThan(section.indexOf("earnings-history"));
+    expect(section.indexOf("earnings-history")).toBeLessThan(section.indexOf("earnings-sources"));
     // Les trois surfaces attendues.
     expect(section).toMatch(/@click="earnCopyPrompt\(\)"/);
     expect(section).toMatch(/@submit="earnSaveSources\(\$event\)"/);

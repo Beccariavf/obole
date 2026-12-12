@@ -95,11 +95,10 @@ def save_earnings_report(
 ) -> dict:
     """Enregistre (crée ou remplace) la fiche d'une publication.
 
-    À appeler **seulement après avoir lu des documents officiels fiables** : la
-    consigne `resume_resultats` impose l'ordre des sources (dépôt réglementé
-    info-financiere.fr par ISIN/LEI, communiqué et présentation du site IR,
-    Euronext, puis transcription et consensus) et interdit d'enregistrer une
-    fiche sans document. Sans document fiable, ne pas appeler cet outil.
+    À appeler **seulement après avoir lu les documents de la publication** : la
+    consigne `resume_resultats` part de la transcription de la conférence et du
+    communiqué et de la présentation (site IR), le dépôt réglementé servant à
+    vérifier. Sans communiqué ni transcription, ne pas appeler cet outil.
 
     Réenregistrer la même période REMPLACE la fiche (upsert sur
     `(ticker, période)`) ; les autres périodes coexistent.
@@ -108,13 +107,13 @@ def save_earnings_report(
         ticker: symbole boursier Yahoo (ex. `"RI.PA"`).
         period: période normalisée `FY|H1|H2|Q1..Q4` + année (`"FY 2025"`).
         published_on: date de publication ISO `AAAA-MM-JJ`.
-        content: fiche en markdown (bandeau puis `## Ce qui a changé`,
-            `## Moteurs par segment`, `## Q&A et non-dits`,
-            `## Risques et signaux faibles`) — non vide, taille bornée.
+        content: fiche en markdown (synthèse exécutive, chiffres clés, analyse
+            par pôle, blocs du secteur, guidance et stratégie, Q&A, points de
+            vigilance) — non vide, taille bornée.
         sources: liste NON VIDE de `{"type", "title", "url", "date"}` ;
             `type` ∈ communique, presentation, transcription, rapport, autre ;
-            `url` http(s) ; `date` ISO. Chaque affirmation de la fiche cite sa
-            source avec sa date et son type.
+            `url` http(s) ; `date` ISO. Les sources sont aussi listées en fin
+            de fiche.
 
     Returns:
         `{"status": "ok", "ticker": str, "period": str, "id": int}`.

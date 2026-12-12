@@ -43,7 +43,7 @@ export const earningsMixin = {
 
   // --- visibilité et libellés ----------------------------------------------
 
-  // La section « these » n'existe que pour une action : les fiches de résultats
+  // L'onglet « Résultats » n'existe que pour une action : les fiches de résultats
   // n'ont pas de sens sur un ratio ou un indice.
   earnVisible() {
     return this.data?.kind_payload === "stock";

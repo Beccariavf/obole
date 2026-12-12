@@ -635,6 +635,8 @@ export const chartsMixin = {
     // Thèse & Société : réservée aux actions (un ratio / un indice n'a ni
     // dirigeants ni document de thèse). C'est un contenu de FICHE ACTION.
     if (id === "these") return this.data.kind_payload === "stock";
+    // Résultats : publications d'une société, sans objet pour un ratio ou un indice.
+    if (id === "resultats") return this.data.kind_payload === "stock";
     if (id === "finance") return !!this.data.fundamentals;  // section « données manuelles »
     // Valorisation : la calculatrice (ou les courbes) doit être calculable.
     if (id === "valorisation") {
