@@ -22,6 +22,7 @@ from obole.data import portfolio as portfolio_data
 from obole.data import screener as screener_data
 from obole.data import thesis_assets, yahoo
 from obole.services import checkpoints as checkpoints_service
+from obole.services import earnings as earnings_service
 from obole.services import events as events_service
 from obole.services import imports as imports_service
 from obole.services import indices as indices_service
@@ -36,6 +37,7 @@ from obole.services.analysis import (
     summarize_indices,
 )
 from obole.services.checkpoints import CheckpointNotFound
+from obole.services.earnings import EarningsNotFound
 from obole.services.indices import IndexNotFound
 from obole.services.meta import meta_payload
 from obole.services.serialize import (
@@ -1455,6 +1457,90 @@ def delete_checkpoint(checkpoint_id: int) -> dict:
     try:
         return checkpoints_service.delete_checkpoint(checkpoint_id)
     except CheckpointNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+# --- Résultats d'entreprise (#46) --------------------------------------------
+# Cas d'usage partagé avec le MCP (`services/earnings.py`) : validation et
+# erreurs typées viennent de là, la route ne fait que traduire en HTTP. Aucune
+# logique métier ici — le prompt servi est celui du service, identique au prompt
+# MCP `resume_resultats`.
+
+
+@app.get("/api/earnings/{ticker}/sources")
+def get_company_sources(ticker: str) -> dict:
+    """Sources de la société (site IR, ISIN, LEI) ; champs null si jamais saisies."""
+    try:
+        return earnings_service.get_company_sources(ticker)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@app.put("/api/earnings/{ticker}/sources")
+def put_company_sources(ticker: str, body: dict) -> dict:
+    """Enregistre les sources de la société (`ir_url`, `isin`, `lei`). 422 si invalide."""
+    try:
+        return earnings_service.save_company_sources(
+            ticker,
+            body.get("ir_url"),
+            body.get("isin"),
+            body.get("lei"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@app.get("/api/earnings/{ticker}/prompt")
+def get_earnings_prompt(ticker: str) -> dict:
+    """Consigne de rédaction d'une fiche (même texte que le prompt MCP).
+
+    404 si le ticker est inconnu, 422 si l'entrée est invalide. Aucun appel LLM.
+    """
+    try:
+        return {"prompt": earnings_service.build_prompt(ticker)}
+    except yahoo.TickerNotFound:
+        raise HTTPException(status_code=404, detail=f"Ticker introuvable : {ticker}") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@app.get("/api/earnings/{ticker}")
+def get_earnings_reports(ticker: str) -> list[dict]:
+    """Fiches du titre, contenu inclus, triées par date de publication décroissante."""
+    try:
+        return earnings_service.list_earnings_reports(ticker)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@app.put("/api/earnings/{ticker}/{period}")
+def put_earnings_report(ticker: str, period: str, body: dict) -> dict:
+    """Enregistre (crée ou remplace) une fiche — **semis de test et secours REST**.
+
+    L'écriture nominale passe par le MCP (`save_earnings_report`) : la route
+    existe pour que les e2e puissent semer une fiche sans base préexistante, et
+    pour un dépannage manuel. Même validation que l'outil MCP. 422 si invalide.
+    """
+    try:
+        return earnings_service.save_earnings_report(
+            ticker,
+            period,
+            body.get("published_on"),
+            body.get("content"),
+            body.get("sources"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@app.delete("/api/earnings/{ticker}/{period}")
+def delete_earnings_report(ticker: str, period: str) -> dict:
+    """Supprime une fiche. 404 si absente, 422 si la période est invalide."""
+    try:
+        return earnings_service.delete_earnings_report(ticker, period)
+    except EarningsNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None

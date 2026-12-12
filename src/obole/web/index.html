@@ -1040,6 +1040,14 @@
           </template>
         </div>
 
+        <!-- ====================== RÉSULTATS (#46) ====================== -->
+        <!-- Un seul bloc titré, dans cet ordre : la bande Suivi (inchangée), les
+             sources de la société (saisie humaine), la consigne à copier, puis
+             l'historique des fiches. Les fiches sont écrites par l'IA via le
+             MCP ; l'app les affiche et ne les rédige jamais. -->
+        <div class="earnings-block" x-show="earnVisible()">
+          <h3 class="earnings-title">Résultats</h3>
+
         <!-- Bande « Suivi » (#21) : la date du prochain résultat et la liste des
              points de contrôle suivis. Deux informations qu'on consulte avant de
              lire, donc AVANT le document. L'échéance ne vient pas du profil
@@ -1118,6 +1126,98 @@
             <p class="suivi-error" x-show="cpError" x-text="cpError"></p>
           </div>
         </div>
+
+        <!-- Sources de la société : site IR, ISIN, LEI. Ce sont des jugements
+             humains : le MCP les LIT, aucun outil ne les écrit. L'ISIN vide est
+             complété par `identity.isin` (le placeholder le montre) ; la
+             consigne applique la même règle de repli. -->
+        <div class="card earnings-sources">
+          <div class="earnings-head">
+            <span class="earnings-card-title">Sources de la société</span>
+            <span class="earnings-badge" x-show="earnSourcesFilled()">renseignées</span>
+            <span class="spacer"></span>
+            <button type="button" class="btn small ghost" @click="earnCopyPrompt()"
+                    :disabled="earnLoading">
+              <span x-show="!earnCopied">Copier la consigne</span>
+              <span x-show="earnCopied" aria-live="polite">Consigne copiée</span>
+            </button>
+          </div>
+          <p class="idx-hint">
+            Le site relations investisseurs et le LEI servent à l'IA pour trouver les
+            documents officiels ; l'ISIN la mène au dépôt réglementé.
+          </p>
+          <form class="earnings-form" @submit="earnSaveSources($event)">
+            <label class="earnings-field">
+              <span>Site relations investisseurs</span>
+              <input class="search-input" type="url" inputmode="url" x-model="earnSources.ir_url"
+                     placeholder="https://…" aria-label="Site relations investisseurs" />
+            </label>
+            <label class="earnings-field">
+              <span>ISIN</span>
+              <input class="search-input" type="text" x-model="earnSources.isin"
+                     :placeholder="earnIsinPlaceholder()" maxlength="12"
+                     aria-label="ISIN" />
+            </label>
+            <label class="earnings-field">
+              <span>LEI</span>
+              <input class="search-input" type="text" x-model="earnSources.lei"
+                     placeholder="20 caractères" maxlength="20" aria-label="LEI" />
+            </label>
+            <div class="earnings-form-actions">
+              <button type="submit" class="btn small" :disabled="earnSavingSources">
+                <span x-show="!earnSavingSources">Enregistrer</span>
+                <span x-show="earnSavingSources">Enregistrement…</span>
+              </button>
+            </div>
+          </form>
+          <p class="earnings-msg" x-show="earnMsg" x-text="earnMsg"></p>
+          <p class="suivi-error" x-show="earnError" x-text="earnError"></p>
+        </div>
+
+        <!-- Historique : une ligne par publication, la plus récente d'abord. Le
+             markdown n'est rendu qu'au dépliage (`earnings.js`). -->
+        <div class="card earnings-history">
+          <div class="earnings-head">
+            <span class="earnings-card-title">Historique des publications</span>
+            <span class="spacer"></span>
+            <span class="earnings-count" x-show="earnReports.length"
+                  x-text="earnReports.length + (earnReports.length > 1 ? ' fiches' : ' fiche')"></span>
+          </div>
+          <p class="idx-hint" x-show="earnLoaded && !earnReports.length && !earnError">
+            Aucune fiche de résultats. Copie la consigne, fais-la dérouler par ton IA
+            connectée (MCP), puis enregistre la fiche : elle apparaîtra ici, datée.
+          </p>
+          <p class="idx-hint" x-show="earnLoading">Chargement des fiches…</p>
+          <ul class="earnings-list" x-show="earnReports.length">
+            <template x-for="r in earnReports" :key="r.period">
+              <li class="earnings-item">
+                <div class="earnings-row">
+                  <button type="button" class="earnings-toggle"
+                          :aria-expanded="earnReportOpen(r) ? 'true' : 'false'"
+                          @click="earnToggleReport(r)">
+                    <span class="earnings-period" x-text="r.period"></span>
+                    <span class="earnings-date" x-text="r.published_on"></span>
+                    <span class="earnings-chevron" aria-hidden="true"
+                          x-text="earnReportOpen(r) ? '▾' : '▸'"></span>
+                  </button>
+                  <span class="earnings-source-list">
+                    <template x-for="(s, i) in r.sources" :key="r.period + '-' + i">
+                      <a class="chip earnings-source" :href="s.url" target="_blank" rel="noopener"
+                         :title="earnSourceTitle(s)" :aria-label="earnSourceTitle(s)"
+                         x-text="earnSourceLabel(s.type)"></a>
+                    </template>
+                  </span>
+                  <button type="button" class="btn small ghost danger earn-remove"
+                          :disabled="earnBusy" @click="earnDelete(r)">Supprimer</button>
+                </div>
+                <template x-if="earnReportOpen(r)">
+                  <article class="md-body earnings-body" x-html="r.html || ''"></article>
+                </template>
+              </li>
+            </template>
+          </ul>
+        </div>
+        </div><!-- /earnings-block -->
 
         <!-- Thèse : une CARTE (en-tête / corps / pied). L'action primaire vit dans
              l'objet qu'elle commande — comme la calculatrice de prix juste et la

@@ -298,6 +298,16 @@ export const sectionsMixin = {
     ) {
       this.resetCheckpoints();
     }
+    // Même précaution pour la partie « Résultats » (#46) : ses sources et ses
+    // fiches sont rattachées au ticker, et une suppression doit viser la bonne
+    // fiche.
+    if (
+      typeof this.resetEarnings === "function" &&
+      (this.earnTicker || this.earnLoaded) &&
+      ticker !== this.earnTicker
+    ) {
+      this.resetEarnings();
+    }
     if (this.activeSection !== "these") {
       if (typeof this.stopThesisScrollSpy === "function") this.stopThesisScrollSpy();
       return;
@@ -306,6 +316,12 @@ export const sectionsMixin = {
     // porte aussi l'échéance société, qui existe sans document).
     if (typeof this.loadCheckpoints === "function") {
       this.loadCheckpoints().catch(() => {
+        /* l'erreur est portée par l'état du mixin */
+      });
+    }
+    // Partie « Résultats » (#46) : sources et fiches, chargées avec la section.
+    if (typeof this.loadEarnings === "function") {
+      this.loadEarnings().catch(() => {
         /* l'erreur est portée par l'état du mixin */
       });
     }

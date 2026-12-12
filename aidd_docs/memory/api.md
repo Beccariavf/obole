@@ -4,7 +4,7 @@ La surface HTTP : son style, ses ressources et ses contrats.
 
 ## Style
 
-- REST JSON, FastAPI ; `api/app.py` **expose ~83 routes** et sert aussi le front.
+- REST JSON, FastAPI ; `api/app.py` **expose ~89 routes** et sert aussi le front.
 - Base `/api` ; routes **fines** : elles valident et délèguent à `services/`, jamais à
   `engine/` directement.
 - Assets statiques servis par `api/static_files.py` avec un hash de contenu
@@ -21,6 +21,11 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `PUT`/`DELETE` sur `api/watchlist/ref/<ticker>`, `POST /api/watchlist/run`. `GET /api/stock`
   porte un bloc `watch` (tier, référence, stats) ajouté par la route, et `/api/meta`
   expose `watch` (tiers, points minimum d'une référence, plafond).
+- Résultats d'entreprise (#46) : sources de la société (`GET/PUT
+  /api/earnings/<ticker>/sources`), fiches (`GET /api/earnings/<ticker>`,
+  `PUT`/`DELETE /api/earnings/<ticker>/<period>`) et consigne
+  (`GET /api/earnings/<ticker>/prompt`). Le `PUT` de fiche est la route de
+  **semis de test et de secours** : l'écriture nominale passe par le MCP.
 - Paramètres, sauvegarde/restauration, santé.
 
 ## Contracts
@@ -159,6 +164,11 @@ la base avant de s'exécuter).
 | Thèse & points de contrôle | `add_checkpoint` | écriture |
 | Thèse & points de contrôle | `update_checkpoint` | écriture |
 | Thèse & points de contrôle | `delete_checkpoint` | écriture |
+| Résultats d'entreprise | `get_company_sources` | lecture |
+| Résultats d'entreprise | `list_earnings_reports` | lecture |
+| Résultats d'entreprise | `get_earnings_report` | lecture |
+| Résultats d'entreprise | `save_earnings_report` | écriture |
+| Résultats d'entreprise | `delete_earnings_report` | écriture |
 | Watchlist | `get_watchlist` | lecture |
 | Watchlist | `rank_watchlist` | lecture |
 | Watchlist | `add_to_watchlist` | écriture |
@@ -209,7 +219,7 @@ Depuis #43, l'IA peut annoter les graphes et lire la valorisation enregistrée :
   (`ticker`, `last_price`, `last_date`). Il ne touche qu'à une donnée dérivée
   (le cache) : il reste disponible en lecture seule et hors `WRITE_TOOLS`.
 
-Depuis #38, trois **prompts** — du texte, aucun appel LLM — exposent les routines
+Depuis #38, quatre **prompts** — du texte, aucun appel LLM — exposent les routines
 de la méthode « droite d'Obole » :
 
 - `revue_hebdo` : rafraîchissement des titres suivis dont le cache est vieux
@@ -228,7 +238,16 @@ de la méthode « droite d'Obole » :
 - `arbitrage` : deux analyses et un ratio ; mesure des deux titres sur une
   **même période** (`measure_between`) ; la marge de sécurité n'est comparée que
   si les titres sont suivis (`rank_watchlist`), sinon prix juste et cours sont
-  seuls confrontés — sans calcul de marge ni conseil personnalisé.
+  seuls confrontés — sans calcul de marge ni conseil personnalisé ;
+- `resume_resultats(ticker)` : la consigne d'analyse d'une publication de
+  résultats (#46). Elle cite la société (nom, site IR, ISIN, LEI), la dernière
+  et la prochaine échéance, la dernière fiche enregistrée (période et extrait,
+  pour « ce qui a changé »), impose l'ordre des sources (info-financiere.fr par
+  ISIN/LEI, communiqué et présentation du site IR, Euronext, transcription et
+  consensus en dernier), le gabarit (bandeau + quatre rubriques) et la règle
+  « sans document fiable, n'appelle pas `save_earnings_report` ». Elle est
+  produite par `services/earnings.build_prompt` : la route
+  `GET /api/earnings/<ticker>/prompt` sert **le même texte**, vérifié par test.
 
 Chaque prompt ouvre sur une invitation à appeler `get_method_reference` quand
 l'IA doit expliquer un libellé, une couleur ou un seuil. Les prompts citent les
@@ -272,3 +291,14 @@ modifient membre par membre :
   que `/api/meta`, dont la construction a été extraite de la route — et
   `services.meta.ma_windows()` pour les réglages persistés : aucun seuil n'est
   dupliqué. Lecture seule, disponible dans tous les modes.
+
+- MCP (#46) : cinq outils de résultats d'entreprise. `get_company_sources(ticker)`
+  lit le site IR, l'ISIN et le LEI saisis dans la fiche ; `list_earnings_reports`
+  liste les périodes **sans contenu** ; `get_earnings_report(ticker, period)`
+  relit une fiche complète. `save_earnings_report(ticker, period, published_on,
+  content, sources)` fait un **upsert sur `(ticker, période)`** (période
+  normalisée FY/H1/H2/Q1..Q4 + année) et refuse période invalide, contenu vide,
+  sources vides, type hors liste et URL non http(s) ; `delete_earnings_report`
+  écrit aussi (snapshot de la base, masqués en lecture seule). Les sources de la
+  société ne sont **pas** exposées en écriture MCP : c'est un jugement humain
+  saisi dans le front.

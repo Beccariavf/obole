@@ -111,6 +111,7 @@ chantier est classé selon ce qu'il risque de casser :
 | 43 | MCP : annotations, prix juste enregistré, rafraîchissement | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/43-mcp-annotations-valorisation.md) |
 | 44 | MCP : performance du portefeuille et gestion fine des indices | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/44-mcp-portefeuille-indices.md) |
 | 45 | MCP : référentiel de la méthode et prompts mis à jour | 🟡 Q2 | 🟢 | ½ session | **fait** | [→](chantiers/45-mcp-referentiel-prompts.md) |
+| 46 | Résultats d'entreprise : analyse de chaque publication (MCP) | 🟡 Q2 | 🟢 | 1-2 sessions | en cours | [→](chantiers/46-resultats-entreprise.md) |
 | — | Screener (J0–J5ter ✅ · J6 Europe restant) | 🔵 Q3 | 🟠 | — | en cours | [→](chantiers/screener.md) |
 
 ### Sous-fiches Portefeuille (#17)
