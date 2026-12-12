@@ -29,6 +29,9 @@ PAYLOAD = {
         "name": "Pernod Ricard",
         "isin": "FR0000120693",
         "website": "https://www.pernod-ricard.com",
+        "sector": "Consumer Defensive",
+        "industry": "Beverages - Wineries & Distilleries",
+        "kind": "industrial",
     },
     "profile": {"next_earnings": "2027-02-15", "next_earnings_estimated": False},
 }
@@ -286,30 +289,64 @@ class TestPrompt:
             "FR0000120693",  # ISIN de repli : `identity.isin`
             "52990012345678901234",
             "2027-02-15",
-            "info-financiere.fr",
-            "Euronext",
-            "transcription",
-            "communiqué",
-            "## Ce qui a changé",
-            "## Moteurs par segment",
-            "## Q&A et non-dits",
-            "## Risques et signaux faibles",
-            "non mesurable",
+            # Rôle : un analyste du secteur, pas un vérificateur de conformité.
+            "analyste sell-side spécialiste du secteur Consumer Defensive",
+            "Beverages - Wineries & Distilleries",
+            # Matériau : transcription d'abord, URL déduite pour Euronext Paris.
+            "https://equibles.com/stocks/xpar/ri/earnings-calls",
+            "note méthodologique",
+            "Synthèse exécutive",
+            "Chiffres clés",
+            "Analyse par pôle",
+            "Guidance et stratégie",
+            "Points de vigilance",
+            # Bloc métier d'une industrielle (pas celui d'une banque).
+            "free cash flow",
+            "n'invente aucun chiffre",
             "`save_earnings_report`",
             "n'appelle pas `save_earnings_report`",
             "site relations investisseurs",
         ):
             assert expected in prompt, expected
-        # La dernière fiche est citée par sa période et son extrait.
+        assert "CET1" not in prompt
+        # Plus de grille de conformité : ni verdict triple ni « non mesurable ».
+        assert "non mesurable" not in prompt
+        # La dernière fiche est citée par sa période et son extrait, et ouvre la
+        # rubrique « Ce qui a changé ».
         assert "FY 2025" in prompt
         assert "Marge en hausse" in prompt
+        assert "Ce qui a changé depuis FY 2025" in prompt
         # Le réenregistrement d'une même période ne se compare pas à lui-même.
         assert "ne te compare pas à elle-même" in prompt
-        # L'ordre imposé des sources : dépôt réglementé avant Euronext.
-        assert prompt.index("1. **info-financiere.fr**") < prompt.index(
-            "3. **Communiqués Euronext**"
+        # Ordre du matériau : transcription, puis communiqué, puis vérification.
+        assert prompt.index("1. **La transcription") < prompt.index("2. **Le communiqué")
+        assert prompt.index("2. **Le communiqué") < prompt.index("3. Le dépôt réglementé")
+
+    def test_banque_recoit_les_blocs_du_secteur_financier(self):
+        payload = {**PAYLOAD, "identity": {**PAYLOAD["identity"], "kind": "financial"}}
+        with (
+            patch(
+                "obole.services.earnings.analysis_service.analyze_ticker",
+                return_value=(object(), None),
+            ),
+            patch("obole.services.earnings.serialize.analysis_to_dict", return_value=payload),
+        ):
+            prompt = earnings_service.build_prompt("RI.PA")
+        assert "secteur financier" in prompt
+        assert "CET1" in prompt
+        assert "free cash flow" not in prompt
+
+    def test_sans_fiche_pas_de_rubrique_changements(self):
+        p1, p2 = _patch_analysis()
+        with p1, p2:
+            prompt = earnings_service.build_prompt("RI.PA")
+        assert "Ce qui a changé depuis" not in prompt
+
+    def test_piste_transcription_hors_paris(self):
+        assert earnings_service._transcript_hint("AAPL") == (
+            "equibles.com (rubrique earnings calls du titre)"
         )
-        assert prompt.index("Communiqués Euronext") < prompt.index("4. **En dernier seulement**")
+        assert earnings_service._transcript_hint("MC.PA").endswith("/xpar/mc/earnings-calls")
 
     def test_sans_site_ir_le_dit(self):
         p1, p2 = _patch_analysis()
@@ -426,7 +463,7 @@ class TestEarningsApi:
         with p1, p2:
             resp = client.get("/api/earnings/RI.PA/prompt")
         assert resp.status_code == 200
-        assert resp.json()["prompt"].startswith("Tu es analyste actions long terme")
+        assert resp.json()["prompt"].startswith("Tu es analyste sell-side spécialiste")
 
     def test_prompt_ticker_inconnu_404(self, client):
         with patch(

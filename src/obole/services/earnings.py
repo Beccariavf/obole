@@ -29,74 +29,96 @@ class EarningsNotFound(Exception):
 
 
 # Longueur de l'extrait de la dernière fiche cité dans la consigne : assez pour
-# rappeler les chiffres clés et le verdict, pas assez pour noyer la consigne.
+# rappeler les chiffres clés, pas assez pour noyer la consigne.
 LAST_REPORT_EXCERPT = 900
 
 
 PROMPT_TEMPLATE = """\
-Tu es analyste actions long terme. Prépare une fiche d'analyse des résultats
-publiés par {name} ({ticker}) pour la période la plus récente, à partir
-EXCLUSIVEMENT de documents officiels et fiables.
+Tu es analyste sell-side spécialiste du secteur {sector}, et tu suis {name}
+({ticker}) depuis des années. Rédige en français l'analyse professionnelle et
+détaillée de sa dernière publication de résultats, telle que tu l'enverrais à des
+investisseurs institutionnels : dense, chiffrée, qui hiérarchise et interprète au
+lieu de recopier.
 
 # Société
-- Ticker : {ticker}
-- Nom : {name}
-- Site relations investisseurs enregistré : {ir_url}
-- ISIN : {isin}
-- LEI : {lei}
-- Dernière publication connue : {last_day}
-- Prochaine échéance connue : {next_day}
+- Ticker : {ticker} · Nom : {name}
+- Secteur : {sector} ({industry})
+- Site relations investisseurs : {ir_url}
+- ISIN : {isin} · LEI : {lei}
+- Dernière publication connue : {last_day} · Prochaine échéance : {next_day}
 
+# Matériau, par ordre d'importance
+1. **La transcription de la conférence de résultats** : c'est le cœur de
+   l'analyse (messages de la direction, Q&A). Piste : {transcript_hint}.
+2. **Le communiqué et la présentation** de la publication, sur le site relations
+   investisseurs ({ir_url}) : ils font foi pour les chiffres.
+3. Le dépôt réglementé (info-financiere.fr, par ISIN) ou Euronext pour vérifier un
+   chiffre, et le consensus des analystes (presse financière) s'il est publié.
+
+Si l'utilisateur te colle une transcription, pars d'elle. Une transcription
+automatique déforme les noms propres et les sigles : corrige-les et signale-le
+dans une **note méthodologique** courte en tête de la fiche.
+
+# Structure
+Adapte-la au métier de la société, dans cet ordre :
+1. **Synthèse exécutive** : 4 à 5 puces chiffrées, éléments exceptionnels isolés
+   (publié contre sous-jacent).
+2. **Chiffres clés** : un tableau (indicateur, période, variation, commentaire
+   analytique), comparé à N-1 et, s'il est publié, au consensus. La surprise
+   contre le consensus et contre la guidance tient en une phrase, seulement si
+   la référence existe.
+3. **Analyse par pôle**, dans le découpage de la société elle-même.
+4. **{sector_blocks}
+5. **Guidance et stratégie** : objectifs confirmés ou révisés, opérations,
+   calendrier.
+6. **Q&A** : ce que les analystes ont demandé, ce que la direction a répondu et
+   ce qu'elle a éludé.
+7. **Points de vigilance pour l'investisseur.**
+{changes_block}
 # Dernière fiche enregistrée
 {last_report}
 
-# Ordre des sources imposé
-1. **info-financiere.fr** — information réglementée déposée par la société ;
-   cherche-la par **ISIN** ({isin}) et **LEI** ({lei}).
-2. **Communiqué de presse et présentation** de la publication, sur le site
-   relations investisseurs enregistré ({ir_url}).
-3. **Communiqués Euronext** liés à la publication.
-4. **En dernier seulement** : transcription de la conférence et consensus des
-   analystes, s'ils existent.
-
-# Ce que la fiche doit contenir
-Un bandeau court, puis exactement quatre rubriques.
-
-**Bandeau** — les chiffres clés (chiffre d'affaires, marge, résultat, dette nette,
-guidance) confrontés à N-1, puis un verdict de surprise (au-dessus, en ligne,
-en dessous) contre CHACUNE des trois références : la guidance de la direction,
-le consensus des analystes s'il est disponible, et N-1. Si une référence
-manque, écris « non mesurable » pour ce point : n'invente aucun chiffre.
-
-## Ce qui a changé
-Ce qui diffère de la publication précédente (moteurs, guidance, ton, priorités).
-
-## Moteurs par segment
-Les moteurs de la période, segment par segment, avec les chiffres cités.
-
-## Q&A et non-dits
-Ce que dit la conférence (si une transcription existe) : questions, réponses,
-sujets évités et non-dits. Sans transcription, dis-le.
-
-## Risques et signaux faibles
-Les risques et signaux faibles que la publication révèle ou confirme.
-
 # Règles
-- Cite **chaque source** avec sa **date** et son **type** (communiqué,
-  présentation, transcription, rapport, autre) ; une affirmation sans source ne
-  figure pas dans la fiche.
-- **Sans document fiable, n'appelle pas `save_earnings_report`** : dis ce qui
-  manque et demande-le.
+- Chaque chiffre vient d'un document ; **n'invente aucun chiffre**. Une donnée
+  introuvable est simplement absente, sans paragraphe sur tes limites.
+- Liste les sources en fin de fiche (type, titre, date, lien). Pas de conseil
+  d'achat ou de vente.
+- **Sans communiqué ni transcription, n'appelle pas `save_earnings_report`** : dis
+  ce qui manque.
 - Si aucun site relations investisseurs n'est enregistré, propose-le à
-  l'utilisateur pour qu'il le saisisse dans la fiche (Résultats → Sources de la
-  société) avant d'aller plus loin.
-- Une fois la fiche rédigée, enregistre-la avec `save_earnings_report`
-  (ticker, période normalisée FY, H1, H2 ou Q1 à Q4 suivie de l'année, date de
-  publication, contenu markdown, liste de sources avec type, title, url et date).
-- En **mode lecture seule**, `save_earnings_report` est absent de ta surface :
-  ne l'invente pas et ne cherche pas de contournement ; présente seulement la
-  fiche.
+  l'utilisateur pour qu'il le saisisse (onglet Résultats → Sources de la société).
+- Enregistre ensuite la fiche avec `save_earnings_report` (ticker, période
+  normalisée FY, H1, H2 ou Q1 à Q4 suivie de l'année, date de publication, contenu
+  markdown, sources avec type, title, url et date).
+- En **mode lecture seule**, `save_earnings_report` est absent : ne l'invente pas,
+  présente seulement la fiche.
 """
+
+# Blocs propres au métier : un schéma de comptes bancaire n'a ni marge brute ni
+# BFR, une industrielle n'a ni CET1 ni coût du risque.
+SECTOR_BLOCKS = {
+    "financial": (
+        "Blocs propres au secteur financier** : qualité d'actifs et coût du risque "
+        "(encours sains contre risque avéré, couverture), solvabilité (passage du "
+        "CET1 d'un trimestre à l'autre, sensibilités), liquidité et participations."
+    ),
+    "industrial": (
+        "Blocs propres au métier** : marges et leur pont (prix, volumes, mix, "
+        "coûts), génération de trésorerie (free cash flow, BFR, investissements), "
+        "dette nette et allocation du capital."
+    ),
+}
+
+# Agrégateur de transcriptions : l'URL se déduit du symbole pour Euronext Paris.
+TRANSCRIPT_SITE = "equibles.com"
+
+
+def _transcript_hint(ticker: str) -> str:
+    """Piste de transcription : l'URL directe pour Paris, le site sinon."""
+    base, _, suffix = ticker.partition(".")
+    if suffix == "PA" and base:
+        return f"https://{TRANSCRIPT_SITE}/stocks/xpar/{base.lower()}/earnings-calls"
+    return f"{TRANSCRIPT_SITE} (rubrique earnings calls du titre)"
 
 
 def build_prompt(ticker: object) -> str:
@@ -118,14 +140,25 @@ def build_prompt(ticker: object) -> str:
     sources = earnings_data.get_company_sources(key)
 
     last = _last_report(key)
+    kind = "financial" if identity.get("kind") == "financial" else "industrial"
+    changes_block = (
+        f"8. **Ce qui a changé depuis {last['period']}** : moteurs, guidance, ton.\n"
+        if last
+        else ""
+    )
     return PROMPT_TEMPLATE.format(
         name=_text(identity.get("name")) if identity.get("name") else key,
         ticker=key,
+        sector=_text(identity.get("sector")),
+        industry=_text(identity.get("industry")),
         ir_url=_text(sources.get("ir_url")) if sources.get("ir_url") else "non enregistré",
         isin=_text(sources.get("isin") or identity.get("isin")),
         lei=_text(sources.get("lei")),
         last_day=last["published_on"] if last else "aucune fiche enregistrée",
         next_day=_text(profile.get("next_earnings")),
+        transcript_hint=_transcript_hint(key),
+        sector_blocks=SECTOR_BLOCKS[kind],
+        changes_block=changes_block,
         last_report=_render_last_report(last),
     )
 

@@ -217,13 +217,14 @@ def resume_resultats(ticker: str) -> str:
     """Consigne d'analyse d'une publication de résultats, prête à dérouler.
 
     Sert **le même texte** que `GET /api/earnings/{ticker}/prompt` : la société
-    (nom, site IR, ISIN, LEI), la dernière et la prochaine échéance, la dernière
-    fiche enregistrée (période et extrait, pour dire ce qui a changé), l'ordre
-    imposé des sources (dépôt réglementé info-financiere.fr par ISIN/LEI, puis
-    communiqué et présentation du site IR, puis Euronext, enfin transcription et
-    consensus), l'obligation de citer chaque source avec sa date et son type, le
-    gabarit exact de la fiche, et la règle « sans document fiable, n'appelle pas
-    `save_earnings_report` ».
+    (nom, secteur, site IR, ISIN, LEI), la dernière et la prochaine échéance, la
+    dernière fiche enregistrée (période et extrait, pour dire ce qui a changé).
+    L'IA y joue un analyste spécialiste du secteur : la transcription de la
+    conférence est le matériau principal, le communiqué et la présentation font
+    foi pour les chiffres. La structure (synthèse, chiffres clés, pôles, blocs
+    propres au secteur financier ou industriel, guidance, Q&A, vigilance) suit le
+    métier, et la règle « sans communiqué ni transcription, n'appelle pas
+    `save_earnings_report` » demeure.
 
     L'IA lit elle-même les documents, rédige la fiche puis la persiste avec
     `save_earnings_report` ; aucun appel LLM n'est fait côté serveur. Si aucun
@@ -254,5 +255,5 @@ def register(server) -> None:
         description="Arbitrage entre deux titres : analyses, ratio et comparaison des critères."
     )(arbitrage)
     server.prompt(
-        description="Analyse d'une publication de résultats : sources officielles et gabarit."
+        description="Analyse de résultats par un analyste du secteur : transcription, chiffres, pôles."
     )(resume_resultats)

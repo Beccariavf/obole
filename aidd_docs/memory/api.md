@@ -256,12 +256,18 @@ de la méthode « droite d'Obole » :
   si les titres sont suivis (`rank_watchlist`), sinon prix juste et cours sont
   seuls confrontés — sans calcul de marge ni conseil personnalisé ;
 - `resume_resultats(ticker)` : la consigne d'analyse d'une publication de
-  résultats (#46). Elle cite la société (nom, site IR, ISIN, LEI), la dernière
-  et la prochaine échéance, la dernière fiche enregistrée (période et extrait,
-  pour « ce qui a changé »), impose l'ordre des sources (info-financiere.fr par
-  ISIN/LEI, communiqué et présentation du site IR, Euronext, transcription et
-  consensus en dernier), le gabarit (bandeau + quatre rubriques) et la règle
-  « sans document fiable, n'appelle pas `save_earnings_report` ». Elle est
+  résultats (#46). L'IA y joue un **analyste sell-side spécialiste du secteur**
+  (secteur et industrie lus de l'identité). Elle cite la société (nom, site IR,
+  ISIN, LEI), la dernière et la prochaine échéance et la dernière fiche
+  enregistrée (période et extrait, qui ouvre « Ce qui a changé »). Le matériau
+  principal est la **transcription** de la conférence (piste equibles.com, URL
+  déduite pour Euronext Paris), le communiqué et la présentation font foi pour
+  les chiffres, le dépôt réglementé sert à vérifier. La structure suit le métier :
+  synthèse exécutive, chiffres clés, analyse par pôle, blocs du secteur
+  (**financier** : qualité d'actifs, CET1, liquidité ; **industriel** : marges,
+  free cash flow, dette, selon `identity.kind`), guidance et stratégie, Q&A,
+  points de vigilance. Règles : aucun chiffre inventé, sources listées en fin,
+  « sans communiqué ni transcription, n'appelle pas `save_earnings_report` ». Elle est
   produite par `services/earnings.build_prompt` : la route
   `GET /api/earnings/<ticker>/prompt` sert **le même texte**, vérifié par test.
 
