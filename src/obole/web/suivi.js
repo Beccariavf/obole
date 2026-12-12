@@ -52,7 +52,7 @@ export const checkpointsMixin = {
   },
 
   // La bande existe-t-elle ? L'échéance est une donnée société : elle s'affiche
-  // même sans thèse. Elle n'a de sens que sur une action (la section « these »
+  // même sans thèse. Elle n'a de sens que sur une action (l'onglet « Résultats »
   // n'est de toute façon disponible que là).
   cpVisible() {
     return this.data?.kind_payload === "stock";

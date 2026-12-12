@@ -43,6 +43,11 @@ export const SECTIONS = [
     ),
   },
   {
+    id: "resultats",
+    label: "Résultats",
+    svg: icon('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2.5v3M16 2.5v3M7.5 16l3-3 2.5 2 3.5-4"/>'),
+  },
+  {
     id: "valorisation",
     label: "Valorisation",
     svg: icon('<path d="M12 2.5 21.5 12 12 21.5 2.5 12z"/>'),
@@ -308,22 +313,25 @@ export const sectionsMixin = {
     ) {
       this.resetEarnings();
     }
+    // Onglet « Résultats » : la bande Suivi (échéance + points de contrôle) et
+    // les fiches de résultats, chargées avec l'onglet, indépendamment de la thèse.
+    if (this.activeSection === "resultats") {
+      if (typeof this.stopThesisScrollSpy === "function") this.stopThesisScrollSpy();
+      if (typeof this.loadCheckpoints === "function") {
+        this.loadCheckpoints().catch(() => {
+          /* l'erreur est portée par l'état du mixin */
+        });
+      }
+      if (typeof this.loadEarnings === "function") {
+        this.loadEarnings().catch(() => {
+          /* l'erreur est portée par l'état du mixin */
+        });
+      }
+      return;
+    }
     if (this.activeSection !== "these") {
       if (typeof this.stopThesisScrollSpy === "function") this.stopThesisScrollSpy();
       return;
-    }
-    // Bande « Suivi » : chargée avec la section, indépendamment de la thèse (elle
-    // porte aussi l'échéance société, qui existe sans document).
-    if (typeof this.loadCheckpoints === "function") {
-      this.loadCheckpoints().catch(() => {
-        /* l'erreur est portée par l'état du mixin */
-      });
-    }
-    // Partie « Résultats » (#46) : sources et fiches, chargées avec la section.
-    if (typeof this.loadEarnings === "function") {
-      this.loadEarnings().catch(() => {
-        /* l'erreur est portée par l'état du mixin */
-      });
     }
     if (typeof this.loadThesis !== "function") return;
     this.loadThesis().then(

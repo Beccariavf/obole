@@ -166,14 +166,14 @@ test("calendrier : un clic ouvre la fiche, le retour rouvre le calendrier", asyn
   await vue.locator(".cal-view-toggle button", { hasText: "Grille" }).click();
   await expect(vue.locator(".cal-grid")).toBeVisible();
 
-  // Résultat : la fiche est demandée sur « Thèse & Société ». On prouve la
+  // Résultat : la fiche est demandée sur l'onglet « Résultats ». On prouve la
   // section DEMANDÉE (le rendu de section est couvert par sections.test.js) et
   // l'effacement de la demande après l'échec, pour qu'une recherche suivante
   // ne l'applique pas.
   await vue.locator(".cal-chip", { hasText: "RI.PA" }).click();
   await expect(vue).toBeHidden();
   await expect(page.locator(".app-view.view-analyse")).toBeVisible();
-  await expect.poll(pendingSection).toBe("these");
+  await expect.poll(pendingSection).toBe("resultats");
   await expect(page.locator(".searchbar input.search-input")).toHaveValue("RI.PA");
   await expect(
     page.locator(".searchbar .btn.ghost", { hasText: "Retour à « Calendrier »" }),

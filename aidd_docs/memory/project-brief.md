@@ -34,7 +34,7 @@
 ## Key features
 
 - Fiche entreprise par sections (Résumé, Quantitatif, Dividende, Finance, Thèse & Société,
-  Valorisation), deep-linkable (`#RI.PA/quantitatif`).
+  Résultats, Valorisation, Risque & dynamique), deep-linkable (`#RI.PA/quantitatif`).
 - Screener de l'univers français, indices personnalisés, portefeuille (comptes,
   transactions, positions, performance TWR, risque).
 - Thèse d'entreprise (document markdown + profil société) et points de contrôle suivis.

@@ -50,7 +50,7 @@ développement, sinon dans `~/.local/share/obole` (surchargeable par `OBOLE_DATA
 Tapez un ticker (`RI.PA`, `AAPL`, `BNP.PA`) et cliquez **Analyser**.
 
 La fiche se navigue par sections — `Résumé`, `Quantitatif`, `Dividende`, `Finance`,
-`Thèse & Société`, `Valorisation` — et l'adresse reflète la section (`#RI.PA/quantitatif`),
+`Thèse & Société`, `Résultats`, `Valorisation`, `Risque & dynamique` — et l'adresse reflète la section (`#RI.PA/quantitatif`),
 donc un lien est partageable. Autres écrans : **screener** de l'univers français,
 **indices** personnalisés (paniers equal-weight chaînés en total return), **portefeuille**
 (comptes, transactions, dividendes, positions, performance TWR face à un benchmark, risque)
