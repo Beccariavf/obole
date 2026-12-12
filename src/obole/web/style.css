@@ -18,6 +18,9 @@
      catégorie du dividende. Miroirs des tokens `C.valo` et `C.teal`. */
   --valo: #D97706;
   --teal: #0D9488;
+  /* Palette catégorielle (#47) : troisième teinte neutre (badge « Paiement » du
+     calendrier), miroir de `C.ma2` dans theme.js. Jamais un jugement. */
+  --violet: #7C3AED;
   --radius: 14px;
   --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 16px rgba(16, 24, 40, .04);
   /* Texte posé SUR un aplat `--accent` (chips actives, boutons pleins) : un
@@ -2413,6 +2416,116 @@ select.pf-ctl {
   /* Le compteur du header est déjà répété dans le pied ; à 390 px il se coupe
      et s'intercale dans le titre. On le masque, le pied garde l'information. */
   .cv-count { display: none; }
+}
+
+/* --- Espace Calendrier (#47) ------------------------------------------------
+   Un espace est une PAGE : pas de hauteur imposée, c'est le document qui défile.
+   Les badges par type d'événement n'expriment AUCUN jugement : ce sont trois
+   teintes catégorielles de la palette (bleu / teal / violet), jamais le
+   bleu=bon / rouge=mal du verdict. */
+.cal-toolbar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 10px;
+}
+.cal-indices { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12.5px; }
+.cal-window-hint { font-size: 11.5px; color: var(--text-soft); }
+.cal-warnings {
+  margin: 0 0 10px; padding: 6px 10px; list-style: none;
+  border-left: 3px solid var(--border); font-size: 11.5px; color: var(--text-soft);
+}
+.cal-warnings li + li { margin-top: 2px; }
+.cal-view-toggle {
+  display: inline-flex; border: 1px solid var(--border); border-radius: 8px;
+  overflow: hidden; background: var(--card);
+}
+.cal-view-toggle .btn {
+  border: 0; border-radius: 0; background: transparent; color: var(--text);
+  height: 28px; padding: 3px 10px; font-size: 12px;
+}
+.cal-view-toggle .btn.active { background: var(--accent); color: var(--on-accent); }
+.cal-view-toggle .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Liste : un jour par bloc, les événements dans l'ordre du serveur. */
+.cal-list { display: flex; flex-direction: column; gap: 14px; margin: 4px 0 12px; }
+.cal-day-title {
+  display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px;
+  font-size: 13px; font-weight: 600; text-transform: capitalize;
+}
+.cal-past-mark {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+  color: var(--text-soft); background: var(--bg); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0 6px;
+}
+.cal-events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cal-day-past .cal-event { opacity: .62; }
+.cal-event {
+  width: 100%; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  text-align: left; cursor: pointer; font: inherit; color: var(--text);
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 8px 10px;
+}
+.cal-event:hover { border-color: var(--accent); }
+.cal-event:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cal-kind {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+  border-radius: 5px; padding: 1px 6px; white-space: nowrap;
+}
+.cal-kind-earnings { color: var(--accent); background: #EFF4FF; }
+.cal-kind-ex_dividend { color: var(--teal); background: #E6F7F4; }
+.cal-kind-dividend_payment { color: var(--violet); background: #F3EEFF; }
+.cal-ticker { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-name { color: var(--text-soft); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.cal-amount { font-size: 12px; font-variant-numeric: tabular-nums; }
+.cal-lists {
+  margin-left: auto; font-size: 10.5px; color: var(--text-soft); white-space: nowrap;
+}
+.cal-empty { padding: 18px 0; color: var(--text-soft); font-size: 13px; }
+.cal-empty p { margin: 0 0 4px; }
+
+/* Grille : sept colonnes, semaines à partir du lundi. */
+.cal-grid-wrap { margin: 4px 0 12px; }
+.cal-grid-head {
+  display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 10px;
+}
+.cal-grid-month { font-size: 13.5px; font-weight: 600; min-width: 140px; text-align: center; text-transform: capitalize; }
+.cal-grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--border); border-left: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden; background: var(--card);
+}
+.cal-dow {
+  padding: 6px 8px; font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .04em; color: var(--text-soft); border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border); background: var(--bg);
+}
+.cal-cell {
+  min-height: 88px; padding: 4px 5px; display: flex; flex-direction: column; gap: 3px;
+  border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.cal-cell-out { background: var(--bg); }
+.cal-cell-past { background: color-mix(in srgb, var(--bg) 55%, var(--card)); }
+.cal-cell-today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-cell-day { font-size: 11px; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.cal-cell-today .cal-cell-day { color: var(--accent); font-weight: 700; }
+.cal-chip {
+  display: flex; align-items: baseline; gap: 4px; max-width: 100%;
+  font: inherit; font-size: 10.5px; line-height: 1.35; text-align: left;
+  border: 0; border-radius: 5px; padding: 1px 4px; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cal-chip:hover { filter: brightness(.96); }
+.cal-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cal-chip-kind { font-weight: 700; }
+.cal-chip.cal-kind-earnings { color: var(--accent); background: #EFF4FF; }
+.cal-chip.cal-kind-ex_dividend { color: var(--teal); background: #E6F7F4; }
+.cal-chip.cal-kind-dividend_payment { color: var(--violet); background: #F3EEFF; }
+.cal-legend { margin-top: 14px; }
+
+@media (max-width: 900px) {
+  .cal-cell { min-height: 66px; padding: 3px; }
+  .cal-name { display: none; }
+  .cal-lists { margin-left: 0; }
+  .cal-chip { font-size: 9.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

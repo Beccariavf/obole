@@ -14,8 +14,8 @@ flowchart TD
 - `src/obole/api/` : routes FastAPI (`app.py`), uploads bornés (`uploads.py`), service des
   assets avec hash de contenu (`static_files.py`).
 - `src/obole/services/` : cas d'usage partagés API ↔ MCP (analyse, screener, indices,
-  thèse, résultats d'entreprise, portefeuille, watchlist, changements, imports,
-  sérialisation).
+  thèse, résultats d'entreprise, portefeuille, watchlist, calendrier, changements,
+  imports, sérialisation).
 - `src/obole/engine/` : calcul pur (régression, labels, qualité, valorisation, dividende,
   portefeuille, screener, risque) — aucune I/O.
 - `src/obole/data/` : I/O uniquement (`yahoo.py`, `cache.py`, `backup.py`, `health.py`,
@@ -52,8 +52,8 @@ vues d'espace, retour à l'accueil), `search.js`, `screener.js`, `indices.js`, `
 `risk.js`,
 `thesis.js`,
 `suivi.js`, `earnings.js` (partie « Résultats » : sources de société, consigne,
-historique des fiches), `watchlist.js`, `watchlist-dials.js`, `conviction.js`,
-`conviction-mixin.js`, `markdown.js`.
+historique des fiches), `watchlist.js`, `watchlist-dials.js`, `calendar.js`,
+`conviction.js`, `conviction-mixin.js`, `markdown.js`.
 Utilitaires : `api.js` (centralise tous les `fetch`), `thresholds.js`
 (maths et seuils reçus de `/api/meta`), `theme.js` (charte couleur), `util.js` (slug,
 parsing CSV et nombres).

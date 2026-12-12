@@ -24,7 +24,7 @@ function bloc(selecteur) {
   return m ? m[1] : null;
 }
 
-const VUES = ["analyse", "indices", "screener", "portfolio", "watchlist", "settings"];
+const VUES = ["analyse", "indices", "screener", "portfolio", "watchlist", "calendar", "settings"];
 
 describe("espaces — structure en vues", () => {
   it("chaque espace est une vue de la coquille, pas une modale", () => {
@@ -42,7 +42,7 @@ describe("espaces — structure en vues", () => {
     // Le vocabulaire suit la structure : une vue n'est pas une modale. Un alias
     // `modal-*` conservé « pour les tests » aurait fait diverger les deux
     // vocabulaires à la première correction.
-    for (const id of ["indices", "screener", "portfolio", "watchlist", "settings"]) {
+    for (const id of ["indices", "screener", "portfolio", "watchlist", "calendar", "settings"]) {
       expect(html).not.toContain(`class="modal modal-${id === "screener" ? "screen" : id}"`);
     }
     expect(css).not.toMatch(/\.modal-indices/);
@@ -100,6 +100,7 @@ describe("espaces — structure en vues", () => {
       "closeIndices()",
       "closeScreener()",
       "closeWatchlist()",
+      "closeCalendar()",
       "closeSettings()",
       "closePortfolio()",
     ]) {
@@ -166,6 +167,7 @@ describe("espaces — exclusivité de l'affichage", () => {
       screenerOpen: false,
       portfolioOpen: false,
       watchlistOpen: false,
+      calendarOpen: false,
       settingsOpen: false,
       openIndices() { this.indicesOpen = true; },
       closeIndices() { this.indicesOpen = false; },
@@ -175,6 +177,8 @@ describe("espaces — exclusivité de l'affichage", () => {
       closePortfolio() { this.portfolioOpen = false; },
       openWatchlist() { this.watchlistOpen = true; },
       closeWatchlist() { this.watchlistOpen = false; },
+      openCalendar() { this.calendarOpen = true; },
+      closeCalendar() { this.calendarOpen = false; },
       openSettings() { this.settingsOpen = true; },
       closeSettings() { this.settingsOpen = false; },
       // jsdom n'implémente pas `window.scrollTo` : on l'isole par défaut.
@@ -266,6 +270,7 @@ describe("espaces — le rail reste la seule sortie", () => {
       "screener",
       "portfolio",
       "watchlist",
+      "calendar",
       "settings",
     ]);
     // Chaque entrée du rail écrit `data-space` : c'est le crochet des tests

@@ -56,6 +56,8 @@ describe("source unique des seuils (/api/meta -> app.js)", () => {
     expect(app.WATCH_TIERS).toEqual(meta.watch.tiers);
     expect(app.WATCH_MIN_REF_POINTS).toBe(meta.watch.min_ref_points);
     expect(app.WATCH_MAX_ITEMS).toBe(meta.watch.max_items);
+    // Calendrier (#47) : fenêtre des événements, bornes serveur uniquement.
+    expect(app.CALENDAR).toEqual(meta.calendar);
   });
 
   it("le payload /api/meta ne contient aucun champ mort", () => {
@@ -63,7 +65,7 @@ describe("source unique des seuils (/api/meta -> app.js)", () => {
     // verrouille la liste pour qu'un champ ajouté côté serveur sans usage front
     // soit visible.
     expect(Object.keys(meta).sort()).toEqual([
-      "beta_min_points", "chart_heights", "checkpoint_label_max", "corr_min_points",
+      "beta_min_points", "calendar", "chart_heights", "checkpoint_label_max", "corr_min_points",
       "dividend_cagr_horizons", "dividend_colors", "dividend_default_window_years",
       "dividend_groups", "dividend_min_window_years", "fundamental_metrics",
       "label_polarity", "labels", "markowitz", "metric_units", "portfolio_corr_annotate_max",

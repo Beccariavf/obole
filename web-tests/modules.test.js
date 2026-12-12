@@ -24,6 +24,7 @@ import { thesisMixin } from "../src/obole/web/thesis.js";
 import { checkpointsMixin } from "../src/obole/web/suivi.js";
 import { earningsMixin } from "../src/obole/web/earnings.js";
 import { watchlistMixin } from "../src/obole/web/watchlist.js";
+import { calendarMixin } from "../src/obole/web/calendar.js";
 import { convictionMixin } from "../src/obole/web/conviction-mixin.js";
 import { obole } from "../src/obole/web/app.js";
 
@@ -55,6 +56,7 @@ const MIXINS = {
   "suivi.js": checkpointsMixin,
   "earnings.js": earningsMixin,
   "watchlist.js": watchlistMixin,
+  "calendar.js": calendarMixin,
   "conviction-mixin.js": convictionMixin,
 };
 

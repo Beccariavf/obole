@@ -96,6 +96,10 @@ def _fresh_cached(obj, cls, required: tuple[str, ...]):
 #      données de la calculatrice (`valuation_calc`) ; poste brut `revenue`.
 # v8 : section Thèse & Société — profil société (`employees`, `officers`, `address`,
 #      `summary`) et agenda (prochain résultat + détachement de dividende).
+# #47 : `Identity.dividend_date` est ajouté SANS incrémenter la version — le champ
+# est optionnel et son absence signifie « paiement inconnu ». Périmer tout le cache
+# d'identité (7 jours × chaque titre) coûterait des dizaines d'appels réseau pour
+# une date qui se remplit au prochain passage naturel.
 MODEL_VERSION = 8
 
 # Aucun champ n'est exigé : `model_version` suffit à périmer une identité d'une
@@ -264,8 +268,12 @@ def fetch_identity(ticker: str, last_price: float | None) -> Identity:
     # filet de valorisation instantanée) sans nouvel appel réseau.
     cache.put(ticker, "info", info)
     sector = info.get("sector")
-    next_earnings, next_earnings_estimated = _earnings_date(t, info)
+    # Agenda lu UNE fois : résultat ET paiement du dividende en viennent, un
+    # second appel `calendar` pour la même réponse serait payé à chaque re-fetch.
+    calendar = _calendar_snapshot(t)
+    next_earnings, next_earnings_estimated = _earnings_date(info, calendar)
     ex_dividend = _epoch_date(info.get("exDividendDate"))
+    dividend_date = _calendar_date(calendar.get("Dividend Date"))
     ident = Identity(
         ticker=ticker.upper(),
         name=info.get("longName") or info.get("shortName"),
@@ -289,6 +297,7 @@ def fetch_identity(ticker: str, last_price: float | None) -> Identity:
         next_earnings=next_earnings,
         next_earnings_estimated=next_earnings_estimated,
         ex_dividend=ex_dividend,
+        dividend_date=dividend_date,
         kind=_detect_kind(sector),
         model_version=MODEL_VERSION,
     )
@@ -571,13 +580,40 @@ def _address(info: dict) -> str | None:
     return ", ".join(parts) if parts else None
 
 
-def _earnings_date(t: yf.Ticker, info: dict) -> tuple[str | None, bool | None]:
+def _calendar_snapshot(t: yf.Ticker) -> dict:
+    """`t.calendar` normalisé en dict, ou `{}` si indisponible.
+
+    L'agenda est un complément : un échec réseau n'est pas fatal. `t` est
+    l'objet `yf.Ticker` DÉJÀ construit (le passer en chaîne rendrait l'appel
+    inopérant). Une seule lecture par `fetch_identity`, partagée par le prochain
+    résultat et la date de paiement du dividende.
+    """
+    try:
+        calendar = t.calendar
+    except Exception:  # noqa: BLE001 — l'agenda est best-effort, jamais bloquant
+        return {}
+    return calendar if isinstance(calendar, dict) else {}
+
+
+def _calendar_date(value) -> str | None:
+    """Date d'une entrée `calendar` (date/datetime, liste ou texte) -> ISO, ou None."""
+    if isinstance(value, list | tuple):
+        value = value[0] if value else None
+    if value is None:
+        return None
+    if hasattr(value, "isoformat"):
+        return str(value.isoformat())[:10]
+    try:
+        return date.fromisoformat(str(value).strip()[:10]).isoformat()
+    except ValueError:
+        return None
+
+
+def _earnings_date(info: dict, calendar: dict) -> tuple[str | None, bool | None]:
     """Prochain résultat : date ISO + drapeau « estimé ».
 
-    `earningsTimestamp` est la source principale ; à défaut, on interroge
-    `calendar` (un échec réseau n'est pas fatal — l'agenda est un complément).
-    `t` est l'objet `yf.Ticker` DÉJÀ construit : passer le ticker (une chaîne)
-    rendrait le repli `calendar` inopérant.
+    `earningsTimestamp` est la source principale ; à défaut, l'instantané
+    `calendar` (déjà lu par `fetch_identity`) fournit une date estimée.
 
     Renvoie `(None, None)` si aucune date : le front omet alors la ligne.
     """
@@ -585,15 +621,8 @@ def _earnings_date(t: yf.Ticker, info: dict) -> tuple[str | None, bool | None]:
     if iso is not None:
         estimated = info.get("isEarningsDateEstimate")
         return iso, estimated if isinstance(estimated, bool) else None
-    try:
-        calendar = t.calendar or {}
-        dates = calendar.get("Earnings Date") if isinstance(calendar, dict) else None
-        if dates:
-            first = dates[0] if isinstance(dates, (list, tuple)) else dates  # noqa: UP038
-            return (first.isoformat() if hasattr(first, "isoformat") else str(first)), True
-    except Exception:  # noqa: BLE001 — l'agenda est best-effort, jamais bloquant
-        return None, None
-    return None, None
+    earnings = _calendar_date(calendar.get("Earnings Date"))
+    return (earnings, True) if earnings else (None, None)
 
 
 def refresh(ticker: str) -> None:

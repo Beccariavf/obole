@@ -61,6 +61,10 @@ class Identity:
     next_earnings: str | None = None  # date ISO (prochain résultat)
     next_earnings_estimated: bool | None = None
     ex_dividend: str | None = None  # date ISO (prochain détachement)
+    # Date ISO du prochain PAIEMENT de dividende (`t.calendar["Dividend Date"]`).
+    # Champ optionnel ajouté après coup (#47) : une identité déjà en cache sans
+    # lui reste valable, elle vaut simplement « paiement inconnu » (None).
+    dividend_date: str | None = None
     kind: CompanyKind = CompanyKind.INDUSTRIAL
     # Version du modèle (cf. `data/yahoo.MODEL_VERSION`) : un objet caché d'une
     # version antérieure est considéré comme périmé.

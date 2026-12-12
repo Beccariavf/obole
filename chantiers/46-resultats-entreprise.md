@@ -1,6 +1,6 @@
 # #46 — Résultats d'entreprise : analyse approfondie de chaque publication
 
-> **Statut :** en cours · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/resultats-entreprise` · **Taille :** ~1-2 sessions
 
 > **Convention de traçabilité.** La branche est un **repère de travail**, pas une preuve : elle

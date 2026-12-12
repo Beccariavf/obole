@@ -2048,6 +2048,111 @@
       </p>
   </section>
 
+  <section class="app-view view-calendar" x-show="calendarOpen">
+      <div class="view-head">
+        <h3>Calendrier</h3>
+        <div class="idx-head-actions">
+          <div class="cal-view-toggle" role="group" aria-label="Vue du calendrier">
+            <button type="button" class="btn small" :class="{ active: calendarView === 'list' }"
+                    @click="calendarView = 'list'" :aria-pressed="calendarView === 'list'">Liste</button>
+            <button type="button" class="btn small" :class="{ active: calendarView === 'grid' }"
+                    @click="calendarView = 'grid'" :aria-pressed="calendarView === 'grid'">Grille</button>
+          </div>
+          <button class="btn small ghost" @click="loadCalendar()" :disabled="calendarLoading"
+                  title="Recharger le calendrier">↻</button>
+        </div>
+      </div>
+
+      <div class="cal-toolbar">
+        <label class="cal-indices">
+          <input type="checkbox" x-model="calendarIncludeIndices" @change="loadCalendar()" />
+          Inclure mes indices
+        </label>
+        <span class="cal-window-hint" x-text="calendarWindowHint()"></span>
+      </div>
+
+      <p class="idx-hint" x-show="calendarError" style="color:var(--bad)" x-text="calendarError"></p>
+      <ul class="cal-warnings" x-show="calendarWarnings.length">
+        <template x-for="w in calendarWarnings" :key="w">
+          <li x-text="w"></li>
+        </template>
+      </ul>
+      <p class="idx-hint" x-show="calendarLoading" style="color:var(--accent)">
+        Chargement du calendrier…
+      </p>
+
+      <!-- Vue liste (défaut) : groupée par date, passés atténués. -->
+      <div class="cal-list" x-show="calendarView === 'list' && !calendarLoading">
+        <template x-for="group in calendarGroups()" :key="group.date">
+          <section class="cal-day" :class="{ 'cal-day-past': group.past }">
+            <h4 class="cal-day-title">
+              <span x-text="calendarDateLabel(group.date)"></span>
+              <span class="cal-past-mark" x-show="group.past">passé</span>
+            </h4>
+            <ul class="cal-events">
+              <template x-for="ev in group.events" :key="ev.ticker + '/' + ev.kind + '/' + ev.date">
+                <li>
+                  <button type="button" class="cal-event" :class="'cal-kind-' + ev.kind"
+                          @click="openCalendarEvent(ev)" :title="calendarEventTitle(ev)">
+                    <span class="cal-kind" x-text="calendarKindLabel(ev.kind)"></span>
+                    <span class="cal-ticker" x-text="ev.ticker"></span>
+                    <span class="cal-name" x-text="ev.name || ''"></span>
+                    <span class="cal-amount" x-show="ev.amount_per_share != null"
+                          x-text="calendarAmountLabel(ev)"></span>
+                    <span class="cal-lists" x-text="calendarListsLabel(ev)"></span>
+                  </button>
+                </li>
+              </template>
+            </ul>
+          </section>
+        </template>
+        <div class="cal-empty" x-show="calendarLoaded && !calendarEvents.length">
+          <p>Aucun événement dans la fenêtre.</p>
+          <p class="wl-hint">Ajoute des valeurs à la watchlist ou au portefeuille, ou coche « Inclure mes indices ».</p>
+        </div>
+      </div>
+
+      <!-- Vue grille : le mois courant, mêmes événements. -->
+      <div class="cal-grid-wrap" x-show="calendarView === 'grid' && !calendarLoading">
+        <div class="cal-grid-head">
+          <button type="button" class="btn small ghost" @click="shiftCalendarMonth(-1)"
+                  title="Mois précédent" aria-label="Mois précédent">←</button>
+          <span class="cal-grid-month" x-text="calendarMonthLabel()"></span>
+          <button type="button" class="btn small ghost" @click="shiftCalendarMonth(1)"
+                  title="Mois suivant" aria-label="Mois suivant">→</button>
+        </div>
+        <div class="cal-grid" role="grid" :aria-label="'Événements de ' + calendarMonthLabel()">
+          <template x-for="day in calendarGrid().weekdays" :key="day">
+            <div class="cal-dow" role="columnheader" x-text="day"></div>
+          </template>
+          <template x-for="(cell, index) in calendarCells()" :key="'cell-' + index">
+            <div class="cal-cell" role="gridcell"
+                 :class="{ 'cal-cell-out': !cell.inMonth, 'cal-cell-past': cell.inMonth && cell.past,
+                           'cal-cell-today': cell.today }">
+              <span class="cal-cell-day" x-show="cell.inMonth" x-text="cell.day"></span>
+              <template x-for="ev in cell.events" :key="ev.ticker + '/' + ev.kind + '/' + ev.date">
+                <button type="button" class="cal-chip" :class="'cal-kind-' + ev.kind"
+                        @click="openCalendarEvent(ev)" :title="calendarEventTitle(ev)">
+                  <span class="cal-chip-kind" x-text="calendarKindShort(ev.kind)"></span>
+                  <span x-text="ev.ticker"></span>
+                </button>
+              </template>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <p class="wl-legend cal-legend">
+        Résultats (date non estimée) et dividendes de tes valeurs.
+        <span x-text="calendarWindowHint()"></span> Les montants sont le
+        <b>dernier dividende versé</b> par action ; pour une ligne détenue, le total attendu
+        est la quantité × ce montant.
+        Un clic ouvre la fiche : section <b>Thèse &amp; Société</b> pour un résultat,
+        <b>Dividende</b> pour un dividende. Le <b>paiement</b> n'apparaît que si la
+        source expose sa date (souvent absente pour les valeurs européennes).
+      </p>
+  </section>
+
   <section class="app-view view-portfolio" x-show="portfolioOpen">
       <div class="view-head">
         <h3>Portefeuille</h3>

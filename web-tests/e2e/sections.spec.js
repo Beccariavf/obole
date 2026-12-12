@@ -131,13 +131,13 @@ test("la barre de recherche ne porte plus aucun espace", async ({ page }) => {
 
   // Les espaces ont déménagé dans le rail : la barre ne garde que la recherche
   // et ses actions de fiche (Analyser, ↻, retour éventuel).
-  for (const label of ["Mes indices", "Screener", "Portefeuille", "Watchlist", "Paramètres"]) {
+  for (const label of ["Mes indices", "Screener", "Portefeuille", "Watchlist", "Calendrier", "Paramètres"]) {
     await expect(page.locator(".searchbar button", { hasText: label })).toHaveCount(0);
   }
   await expect(page.locator(".searchbar button", { hasText: "Analyser" })).toHaveCount(1);
 
-  // Le rail, lui, porte les six entrées (5 espaces + Paramètres en pied).
-  await expect(page.locator(".app-rail-btn")).toHaveCount(6);
+  // Le rail, lui, porte les sept entrées (6 espaces + Paramètres en pied).
+  await expect(page.locator(".app-rail-btn")).toHaveCount(7);
 });
 
 test("un ratio désactive les sections sans comptes", async ({ page }) => {
@@ -576,7 +576,7 @@ test("coquille : repli responsive du rail et largeur du contenu", async ({ page 
   for (const w of [1600, 1440, 1280]) {
     await page.setViewportSize({ width: w, height: 900 });
     await attendreStable("rail", 176, `@${w}px`);
-    expect((await mesure()).labelsVisibles, `@${w}px : libellés visibles`).toBe(6);
+    expect((await mesure()).labelsVisibles, `@${w}px : libellés visibles`).toBe(7);
     await attendreDebordementNul(`@${w}px : débordement`);
   }
 
@@ -605,7 +605,7 @@ test("coquille : repli responsive du rail et largeur du contenu", async ({ page 
 
 // --- Espaces en pages (coquille) -------------------------------------------
 //
-// Les cinq espaces ne sont plus des modales plein écran posées SUR la fiche :
+// Les six espaces ne sont plus des modales plein écran posées SUR la fiche :
 // ce sont des vues sœurs dans `.app-main`, sur lesquelles `x-show` bascule. Le
 // rail reste donc visible ET cliquable — c'est tout l'objet du chantier, et ce
 // que ces mesures verrouillent : une modale 98vw recouvrirait le rail, une vue
@@ -616,6 +616,7 @@ const ESPACES = [
   ["screener", ".app-view.view-screener"],
   ["portfolio", ".app-view.view-portfolio"],
   ["watchlist", ".app-view.view-watchlist"],
+  ["calendar", ".app-view.view-calendar"],
   ["settings", ".app-view.view-settings"],
 ];
 

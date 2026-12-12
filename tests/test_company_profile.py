@@ -90,24 +90,24 @@ class TestEarningsDate:
 
     def test_from_info_timestamp_not_estimated(self):
         info = {"earningsTimestamp": 1787844600, "isEarningsDateEstimate": False}
-        iso, estimated = yahoo._earnings_date(self._Ticker(), info)
+        iso, estimated = yahoo._earnings_date(info, {})
         assert iso is not None and iso.startswith("2026-")
         assert estimated is False
 
     def test_estimated_flag_is_boolean(self):
         info = {"earningsTimestamp": 1787844600, "isEarningsDateEstimate": True}
-        assert yahoo._earnings_date(self._Ticker(), info)[1] is True
+        assert yahoo._earnings_date(info, {})[1] is True
 
     def test_fallback_to_calendar(self):
         import datetime
 
         calendar = {"Earnings Date": [datetime.date(2026, 8, 27)]}
-        iso, estimated = yahoo._earnings_date(self._Ticker(calendar), {})
+        iso, estimated = yahoo._earnings_date({}, calendar)
         assert iso == "2026-08-27"
         assert estimated is True
 
     def test_no_data_returns_none_pair(self):
-        assert yahoo._earnings_date(self._Ticker(), {}) == (None, None)
+        assert yahoo._earnings_date({}, {}) == (None, None)
 
     def test_calendar_error_is_not_fatal(self):
         class _Boom:
@@ -115,14 +115,16 @@ class TestEarningsDate:
             def calendar(self):
                 raise RuntimeError("réseau")
 
-        assert yahoo._earnings_date(_Boom(), {}) == (None, None)
+        snapshot = yahoo._calendar_snapshot(_Boom())
+        assert snapshot == {}
+        assert yahoo._earnings_date({}, snapshot) == (None, None)
 
     def test_repli_calendar_avec_un_vrai_Ticker(self):
-        """Régression : le helper reçoit un `yf.Ticker`, pas une chaîne.
+        """Régression : l'instantané est lu sur un `yf.Ticker`, pas sur une chaîne.
 
-        Passer le ticker (str) rendait le repli mort : `ticker.calendar` levait
+        Passer le ticker (str) rendrait le repli mort : `ticker.calendar` lève
         `AttributeError`, avalée par le `except` — la ligne « Prochain résultat »
-        disparaissait sans bruit dès qu'`info` n'avait pas d'`earningsTimestamp`.
+        disparaîtrait sans bruit dès qu'`info` n'a pas d'`earningsTimestamp`.
         """
         import datetime
 
@@ -131,13 +133,13 @@ class TestEarningsDate:
             def calendar(self):
                 return {"Earnings Date": [datetime.date(2026, 8, 27)]}
 
-        iso, estimated = yahoo._earnings_date(_Ticker(), {})
+        iso, estimated = yahoo._earnings_date({}, yahoo._calendar_snapshot(_Ticker()))
         assert iso == "2026-08-27"
         assert estimated is True
 
-    def test_une_chaine_ne_permet_pas_le_repli(self):
-        """Documente la contrainte : une chaîne ne porte pas `.calendar`."""
-        assert yahoo._earnings_date("RI.PA", {}) == (None, None)
+    def test_une_chaine_ne_porte_pas_d_agenda(self):
+        """Documente la contrainte : une chaîne n'a pas de `.calendar`."""
+        assert yahoo._calendar_snapshot("RI.PA") == {}
 
 
 class TestProfilePayload:

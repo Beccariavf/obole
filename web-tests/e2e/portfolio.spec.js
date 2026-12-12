@@ -234,7 +234,15 @@ test("portefeuille : bouton, onglets et saisie d'une position (décimales)", asy
   const railIds = await page
     .locator(".app-rail-btn")
     .evaluateAll((els) => els.map((e) => e.dataset.space));
-  expect(railIds).toEqual(["analyse", "indices", "screener", "portfolio", "watchlist", "settings"]);
+  expect(railIds).toEqual([
+    "analyse",
+    "indices",
+    "screener",
+    "portfolio",
+    "watchlist",
+    "calendar",
+    "settings",
+  ]);
   await expect(page.locator(".searchbar .btn.ghost", { hasText: "Portefeuille" })).toHaveCount(0);
 
   await page.locator(".app-rail-btn[data-space='portfolio']").click();

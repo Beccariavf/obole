@@ -26,6 +26,7 @@ import { thesisMixin } from "./thesis.js";
 import { checkpointsMixin } from "./suivi.js";
 import { earningsMixin } from "./earnings.js";
 import { watchlistMixin } from "./watchlist.js";
+import { calendarMixin } from "./calendar.js";
 import { convictionMixin } from "./conviction-mixin.js";
 
 // Enregistre le composant via alpine:init pour garantir qu'il est défini
@@ -180,6 +181,7 @@ export function obole() {
     ...checkpointsMixin,
     ...earningsMixin,
     ...watchlistMixin,
+    ...calendarMixin,
     ...convictionMixin,
 
     async init() {

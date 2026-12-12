@@ -4,7 +4,7 @@ La surface HTTP : son style, ses ressources et ses contrats.
 
 ## Style
 
-- REST JSON, FastAPI ; `api/app.py` **expose ~89 routes** et sert aussi le front.
+- REST JSON, FastAPI ; `api/app.py` **expose ~90 routes** et sert aussi le front.
 - Base `/api` ; routes **fines** : elles valident et délèguent à `services/`, jamais à
   `engine/` directement.
 - Assets statiques servis par `api/static_files.py` avec un hash de contenu
@@ -26,13 +26,29 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `PUT`/`DELETE /api/earnings/<ticker>/<period>`) et consigne
   (`GET /api/earnings/<ticker>/prompt`). Le `PUT` de fiche est la route de
   **semis de test et de secours** : l'écriture nominale passe par le MCP.
+- Calendrier (#47) : `GET /api/calendar?indices=0|1`. Résultats (seulement une
+  date **non estimée**), détachements et paiements de dividendes du portefeuille
+  détenu ∪ watchlist (∪ membres des indices personnalisés en option), dans la
+  fenêtre `[J − CALENDAR_PAST_DAYS, J + CALENDAR_FUTURE_DAYS]` (28 / 180). Chaque
+  événement porte `date`, `ticker`, `name`, `kind`, `past`, `amount_per_share`,
+  `amount_note`, `held_qty`, `expected_total`, `currency` et `in_lists` ;
+  `in_lists` dit
+  d'où vient le ticker (portefeuille, watchlist, indice). Le montant est le
+  **dernier dividende versé** (lu du cache, marqué « dernier versé ») ; une ligne
+  détenue porte `expected_total = quantité × montant`. Un ticker en erreur est
+  ignoré et signalé dans `warnings` (pas de 500 global) : une panne réseau rend
+  une identité squelettique que le service traduit en warning, sans la cacher.
+  **Limite de source** : le paiement n'est émis que si yfinance expose
+  `Dividend Date` (souvent absent des valeurs européennes) ; le détachement
+  (`ex_dividend`) reste servi pour toutes.
 - Paramètres, sauvegarde/restauration, santé.
 
 ## Contracts
 
 - `/api/meta` sérialise les seuils de `config.py` : **source unique** consommée par le
   front au démarrage. Aucun seuil littéral côté JS. La table Markovitz y lit ses
-  fenêtres (`markowitz.table_windows`). Le graphe « Prix et valorisation » (#34) y lit
+  fenêtres (`markowitz.table_windows`) ; le calendrier y lit la sienne
+  (`calendar.past_days` / `calendar.future_days`). Le graphe « Prix et valorisation » (#34) y lit
   `valuation_chart` (`years`, `fan_growth_span`, `fan_multiple_span`, `y_cap`,
   `gap_ratio_limit`).
 - `/api/health` renvoie 503 si SQLite ou le cache est hors service.

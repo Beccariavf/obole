@@ -64,6 +64,15 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   0-100, aperçu « valeur / 100 ») et **une seule paire** Enregistrer / Rétablir pour tous
   les groupes (`.settings-actions`). À 390 px, la colonne Rang et le nom long s'effacent
   pour que le tableau tienne dans la largeur.
+- **Calendrier** (#47) : espace plein écran, deux vues des **mêmes** événements, la
+  **liste par défaut** (groupée par date, jour passé atténué avec mention « passé »)
+  et une **grille mensuelle** (sept colonnes, lundi premier, navigation mois
+  précédent / suivant). Une case « Inclure mes indices » étend le périmètre. Trois
+  badges **catégoriels** par type — Résultat (bleu), Détachement (teal), Paiement
+  (violet) : aucune couleur de jugement. Le montant affiché est le **dernier
+  dividende versé** ; une ligne détenue ajoute le total attendu (quantité ×
+  montant). Un clic ouvre la fiche : section **Thèse & Société** pour un résultat,
+  **Dividende** pour un dividende.
 - **Monde de Markovitz** (#33) : table de six mesures (σ de bande, z, pente, MM
   court/long, confiance `1 − R²`) en bas de la section **Valorisation**, dans une
   carte `wide`. Fenêtres `Réf.`, `1A`, `5A`, `10A`, `20A`, `MAX` (source
@@ -112,11 +121,11 @@ Le langage visuel : charte, jetons et conventions de graphiques.
 ## Navigation (coquille)
 
 - **Deux rangs, deux sens.** Le **rail gauche** sort de la fiche : Analyse, Mes indices,
-  Screener, Portefeuille, Watchlist, puis **Paramètres en pied** (séparé par un filet — ce
-  n'est pas un espace de consultation). Les **onglets horizontaux** au-dessus du contenu
+  Screener, Portefeuille, Watchlist, Calendrier, puis **Paramètres en pied** (séparé
+  par un filet — ce n'est pas un espace de consultation). Les **onglets horizontaux** au-dessus du contenu
   changent de section DANS la fiche : Résumé, Quantitatif, Dividende, Finance,
   Thèse & Société, Valorisation, Risque & dynamique.
-- **Un espace est une PAGE, pas une couche.** Les cinq espaces sont des vues **sœurs** de
+- **Un espace est une PAGE, pas une couche.** Les six espaces sont des vues **sœurs** de
   l'analyse dans `.app-main` (`.app-view.view-<espace>`), sur lesquelles `x-show` bascule :
   le rail reste donc visible ET cliquable en permanence, et passer d'un espace à l'autre
   est un clic. Avant, chaque espace était une modale plein écran (98vw) posée sur la

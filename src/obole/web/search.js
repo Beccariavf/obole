@@ -119,6 +119,9 @@ export const searchMixin = {
       });
     } catch (e) {
       if (this._loadGeneration !== generation) return;
+      // Une section demandée par un appelant (deep-link, calendrier…) ne doit pas
+      // survivre à un chargement raté : la recherche suivante l'appliquerait.
+      this._pendingSection = null;
       this.error = e.message;
     } finally {
       if (this._loadGeneration === generation) this.loading = false;

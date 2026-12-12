@@ -192,6 +192,13 @@ WATCH_TIERS: tuple[dict[str, str | int], ...] = (
 # runaway se former par accumulation.
 WATCHLIST_MAX_ITEMS = 200
 
+# --- Calendrier (#47) --------------------------------------------------------
+# Fenêtre d'événements rassemblés : les dividendes déjà détachés/payés restent
+# visibles un mois, les échéances à venir vont jusqu'à six mois. Exposées par
+# `/api/meta` (clé `calendar`) : le front n'écrit aucune de ces bornes en dur.
+CALENDAR_PAST_DAYS = 28
+CALENDAR_FUTURE_DAYS = 180
+
 # --- Portefeuille : benchmarks (#17.1) ---------------------------------------
 # Liste curée d'ETF UCITS cotés en EUR (historique long vérifié sur Yahoo), pour
 # comparer la performance du portefeuille à un indice de référence. SOURCE UNIQUE

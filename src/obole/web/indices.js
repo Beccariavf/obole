@@ -137,6 +137,12 @@ export const indicesMixin = {
       this.watchlistOpen = true;
       return;
     }
+    // Retour au calendrier : même principe, l'état (vue liste/grille, mois,
+    // événements chargés) est conservé — aucun rechargement.
+    if (b.source === "calendar") {
+      this.calendarOpen = true;
+      return;
+    }
     this.loadIndex(b.index_id);
   },
 

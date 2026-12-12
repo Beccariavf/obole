@@ -380,6 +380,7 @@ class TestMeta:
         "portfolio_corr_min_obs",
         "portfolio_corr_annotate_max",
         "watch",
+        "calendar",
     ]
 
     def test_payload_identique_a_meta_payload(self, client):
