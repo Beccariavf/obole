@@ -101,7 +101,14 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   ou changement d'échelle (zoom, redimensionnement) l'efface au lieu de la reprojeter.
   **Bleu = hausse, rouge = chute**, étiquette tenue dans le cadre (`clamp`/`centerX`). Le
   curseur vit dans une couche distincte et n'est pas modifié.
-- **Risque & dynamique** (#33) : deux étages empilés à axe X partagé — chute
+- **Résultats d'entreprise** (#46) : dans Thèse & Société, un bloc titré « Résultats »
+  réunit la bande **Suivi** (inchangée), le formulaire des **sources de la société**
+  (site IR, ISIN, LEI), le bouton **« Copier la consigne »** (retour visuel
+  « Consigne copiée » pendant 2,5 s) et l'**historique des publications** (période,
+  date, sources en badges neutres, dépliage du markdown rendu, suppression
+  confirmée). Aucune couleur de jugement : « renseignées », les types de source et
+  le compteur restent gris/neutres ; le bleu ne sert qu'à l'état actif.
+- **Risque & dynamique** (#33) : deux étages à axe X partagé — chute
   depuis le plus haut (aire neutre gris/ardoise) et volatilité `RISK_VOL_WINDOW`
   (ligne d'accent). Le seuil d'anomalie est une pointillée neutre ; **seuls** les
   passages de volatilité au-dessus et le percentile en anomalie sont rouges.

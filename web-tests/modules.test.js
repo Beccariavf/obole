@@ -22,6 +22,7 @@ import { valorisationMixin } from "../src/obole/web/valorisation.js";
 import { riskMixin } from "../src/obole/web/risk.js";
 import { thesisMixin } from "../src/obole/web/thesis.js";
 import { checkpointsMixin } from "../src/obole/web/suivi.js";
+import { earningsMixin } from "../src/obole/web/earnings.js";
 import { watchlistMixin } from "../src/obole/web/watchlist.js";
 import { calendarMixin } from "../src/obole/web/calendar.js";
 import { convictionMixin } from "../src/obole/web/conviction-mixin.js";
@@ -53,6 +54,7 @@ const MIXINS = {
   "risk.js": riskMixin,
   "thesis.js": thesisMixin,
   "suivi.js": checkpointsMixin,
+  "earnings.js": earningsMixin,
   "watchlist.js": watchlistMixin,
   "calendar.js": calendarMixin,
   "conviction-mixin.js": convictionMixin,
@@ -68,7 +70,7 @@ describe("découpage du front (modules ES)", () => {
 
   it("le composant obole assemble tous les mixins", () => {
     const comp = obole();
-    for (const m of ["load", "searchScreener", "openIndices", "drawChart", "doExport", "openEvents", "openSettings", "setSection", "onHashChange", "openPortfolio", "setPortfolioSection", "loadThesis", "startThesisEdit", "thesisToggleTask", "loadCheckpoints", "cpAdd", "cpToggle", "openDrafts", "applyDraft", "rejectDraft", "openConviction", "activeSpace", "openSpaceEntry", "goHome"]) {
+    for (const m of ["load", "searchScreener", "openIndices", "drawChart", "doExport", "openEvents", "openSettings", "setSection", "onHashChange", "openPortfolio", "setPortfolioSection", "loadThesis", "startThesisEdit", "thesisToggleTask", "loadCheckpoints", "cpAdd", "cpToggle", "loadEarnings", "earnCopyPrompt", "earnToggleReport", "openDrafts", "applyDraft", "rejectDraft", "openConviction", "activeSpace", "openSpaceEntry", "goHome"]) {
       expect(comp[m], `obole() doit exposer ${m}`).toBeTypeOf("function");
     }
     expect(comp.metaReady).toBe(false);

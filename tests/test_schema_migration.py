@@ -151,7 +151,7 @@ class TestAtomicity:
 
     def test_missing_migration_raises(self, monkeypatch):
         self._base_at(1)
-        monkeypatch.setattr(config, "SCHEMA_VERSION", 10)  # aucune migration 9 -> 10
+        monkeypatch.setattr(config, "SCHEMA_VERSION", 99)  # aucune migration 10 -> 99
         with pytest.raises(RuntimeError, match="Migration manquante"):
             cache._conn()
 
@@ -193,10 +193,10 @@ class TestUpgradePreservesData:
 
 
 class TestFutureMigration:
-    """J3 — le mécanisme tient au-delà de la version courante (v9 -> v10, hypothétique)."""
+    """J3 — le mécanisme tient au-delà de la version courante (hypothétique v10 -> v11)."""
 
-    def test_v9_to_v10_alter_preserves_data(self, monkeypatch):
-        cache._conn().close()  # base migrée jusqu'à la version courante (v9)
+    def test_v10_to_v11_alter_preserves_data(self, monkeypatch):
+        cache._conn().close()  # base migrée jusqu'à la version courante (v10)
         conn = sqlite3.connect(config.CACHE_DB)
         try:
             conn.execute(
@@ -207,15 +207,15 @@ class TestFutureMigration:
         finally:
             conn.close()
 
-        def v9_to_v10(c: sqlite3.Connection) -> None:
+        def v10_to_v11(c: sqlite3.Connection) -> None:
             c.execute("ALTER TABLE events ADD COLUMN impact TEXT")
 
-        monkeypatch.setitem(cache.MIGRATIONS, 9, v9_to_v10)
-        monkeypatch.setattr(config, "SCHEMA_VERSION", 10)
+        monkeypatch.setitem(cache.MIGRATIONS, 10, v10_to_v11)
+        monkeypatch.setattr(config, "SCHEMA_VERSION", 11)
 
         conn = cache._conn()
         try:
-            assert cache._read_user_version(conn) == 10
+            assert cache._read_user_version(conn) == 11
             assert "impact" in _columns(conn, "events")
             assert conn.execute("SELECT label FROM events").fetchone()[0] == "Résultats"
         finally:
@@ -484,6 +484,63 @@ class TestIndicatorSnapshotsMigration:
         try:
             assert cache._read_user_version(conn) == config.SCHEMA_VERSION
             assert "indicator_snapshots" in _table_names(conn)
+            assert (
+                conn.execute("SELECT value FROM settings WHERE key='trend_ma_long'").fetchone()[0]
+                == "150"
+            )
+        finally:
+            conn.close()
+
+
+class TestEarningsMigration:
+    """#46 — la migration 9 -> 10 crée les sources de société et les fiches."""
+
+    def test_tables_created_at_current_version(self):
+        conn = cache._conn()
+        try:
+            assert cache._read_user_version(conn) == config.SCHEMA_VERSION
+            assert "company_sources" in _table_names(conn)
+            assert "earnings_reports" in _table_names(conn)
+            assert _columns(conn, "company_sources") == {
+                "ticker",
+                "ir_url",
+                "isin",
+                "lei",
+                "updated_at",
+            }
+            assert _columns(conn, "earnings_reports") == {
+                "id",
+                "ticker",
+                "period",
+                "published_on",
+                "content",
+                "sources",
+                "created_at",
+                "updated_at",
+            }
+        finally:
+            conn.close()
+
+    def test_v9_db_gains_tables_without_data_loss(self):
+        conn = sqlite3.connect(config.CACHE_DB)
+        try:
+            for version in range(0, 9):
+                cache.MIGRATIONS[version](conn)
+            conn.execute(
+                "INSERT INTO settings (key, value, updated_at) VALUES ('trend_ma_long','150',1.0)"
+            )
+            cache._write_user_version(conn, 9)
+            conn.commit()
+            assert "company_sources" not in _table_names(conn)
+            assert "earnings_reports" not in _table_names(conn)
+        finally:
+            conn.close()
+
+        conn = cache._conn()
+        try:
+            assert cache._read_user_version(conn) == config.SCHEMA_VERSION
+            assert "company_sources" in _table_names(conn)
+            assert "earnings_reports" in _table_names(conn)
             assert (
                 conn.execute("SELECT value FROM settings WHERE key='trend_ma_long'").fetchone()[0]
                 == "150"

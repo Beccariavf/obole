@@ -52,6 +52,7 @@ TOOL_MODULES = (
     "regression",
     "valuation",
     "reference",
+    "earnings",
 )
 
 
@@ -154,6 +155,9 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "get_saved_valuation",
         "refresh_ticker",
         "get_method_reference",
+        "get_company_sources",
+        "list_earnings_reports",
+        "get_earnings_report",
     } <= names
     for read_tool in (
         "get_changes_since",
@@ -164,9 +168,24 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "get_saved_valuation",
         "refresh_ticker",
         "get_method_reference",
+        "get_company_sources",
+        "list_earnings_reports",
+        "get_earnings_report",
     ):
         assert read_tool not in tools_pkg.WRITE_TOOLS
     assert {"add_event", "delete_event"} <= tools_pkg.WRITE_TOOLS
+    assert {"save_earnings_report", "delete_earnings_report"} <= tools_pkg.WRITE_TOOLS
+
+
+@pytest.mark.anyio
+async def test_read_only_hides_earnings_writes(monkeypatch):
+    """#46 : les fiches de résultats s'écrivent par le MCP, donc masquées."""
+    monkeypatch.setenv("OBOLE_MCP_READ_ONLY", "1")
+    names = await _tool_names()
+    assert "save_earnings_report" not in names
+    assert "delete_earnings_report" not in names
+    assert "save_earnings_report" in tools_pkg.WRITE_TOOLS
+    assert "delete_earnings_report" in tools_pkg.WRITE_TOOLS
 
 
 @pytest.mark.anyio

@@ -9,7 +9,7 @@ Les sources, le pipeline et les règles de persistance.
 - **Saisie manuelle** : comptes importés ou corrigés par l'utilisateur (CSV Excel FR,
   export courtier, collage).
 - **Données utilisateur** : portefeuille, thèses, points de contrôle, indices, événements,
-  paramètres, brouillons d'import.
+  paramètres, brouillons d'import, sources de société et fiches de résultats.
 
 ## Pipeline
 
@@ -58,12 +58,20 @@ flowchart LR
   permanent remonte après un nombre borné de tentatives.
 - `OBOLE_CACHE_DB` redirige la base (tests, e2e) ; `OBOLE_DATA_DIR` déplace les données
   utilisateur hors du paquet installé.
-- Le schéma est versionné par `config.SCHEMA_VERSION` (v9) et des migrations dans
+- Le schéma est versionné par `config.SCHEMA_VERSION` (v10) et des migrations dans
   `data/cache.MIGRATIONS` ; une base ancienne est mise à niveau à l'ouverture.
 - Watchlist (#25) : `watchlist_items` (ticker PK, tier 1..3, `added_at` préservé au
   changement de tier) et `ticker_refs` (date ISO de début de la fenêtre de confiance,
   indépendante de l'appartenance). Le prix juste n'est pas dupliqué : il reste dans
   `valuation_settings`.
+- Résultats d'entreprise (#46) : `company_sources` (PK `ticker`) garde le site
+  relations investisseurs, l'ISIN et le LEI — saisis dans le front, lus par l'IA,
+  jamais écrits par le MCP. `earnings_reports` (UNIQUE `ticker, period`) garde une
+  fiche par publication : date, markdown et sources citées en JSON ; réenregistrer
+  une période **remplace** la fiche (upsert, `created_at` préservé), les autres
+  périodes coexistent. Ces deux tables sont des données utilisateur, donc
+  sauvegardées ; une archive d'avant #46 reste restaurable (tables traitées comme
+  vides).
 - Journal des changements (#36) : `indicator_snapshots` (PK `ticker, day`) garde une
   photo quotidienne des indicateurs de watchlist — tier, cours, z, marge, Pot. 5A,
   écart à la droite, tendance. Chaque `watchlist.run` l'alimente (upsert : la dernière
@@ -83,8 +91,9 @@ flowchart LR
 ## Sauvegarde
 
 - `data/backup.py` exporte et restaure les données utilisateur en JSON (hors cache),
-  y compris `watchlist_items` et `ticker_refs`. Une archive v7 reste restaurable (tables
-  absentes traitées comme vides). `valuation_settings` reste **hors** du registre de
+  y compris `watchlist_items`, `ticker_refs`, `company_sources` et `earnings_reports`.
+  Une archive v7 reste restaurable (tables absentes traitées comme vides).
+  `valuation_settings` reste **hors** du registre de
   sauvegarde : l'y ajouter exigerait de préserver la table lors d'une restauration
   d'archive ancienne (sinon les prix justes enregistrés seraient effacés) — gap connu,
   hors #25.

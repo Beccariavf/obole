@@ -1,6 +1,6 @@
 # #47 — Calendrier : les événements à venir de mes valeurs
 
-> **Statut :** en cours · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
 > **Branche proposée :** `feat/calendrier` · **Taille :** ~1 session
 
 > **Convention de traçabilité.** La branche est un **repère de travail**, pas une preuve : elle

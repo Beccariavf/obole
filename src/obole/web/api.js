@@ -286,6 +286,29 @@ export const api = {
     return r.json();
   },
 
+  // --- Résultats d'entreprise (#46) ---------------------------------------
+  // Sources de la société (saisie humaine), fiches (lecture) et consigne servie
+  // par le serveur — le MÊME texte que le prompt MCP `resume_resultats`.
+  earningsSources(ticker) {
+    return _loadOrThrow(`/api/earnings/${encodeURIComponent(ticker)}/sources`);
+  },
+  saveEarningsSources(ticker, payload) {
+    return _send(`/api/earnings/${encodeURIComponent(ticker)}/sources`, "PUT", payload);
+  },
+  earningsReports(ticker) {
+    return _loadOrThrow(`/api/earnings/${encodeURIComponent(ticker)}`);
+  },
+  earningsPrompt(ticker) {
+    return _loadOrThrow(`/api/earnings/${encodeURIComponent(ticker)}/prompt`);
+  },
+  async deleteEarningsReport(ticker, period) {
+    const r = await fetch(
+      `/api/earnings/${encodeURIComponent(ticker)}/${encodeURIComponent(period)}`,
+      { method: "DELETE" },
+    );
+    return { ok: r.ok, status: r.status, data: await _json(r) };
+  },
+
   // --- Points de contrôle suivis (#21, bande « Suivi ») -------------------
   // Liste indépendante du document markdown de la thèse. `_loadOrThrow` pour la
   // lecture, `_send` pour les mutations (l'appelant décide du sort d'un échec).

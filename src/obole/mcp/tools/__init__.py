@@ -1,6 +1,6 @@
 """Outils MCP d'Obole — stock, ratio, recherche, indices, screener, mesure,
-thèse, portefeuille, suivi, staging d'import, watchlist, journal des changements
-et fenêtres de régression.
+thèse, portefeuille, suivi, staging d'import, watchlist, journal des changements,
+fenêtres de régression et résultats d'entreprise.
 
 Chaque module expose des fonctions **verbe** : leur docstring EST la
 documentation lue par l'IA cliente (`PRD.md` §12.3). Aucune formule ni seuil ici :
@@ -31,6 +31,7 @@ from obole.mcp.tools import (
     changes,
     chart,
     checkpoints,
+    earnings,
     events,
     imports,
     indices,
@@ -86,6 +87,11 @@ WRITE_TOOLS = frozenset(
         # Événements (#43) : annotations datées. L'édition reste au front.
         "add_event",
         "delete_event",
+        # Résultats d'entreprise (#46) : fiches rédigées par l'IA. Les sources de
+        # la société (site IR, ISIN, LEI) restent des saisies humaines : aucun
+        # outil MCP ne les écrit.
+        "save_earnings_report",
+        "delete_earnings_report",
     }
 )
 
@@ -181,3 +187,4 @@ def register(server) -> None:
     changes.register(target)
     events.register(target)
     valuation.register(target)
+    earnings.register(target)

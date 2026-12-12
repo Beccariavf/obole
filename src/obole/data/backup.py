@@ -1,11 +1,13 @@
 """Sauvegarde / restauration des données utilisateur (#03).
 
-Seule couche, avec `cache.py`, qui touche le disque. Dix tables contiennent des
-données **irremplaçables** (saisies à la main ou réglées par l'utilisateur) :
+Seule couche, avec `cache.py`, qui touche le disque. Ces tables contiennent des
+données **irremplaçables** (saisies à la main, réglées ou rédigées par
+l'utilisateur) :
 
     manual_fundamentals, custom_categories, custom_indices, settings, events,
     portfolio_accounts, portfolio_transactions, portfolio_dividends, theses,
-    checkpoints
+    checkpoints, import_drafts, watchlist_items, ticker_refs, company_sources,
+    earnings_reports
 
 Elles vivent dans `cache.sqlite`, qui est gitignoré : un `rm`, une corruption WAL
 ou un disque qui lâche les détruit sans filet. Ce module fournit l'export (JSON
@@ -144,6 +146,27 @@ _TABLE_COLUMNS: dict[str, dict[str, tuple[type, ...]]] = {
         "ref_start": (str,),
         "updated_at": (int, float),
     },
+    # Résultats d'entreprise (#46) : sources de la société (site IR, ISIN, LEI)
+    # et fiches de résultats (markdown + sources citées en JSON). Les deux sont
+    # des données utilisateur irremplaçables : saisies et analyses rédigées par
+    # l'utilisateur/IA, impossibles à reconstruire depuis yfinance.
+    "company_sources": {
+        "ticker": (str,),
+        "ir_url": (str, type(None)),
+        "isin": (str, type(None)),
+        "lei": (str, type(None)),
+        "updated_at": (str, type(None)),
+    },
+    "earnings_reports": {
+        "id": (int,),
+        "ticker": (str,),
+        "period": (str,),
+        "published_on": (str,),
+        "content": (str,),
+        "sources": (str,),  # JSON encodé, conservé tel quel
+        "created_at": (int, float),
+        "updated_at": (int, float),
+    },
 }
 
 _TABLE_NAMES = tuple(_TABLE_COLUMNS)
@@ -165,6 +188,7 @@ _TABLE_SINCE: dict[int, tuple[str, ...]] = {
     5: ("checkpoints",),
     6: ("import_drafts",),
     8: ("watchlist_items", "ticker_refs"),
+    10: ("company_sources", "earnings_reports"),
 }
 
 # Colonnes introduites APRÈS la création de leur table (hors baseline) :

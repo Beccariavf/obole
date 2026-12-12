@@ -14,12 +14,14 @@ flowchart TD
 - `src/obole/api/` : routes FastAPI (`app.py`), uploads bornés (`uploads.py`), service des
   assets avec hash de contenu (`static_files.py`).
 - `src/obole/services/` : cas d'usage partagés API ↔ MCP (analyse, screener, indices,
-  thèse, portefeuille, watchlist, calendrier, changements, imports, sérialisation).
+  thèse, résultats d'entreprise, portefeuille, watchlist, calendrier, changements,
+  imports, sérialisation).
 - `src/obole/engine/` : calcul pur (régression, labels, qualité, valorisation, dividende,
   portefeuille, screener, risque) — aucune I/O.
 - `src/obole/data/` : I/O uniquement (`yahoo.py`, `cache.py`, `backup.py`, `health.py`,
   tables utilisateur : indices, thèses, portefeuille, points de contrôle, imports,
-  watchlist, références de fenêtre ; données dérivées : journal `indicator_snapshots`).
+  watchlist, références de fenêtre, sources de société et fiches de résultats ;
+  données dérivées : journal `indicator_snapshots`).
 - `src/obole/mcp/` : surface IA — un module par famille d'outils dans `tools/`.
 - `src/obole/web/` : front sans build (voir §Front).
 - `src/obole/config.py` : constantes et seuils (source unique).
@@ -49,8 +51,9 @@ vues d'espace, retour à l'accueil), `search.js`, `screener.js`, `indices.js`, `
 `portfolio.js`, `portfolio-dividends.js`, `dividend.js`, `valorisation.js`,
 `risk.js`,
 `thesis.js`,
-`suivi.js`, `watchlist.js`, `watchlist-dials.js`, `calendar.js`, `conviction.js`,
-`conviction-mixin.js`, `markdown.js`.
+`suivi.js`, `earnings.js` (partie « Résultats » : sources de société, consigne,
+historique des fiches), `watchlist.js`, `watchlist-dials.js`, `calendar.js`,
+`conviction.js`, `conviction-mixin.js`, `markdown.js`.
 Utilitaires : `api.js` (centralise tous les `fetch`), `thresholds.js`
 (maths et seuils reçus de `/api/meta`), `theme.js` (charte couleur), `util.js` (slug,
 parsing CSV et nombres).
