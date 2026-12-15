@@ -1224,15 +1224,15 @@ export const portfolioMixin = {
     const benchLabel = this.pfDetail?.benchmark?.label || this.pfDetailBenchmark;
     Plotly.react(el, [
       { x: xs, y: ys, name: "Titre", mode: "lines",
-        line: { color: C.accent, width: 2 }, fill: "tozeroy", fillcolor: "rgba(45,75,255,.08)" },
+        line: { color: C.accent, width: 2 }, fill: "tozeroy", fillcolor: "rgba(45,75,255,.06)" },
       { x: xs, y: benchBase, name: benchLabel, mode: "lines",
-        line: { color: C.ma1, width: 2 } },
+        line: { color: C.ma1, width: 1.5, dash: "dash" } },
       ...txTraces,
     ], {
       margin: { l: 48, r: 16, t: 12, b: 28 },
       height: CHART_HEIGHTS.portfolio_drawdown,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: C.fontText, size: 11, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false },
       yaxis: { gridcolor: C.grid, showline: false, ticksuffix: " %" },
       showlegend: false, hovermode: false,
@@ -1288,14 +1288,16 @@ export const portfolioMixin = {
     const c = this.pfMonthlyChart();
     if (!c.labels.length) { Plotly.purge(el); return; }
     const bar = (y, name, color) => ({
-      x: c.labels, y, name, type: "bar", marker: { color },
+      x: c.labels, y, name, type: "bar",
+      marker: { color, line: { width: 0 } },
+      opacity: color === C.accent ? 0.85 : 0.7,
     });
     Plotly.react(el, [bar(c.portfolio, this.pfMonthlyLegend()[0].label, C.accent),
       bar(c.benchmark, this.pfMonthlyLegend()[1].label, C.ma1)], {
       margin: { l: 44, r: 12, t: 6, b: 40 }, height: CHART_HEIGHTS.portfolio_monthly,
-      barmode: "group", bargap: 0.25, bargroupgap: 0.08,
+      barmode: "group", bargap: 0.35, bargroupgap: 0.08,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: C.fontText, size: 10, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, type: "category" },
       yaxis: { gridcolor: C.grid, showline: false, zeroline: true,
         zerolinecolor: C.neutral, ticksuffix: " %" },
@@ -1345,11 +1347,10 @@ export const portfolioMixin = {
       hovertemplate: "%{x}<br>%{y:.2f} %<extra></extra>",
     }], {
       margin: { l: 44, r: 12, t: 6, b: long ? 56 : 40 }, height: CHART_HEIGHTS.portfolio_contrib,
-      // Bâtons plus fins que ceux des mensuels (peu de titres = colonnes très
-      // larges sans ça) : même grammaire, mais silhouette plus légère.
-      bargap: 0.6,
+      // Même grammaire que les mensuels : bâtons fins, sans contour.
+      bargap: 0.35,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: C.fontText, size: 10, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, type: "category",
         tickangle: long ? -30 : 0, automargin: true },
       yaxis: { gridcolor: C.grid, showline: false, zeroline: true,
@@ -1607,14 +1608,14 @@ export const portfolioMixin = {
       },
       {
         x: r.dates, y: r.benchmark_drawdown, name: this.pfBenchmarkLabel(r.benchmark?.ticker),
-        mode: "lines", line: { color: C.ma1, width: 1.4 },
+        mode: "lines", line: { color: C.ma1, width: 1.5, dash: "dash" },
       },
     ];
     const layout = {
       margin: { l: 48, r: 16, t: 34, b: 28 },
       height: CHART_HEIGHTS.portfolio_drawdown,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: C.fontText, size: 11, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, zeroline: false },
       yaxis: { gridcolor: C.grid, showline: false, zeroline: false, ticksuffix: " %" },
       showlegend: false,
@@ -1670,15 +1671,18 @@ export const portfolioMixin = {
       hovertemplate: "%{customdata[0]} ~ %{customdata[1]} : %{z:.2f}<extra></extra>",
       customdata: idx.flatMap((i) => idx.map((j) => [labels[i], labels[j]])),
       showscale: true,
-      colorbar: { ticksuffix: "", thickness: 12, len: 0.9, outlinewidth: 0 },
+      colorbar: {
+        ticksuffix: "", thickness: 12, len: 0.9, outlinewidth: 0,
+        tickfont: { family: C.fontText, size: 12, color: C.text },
+      },
       texttemplate: annotate ? "%{text}" : "",
-      textfont: { size: annotate ? 10 : 0 },
+      textfont: { size: annotate ? 12 : 0 },
     }], {
       margin: { l: 92, r: 16, t: 12, b: 92 },
       height,
       shapes: diagonal,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: C.fontText, size: 10, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: {
         tickmode: "array", tickvals: idx, ticktext: labels,
         tickangle: -45, showgrid: false, range: [-0.5, labels.length - 0.5],
@@ -1867,14 +1871,14 @@ export const portfolioMixin = {
           customdata: [t.tickers],
           showscale: false,
           texttemplate: annotate ? "%{text}" : "",
-          textfont: { size: annotate ? 10 : 0 },
+          textfont: { size: annotate ? 12 : 0 },
         },
       ],
       {
         margin: { l: 92, r: 16, t: 6, b: 52 },
         height: CHART_HEIGHTS.portfolio_corr_test,
         paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-        font: { family: C.fontText, size: 10, color: C.text },
+        font: { family: C.fontText, size: 12, color: C.text },
         xaxis: {
           tickmode: "array", tickvals: idx, ticktext: t.tickers,
           tickangle: -45, showgrid: false, range: [-0.5, t.tickers.length - 0.5],

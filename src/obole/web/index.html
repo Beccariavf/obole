@@ -2396,7 +2396,7 @@
           <div class="idx-cat pf-feature">
             <div class="idx-cat-head"><b>Positions</b></div>
             <div class="screen-table-wrap" x-show="portfolioPositions.length">
-              <table class="cell-table">
+              <table class="cell-table pf-positions-table">
                 <thead>
                   <tr>
                     <th>Ticker</th>
@@ -2411,10 +2411,13 @@
                   <template x-for="p in portfolioPositions" :key="p.ticker">
                     <tr>
                       <td class="cell-val" x-text="p.ticker"></td>
-                      <td class="cell-val" x-text="portfolioQty(p.quantity)"></td>
-                      <td class="cell-val" x-text="portfolioMoney(p.pru)"></td>
-                      <td class="cell-val" x-text="portfolioMoney(p.cost_basis)"></td>
-                      <td class="cell-val" x-text="portfolioMoney(p.realized)"></td>
+                      <td class="cell-val pf-num" x-text="portfolioQty(p.quantity)"></td>
+                      <td class="cell-val pf-num" x-text="portfolioMoney(p.pru)"></td>
+                      <td class="cell-val pf-num" x-text="portfolioMoney(p.cost_basis)"></td>
+                      <td class="cell-val pf-num">
+                        <span class="pf-pastille" :class="polarity(p.realized)"
+                              x-text="portfolioMoney(p.realized)"></span>
+                      </td>
                       <td class="cell-val pf-tag-cell">
                         <!-- Édition en ligne : un clic ouvre le champ, Entrée valide. -->
                         <template x-if="pfTagEditing === p.ticker">
@@ -2454,7 +2457,7 @@
           <div class="idx-cat">
             <div class="idx-cat-head"><b>Transactions</b></div>
             <div class="screen-table-wrap" x-show="portfolioTransactions.length">
-              <table class="cell-table">
+              <table class="cell-table pf-tx-table">
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -2499,7 +2502,7 @@
           <div class="idx-cat">
             <div class="idx-cat-head"><b>Dividendes</b></div>
             <div class="screen-table-wrap" x-show="portfolioDividends.length">
-              <table class="cell-table">
+              <table class="cell-table pf-div-table">
                 <thead>
                   <tr>
                     <th>Date</th>

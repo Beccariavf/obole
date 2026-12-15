@@ -308,14 +308,68 @@ body {
 .pf-edit-hint { font-size: 12px; color: var(--accent); margin: 0 0 10px; font-weight: 500; }
 .pf-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .pf-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.pf-field label { font-size: 12px; color: var(--text-soft); font-weight: 600; }
+.pf-field label { font-size: 12px; color: var(--text-soft); font-weight: 500; }
 .pf-field .search-input { max-width: none; }
+.view-portfolio .pf-field .search-input,
+.view-portfolio .pf-field select,
+.view-portfolio .pf-account-row .search-input {
+  height: 40px; padding: 0 12px; font-family: inherit; font-size: 13px;
+  border: 1px solid var(--border-strong); border-radius: var(--r-ctl);
+  background: var(--field); color: var(--text);
+}
+.view-portfolio .pf-field .search-input:focus,
+.view-portfolio .pf-field select:focus,
+.view-portfolio .pf-account-row .search-input:focus {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus);
+}
 .pf-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+/* Cartes du portefeuille : gabarit de carte de la charte (rayon 16, air 24). */
+.view-portfolio .idx-cat {
+  border: 1px solid var(--border); border-radius: var(--r-card);
+  padding: var(--sp-5); margin-bottom: var(--sp-4);
+}
+.view-portfolio .idx-cat:last-child { margin-bottom: 0; }
+.view-portfolio .idx-cat-head b { font-size: 14px; font-weight: 600; }
+/* Tableaux du portefeuille : en-tête 36 px, rangées 40 px, chiffres à droite. */
+.pf-positions-table, .pf-tx-table, .pf-div-table {
+  width: 100%; border-collapse: collapse; font-size: 13px;
+}
+.pf-positions-table thead th, .pf-tx-table thead th, .pf-div-table thead th {
+  height: 36px; padding: 0 12px; text-align: right; vertical-align: middle;
+  font-size: 12px; font-weight: 500; color: var(--text-soft);
+  background: var(--bg-sunk); border-bottom: 1px solid var(--border);
+}
+.pf-positions-table tbody td, .pf-tx-table tbody td, .pf-div-table tbody td {
+  height: 40px; padding: 0 12px; vertical-align: middle;
+  text-align: right; border-bottom: 1px solid var(--border);
+}
+.pf-positions-table th:first-child, .pf-positions-table td:first-child,
+.pf-tx-table th:first-child, .pf-tx-table td:first-child,
+.pf-div-table th:first-child, .pf-div-table td:first-child { text-align: left; }
+.pf-positions-table td.pf-tag-cell { text-align: left; }
+.pf-positions-table tbody tr:last-child td,
+.pf-tx-table tbody tr:last-child td,
+.pf-div-table tbody tr:last-child td { border-bottom: none; }
+.pf-positions-table tbody tr:hover td,
+.pf-tx-table tbody tr:hover td,
+.pf-div-table tbody tr:hover td { background: var(--row-hover); }
+.pf-num { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.pf-pastille {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px;
+  padding: 0 10px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  background: var(--neutral-bg); color: var(--text-soft);
+}
+.pf-pastille::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor; flex: 0 0 6px;
+}
+.pf-pastille.good { background: var(--good-bg); color: var(--good-ink); }
+.pf-pastille.bad { background: var(--bad-bg); color: var(--bad-ink); }
 
-/* Carte vedette « Positions » : le résultat mis en avant. */
-/* Spécificité `.idx-cat.pf-feature` (0,2,0) : la surface blanche commune de
-   `.idx-cat` est déclarée plus bas ; sans ce poids, elle écraserait le dégradé. */
-.idx-cat.pf-feature { border-color: var(--accent-light); background: linear-gradient(180deg, var(--good-bg), var(--card)); }
+/* Carte vedette « Positions » : carte blanche comme les autres (la hiérarchie
+   vient de la taille et de l'espace, pas d'un dégradé). */
+.idx-cat.pf-feature { border-color: var(--border); background: var(--card); }
 
 .pf-account-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .pf-account-row .search-input { max-width: 260px; }
@@ -353,12 +407,23 @@ body {
 /* --- Risque du portefeuille (#17.3) ----------------------------------------
    Drawdown (aire rouge + référence ambre) puis matrice de corrélation
    divergente bleu↔rouge (bleu = décorrélé = bien). Palette projet : rouge = mal. */
-.pf-risk-card { margin-bottom: 14px; }
+.pf-risk-card { margin-bottom: 16px; }
 .pf-risk-card h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pf-risk-card h3 .k-label { margin-left: auto; }
-.pf-risk-metrics { margin-bottom: 14px; }
-.pf-risk-table { width: 100%; }
-.pf-risk-table td, .pf-risk-table th { padding: 6px 10px; }
+.pf-risk-metrics { margin-bottom: 16px; }
+.pf-risk-table { width: 100%; border-collapse: collapse; }
+.pf-risk-table th {
+  height: 36px; padding: 0 12px; text-align: right;
+  font-size: 12px; font-weight: 500; color: var(--text-soft);
+  background: var(--bg-sunk); border-bottom: 1px solid var(--border);
+}
+.pf-risk-table td {
+  height: 40px; padding: 0 12px; text-align: right;
+  font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--border);
+}
+.pf-risk-table th:first-child, .pf-risk-table td:first-child { text-align: left; }
+.pf-risk-table tbody tr:last-child td { border-bottom: none; }
 .pf-risk-muted { color: var(--text-soft); }
 /* Corrélation moyenne du périmètre (à droite du titre de la matrice). */
 .pf-corr-avg {
@@ -570,13 +635,22 @@ select.pf-ctl {
 .pf-contrib-total.good strong { color: var(--accent); }
 .pf-contrib-total.bad strong { color: var(--bad); }
 .pf-table { width: 100%; border-collapse: collapse; }
-.pf-table th { text-align: right; font-size: 12px; color: var(--text-soft); font-weight: 500; padding: 5px 7px; }
+.pf-table th {
+  height: 36px; padding: 0 12px; text-align: right;
+  font-size: 12px; color: var(--text-soft); font-weight: 500;
+  background: var(--bg-sunk); border-bottom: 1px solid var(--border);
+}
 .pf-table th:first-child, .pf-table td:first-child { text-align: left; }
-.pf-table td { padding: 5px 7px; font-size: 13px; font-variant-numeric: tabular-nums; }
-.pf-table td.good { color: var(--accent); }
-.pf-table td.bad { color: var(--bad); }
+.pf-table td {
+  height: 40px; padding: 0 12px; text-align: right;
+  font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--border);
+}
+.pf-table tbody tr:last-child td { border-bottom: none; }
+.pf-table td.good { color: var(--good-ink); }
+.pf-table td.bad { color: var(--bad-ink); }
 .pf-clickable tbody tr { cursor: pointer; }
-.pf-clickable tbody tr:hover { background: var(--bg); }
+.pf-clickable tbody tr:hover { background: var(--row-hover); }
 /* Points d'entrée/sortie : titre cliquable (ligne benchmark) + menu flottant
    ouvert EN SURIMPRESSION au-dessus du graphe. Calqué sur `pf-breakdown-pick` :
    le panneau ne décale jamais le graphe, il le survole. */
@@ -605,8 +679,11 @@ select.pf-ctl {
 .pf-entry-btn.good b { color: var(--accent); }
 .pf-entry-btn.bad b { color: var(--bad); }
 
-.pf-summary-grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 14px; align-items: start; }
-.pf-perf-card { padding: 14px 16px; }
+/* Cartes graphiques du portefeuille : rembourrage 24 px et rayon 16 de la
+   charte (registre outil aéré, une idée par carte). */
+.view-portfolio .card.mini { padding: var(--sp-5); border-radius: var(--r-card); }
+.pf-summary-grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; align-items: start; }
+.pf-perf-card { padding: var(--sp-5); }
 .pf-perf-card h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pf-presets { display: inline-flex; gap: 4px; margin-left: auto; }
 
@@ -674,8 +751,8 @@ select.pf-ctl {
    sélecteurs e2e du zoom de fiche (le portefeuille a son propre état). */
 .pf-detail-chart { width: 100%; height: var(--chart-h-detail); }
 
-.pf-topflop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
-.pf-rank { padding: 14px 16px; }
+.pf-topflop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.pf-rank { padding: var(--sp-5); }
 .pf-rank h3 { display: flex; align-items: center; gap: 8px; }
 .pf-rank-ic { font-size: 16px; font-weight: 700; }
 .pf-rank-ic.good { color: var(--good); }
@@ -707,7 +784,7 @@ select.pf-ctl {
 .pf-rank-perf.neutral, .pf-rank-gain.neutral { color: var(--text-soft); }
 
 .pf-account-banner {
-  display: flex; align-items: center; gap: 24px; margin-top: 16px; padding: 14px 18px;
+  display: flex; align-items: center; gap: 24px; margin-top: 16px; padding: var(--sp-5);
   flex-wrap: wrap;
 }
 .pf-acc-head { display: flex; align-items: center; gap: 12px; }
@@ -721,6 +798,7 @@ select.pf-ctl {
   .pf-summary-grid { grid-template-columns: 1fr; }
   .pf-kpis { grid-template-columns: 1fr; }
   .pf-hero-kpi { padding: var(--sp-5); }
+  .view-portfolio .idx-cat { padding: var(--sp-4); }
   .pf-hero-value { font-size: 48px; }
   .pf-topflop { grid-template-columns: 1fr; }
   .pf-acc-kpis { margin-left: 0; }
@@ -2278,7 +2356,7 @@ input:focus-visible, a:focus-visible {
 .pf-kpis--4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
 @media (max-width: 900px) { .pf-kpis--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .pf-kpis--4 { grid-template-columns: 1fr; } }
-.pf-kpis--4 .k-value { font-size: 24px; font-variant-numeric: tabular-nums; }
+.pf-kpis--4 .k-value { font-size: 28px; font-variant-numeric: tabular-nums; }
 .pf-div-hero { margin-bottom: 14px; }
 .pf-div-hero h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 /* Période du héros dividende : une chip « TTM » + un sélecteur d'année, alignés
