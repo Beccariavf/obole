@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { chartsMixin } from "../src/obole/web/charts.js";
 import { loadApp, metaFromConfig, readConfigSource } from "./helpers/load-app.js";
 
 const app = loadApp();
@@ -31,6 +32,16 @@ describe("olsLog — régression OLS de ln(P) sur le temps", () => {
   it("entrée vide : ne lève pas (renvoie des valeurs non finies)", () => {
     expect(() => olsLog([], [])).not.toThrow();
     expect(Number.isFinite(olsLog([], []).a)).toBe(false);
+  });
+});
+
+describe("verdict z — format d'affichage français", () => {
+  it("affiche virgule et signe moins typographique, sans changer la source", () => {
+    expect(chartsMixin.fmtVerdictZ(-2.83)).toBe("−2,83");
+    expect(chartsMixin.fmtVerdictZ(1.2)).toBe("1,20");
+    expect(chartsMixin.fmtVerdictZ(0)).toBe("0,00");
+    expect(chartsMixin.fmtVerdictZ(null)).toBe("—");
+    expect(chartsMixin.fmtVerdictZ(NaN)).toBe("—");
   });
 });
 

@@ -219,7 +219,7 @@
           <div class="verdict-head">
             <div class="verdict-kicker">Distance à la droite d'Obole</div>
             <div class="verdict-z-row">
-              <span class="verdict-z" x-text="ind('distance_sigma').value ?? '—'"></span>
+              <span class="verdict-z" x-text="fmtVerdictZ(ind('distance_sigma').value)"></span>
               <span class="verdict-sigma">σ</span>
             </div>
             <span class="k-label" :class="polarity(ind('distance_sigma').good)"

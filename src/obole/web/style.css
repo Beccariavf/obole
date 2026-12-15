@@ -1067,6 +1067,14 @@ input:focus-visible, a:focus-visible {
 }
 .verdict-sigma { font-family: var(--font-num); font-weight: 300; font-size: 32px; color: var(--text-soft); }
 .verdict-phrase { margin: 2px 0 0; font-size: 14px; color: var(--text-soft); }
+.verdict-head .k-label {
+  display: inline-flex; align-items: center; height: 26px;
+  padding: 0 10px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 500; text-decoration: none;
+}
+.verdict-head .k-label.good { color: var(--good-ink); background: var(--good-bg); }
+.verdict-head .k-label.bad { color: var(--bad-ink); background: var(--bad-bg); }
+.verdict-head .k-label.neutral { color: var(--text-soft); background: var(--neutral-bg); }
 .verdict-blocks {
   flex: 1; min-width: 0; display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4);

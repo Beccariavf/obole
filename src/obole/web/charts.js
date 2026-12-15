@@ -24,6 +24,15 @@ export const chartsMixin = {
   scored,
   fmt(v) { return v == null ? "—" : Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 }); },
 
+  // Format d'affichage du z du verdict : virgule française et signe moins
+  // typographique (la valeur liée reste celle de `ind('distance_sigma')`).
+  fmtVerdictZ(v) {
+    if (v == null || Number.isNaN(Number(v))) return "—";
+    const n = Number(v);
+    const abs = Math.abs(n).toFixed(2).replace(".", ",");
+    return (n < 0 ? "\u2212" : "") + abs;
+  },
+
   fmtCap(v) {
     if (v == null) return "—";
     if (v >= 1e9) return (v / 1e9).toFixed(1) + " Md";
