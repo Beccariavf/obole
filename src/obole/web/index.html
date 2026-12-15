@@ -2092,7 +2092,7 @@
         <template x-for="group in calendarGroups()" :key="group.date">
           <section class="cal-day" :class="{ 'cal-day-past': group.past }">
             <h4 class="cal-day-title">
-              <span x-text="calendarDateLabel(group.date)"></span>
+              <span class="cal-day-date" x-text="calendarDateLabel(group.date)"></span>
               <span class="cal-past-mark" x-show="group.past">passé</span>
             </h4>
             <ul class="cal-events">
@@ -2101,11 +2101,13 @@
                   <button type="button" class="cal-event" :class="'cal-kind-' + ev.kind"
                           @click="openCalendarEvent(ev)" :title="calendarEventTitle(ev)">
                     <span class="cal-kind" x-text="calendarKindLabel(ev.kind)"></span>
-                    <span class="cal-ticker" x-text="ev.ticker"></span>
-                    <span class="cal-name" x-text="ev.name || ''"></span>
+                    <span class="cal-main">
+                      <span class="cal-ticker" x-text="ev.ticker"></span>
+                      <span class="cal-name" x-text="ev.name || ''"></span>
+                      <span class="cal-lists" x-text="calendarListsLabel(ev)"></span>
+                    </span>
                     <span class="cal-amount" x-show="ev.amount_per_share != null"
                           x-text="calendarAmountLabel(ev)"></span>
-                    <span class="cal-lists" x-text="calendarListsLabel(ev)"></span>
                   </button>
                 </li>
               </template>
