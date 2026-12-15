@@ -25,7 +25,7 @@ test("fiche RI.PA : le graphe héro se trace", async ({ page }) => {
 
   // Le header de la fiche affiche le ticker (ligne de méta) une fois l'analyse chargée.
   await expect(page.locator(".header")).toBeVisible();
-  await expect(page.locator(".header .meta", { hasText: "RI.PA" })).toBeVisible();
+  await expect(page.locator(".header .meta-ticker", { hasText: "RI.PA" })).toBeVisible();
 
   // Plotly a bien rendu le graphe héro (SVG + courbe).
   const chart = page.locator("#chart");

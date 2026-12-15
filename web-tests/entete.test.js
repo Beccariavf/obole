@@ -29,7 +29,7 @@ function bloc(selecteur) {
 }
 
 describe("rang de recherche — collant", () => {
-  it("le rang porte `position: sticky` et un `top` aligné sur le rail", () => {
+  it("le rang porte `position: sticky` à `--head-top`, le rail colle en haut", () => {
     const regles = bloc(".searchbar");
     expect(regles, "règle .searchbar introuvable").toBeTruthy();
     expect(regles).toMatch(/position:\s*sticky/);

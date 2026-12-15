@@ -945,7 +945,12 @@
       <!-- Modale d'import CSV -->
       <div class="modal-overlay" x-show="showImportModal" @click.self="showImportModal = false">
         <div class="modal">
-          <h3>Importer des données manuelles</h3>
+          <div class="idx-head">
+            <h3>Importer des données manuelles</h3>
+            <div class="idx-head-actions">
+              <button class="btn small ghost modal-close" @click="showImportModal = false" aria-label="Fermer">✕</button>
+            </div>
+          </div>
           <template x-if="!importPreview">
             <div>
               <p style="font-size:13px;color:var(--text-soft);margin:8px 0 14px">
@@ -984,7 +989,7 @@
                         <td x-text="row.year"></td>
                         <td x-text="row.metric"></td>
                         <td x-text="fmt(row.value)"></td>
-                        <td><span x-text="row.override ? 'écrasement' : 'ajout'" style="font-size:11px;color:var(--text-soft)"></span></td>
+                        <td><span x-text="row.override ? 'écrasement' : 'ajout'" style="font-size:12px;color:var(--text-soft)"></span></td>
                       </tr>
                     </template>
                   </tbody>
@@ -3229,7 +3234,7 @@
       <div class="idx-head">
         <h3 x-text="detailCard ? detailCard.title : ''"></h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closeChartDetail()" aria-label="Fermer">✕</button>
+          <button class="btn small ghost modal-close" @click="closeChartDetail()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <div class="detail-toolbar">
@@ -3278,7 +3283,7 @@
       <div class="idx-head">
         <h3>Export CSV</h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closeExport()">✕</button>
+          <button class="btn small ghost modal-close" @click="closeExport()" aria-label="Fermer">✕</button>
         </div>
       </div>
 
@@ -3340,7 +3345,7 @@
       <div class="idx-head">
         <h3>Événements</h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closeEvents()">✕</button>
+          <button class="btn small ghost modal-close" @click="closeEvents()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <p class="idx-hint">Annote des dates importantes : elles apparaissent comme des repères verticaux sur le graphe (dans la période affichée uniquement).</p>
@@ -3405,6 +3410,7 @@
           <h3>Tester mes convictions</h3>
           <div class="idx-head-actions">
             <button class="btn small ghost" @click="closeConviction()">← Watchlist</button>
+            <button class="btn small ghost modal-close" @click="closeConviction()" aria-label="Fermer">✕</button>
           </div>
         </div>
         <div class="cv-progress-row">
@@ -3466,6 +3472,7 @@
           <div class="idx-head-actions">
             <span class="cv-count"><span x-text="convictionResult?.comparisons || 0"></span> comparaisons</span>
             <button class="btn small ghost" @click="closeConviction()">← Watchlist</button>
+            <button class="btn small ghost modal-close" @click="closeConviction()" aria-label="Fermer">✕</button>
           </div>
         </div>
         <!-- Seuils ET échelle : l'indice affiché doit être lisible sans ouvrir
@@ -3548,7 +3555,7 @@
       <div class="idx-head">
         <h3 x-text="'Performance (TWR) — ' + pfBenchmarkLabel(pfBenchmark)"></h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closePfChartFull()" aria-label="Fermer">✕</button>
+          <button class="btn small ghost modal-close" @click="closePfChartFull()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <div class="mini-chart pf-detail-chart" id="pf-detail-plot"></div>
@@ -3575,7 +3582,7 @@
       <div class="idx-head">
         <h3 x-text="pfDetailTitle()"></h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closePerfDetail()" aria-label="Fermer">✕</button>
+          <button class="btn small ghost modal-close" @click="closePerfDetail()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <p class="idx-hint" x-show="pfDetailError" style="color:var(--bad)" x-text="pfDetailError"></p>

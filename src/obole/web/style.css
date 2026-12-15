@@ -77,7 +77,8 @@
   --chevron-soft: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2355566E' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   /* Géométrie de l'en-tête collant de l'espace Analyse. Une seule vérité :
      TOUT ce qui doit passer sous l'en-tête se place à partir de ces valeurs,
-     jamais d'un nombre recopié. `--head-top` est aussi le `top` du rail.
+     jamais d'un nombre recopié. `--head-top` est le décalage de l'en-tête
+     collant (le rail, lui, colle à 0).
      `--head-h` est la hauteur TOTALE de l'en-tête à deux rangs : c'est elle que
      consomment le plan de thèse, la barre markdown, la poignée du plan et les
      ancres internes (`scroll-margin-top`). */
@@ -94,6 +95,8 @@
   /* lot 2 · équipe A (coquille) */
   --glass: rgba(250,246,238,.92);
   --coq-rail-shadow: 0 1px 2px rgba(26,26,46,.06);
+  --coq-overlay: rgba(26,26,46,.32);
+  --coq-modal-shadow: 0 24px 64px rgba(26,26,46,.18);
 }
 
 * { box-sizing: border-box; }
@@ -140,7 +143,7 @@ body {
 }
 .app-main {
   min-width: 0; width: 100%; max-width: 1560px; margin: 0 auto;
-  padding: 20px 24px 80px;
+  padding: 20px 0 80px;
 }
 
 .app-rail {
@@ -266,6 +269,7 @@ body {
    « Risque & dynamique » passer seul à la ligne (deux rangs d'onglets doubleraient
    l'en-tête collant). */
 @media (max-width: 1279px) {
+  .section-tabs { gap: 0 16px; }
   .section-tab { gap: 6px; }
 }
 @media (max-width: 720px) {
@@ -424,7 +428,7 @@ body {
 .pf-risk-controls { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* --- Bandeau de CONTEXTE unique du portefeuille -----------------------------
    Périmètre · Période · Benchmark : SEUL endroit où vivent ces contrôles.
-   Collant à la même hauteur que le rail (`--head-top`) pour rester lisible
+   Collant à `--head-top`, sous le bord haut de la fenêtre, pour rester lisible
    pendant le défilement d'un long tableau. Les groupes apparaissent selon les
    capacités de la section (`SECTIONS_CONTROLS`) : un contrôle sans objet n'est
    pas rendu. Trois hauteurs n'existaient avant (chips 26 px, selects 44 px,
@@ -702,7 +706,7 @@ select.pf-ctl {
      renvoyait un `H3`). Le `padding` garde le rang opaque jusqu'au rang suivant.
      La hauteur totale du rang reste `--search-h + --head-gap`, ce dont dépend le
      `top` des onglets. */
-  padding: 0 0 var(--head-gap); margin: 0;
+  padding: 0 24px var(--head-gap); margin: 0 -24px;
   background: var(--glass);
   -webkit-backdrop-filter: saturate(180%) blur(12px);
   backdrop-filter: saturate(180%) blur(12px);
@@ -752,7 +756,7 @@ select.pf-ctl {
 .searchbar.is-hero {
   position: static;
   flex-direction: column; align-items: center; gap: 12px;
-  padding: 0; margin: 32px 0 0;
+  padding: 0 24px; margin: 32px -24px 0;
   background: transparent;
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
@@ -846,7 +850,7 @@ input:focus-visible, a:focus-visible {
 }
 .meta-item { display: inline-flex; align-items: center; gap: 8px; }
 .meta-item + .meta-item::before { content: "·"; }
-.meta-ticker::before { content: none !important; }
+.meta-ticker::before, .meta-kind::before { content: none !important; }
 .meta-kind { color: var(--accent); font-weight: 500; }
 .meta-kind::after { content: "·"; color: var(--text-soft); font-weight: 400; }
 .meta .chip.warn { margin-left: 4px; height: 24px; }
@@ -1086,7 +1090,8 @@ input:focus-visible, a:focus-visible {
 /* Accueil (registre vitrine) : bande centrée, un seul axe avec la recherche. */
 .empty {
   text-align: center; color: var(--text-soft);
-  padding: 96px 24px 0; margin: 0 auto; max-width: 760px;
+  /* 76 px + les 20 px de padding haut de `.app-main` = 96 px d'air au-dessus. */
+  padding: 76px 24px 0; margin: 0 auto; max-width: 760px;
 }
 .home-step {
   display: inline-flex; align-items: center; height: 28px; padding: 0 12px;
@@ -1253,15 +1258,25 @@ input:focus-visible, a:focus-visible {
 /* --- Modale d'import CSV --------------------------------------------------- */
 .modal-overlay {
   position: fixed; inset: 0; z-index: 100;
-  background: var(--overlay); display: flex; align-items: center; justify-content: center;
+  background: var(--coq-overlay);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
   padding: 20px;
 }
 .modal {
-  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  background: var(--card); border-radius: 20px; box-shadow: var(--coq-modal-shadow);
   max-width: 600px; width: 100%; max-height: 80vh; overflow-y: auto;
   padding: 24px;
 }
-.modal h3 { font-size: 16px; margin: 0 0 8px; font-weight: 600; }
+.modal h3 {
+  font-family: var(--font-title); font-size: 24px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1.15; margin: 0 0 8px;
+}
+.modal .idx-head { margin-bottom: 12px; }
+.modal .modal-close {
+  width: 32px; height: 32px; padding: 0; border-radius: 50%;
+  justify-content: center; color: var(--text-soft);
+}
 .modal code { font-size: 12px; background: var(--bg); padding: 2px 6px; border-radius: 4px; }
 /* Mini-fenêtre de saisie (ex. ticker de benchmark libre) : plus étroite qu'une
    modale standard, centrée, pour une action unique. */
@@ -1322,15 +1337,22 @@ input:focus-visible, a:focus-visible {
    scrollbar interne). C'est le DOCUMENT qui défile, comme pour la fiche. Le
    titre d'une vue est donc un titre de page ordinaire : il défile. Ce qui doit
    rester lisible pendant le défilement (bandeau du portefeuille, en-tête de
-   tableau) s'accroche à `--head-top`, la même valeur que le rail — une seule
-   vérité plutôt qu'une cascade `top: 0` puis `--view-head-h`. */
-.app-view { min-width: 0; }
+   tableau) s'accroche à `--head-top` — une seule valeur pour tous les éléments
+   collants plutôt qu'une cascade `top: 0` puis `--view-head-h`. */
+.app-view { min-width: 0; padding: 0 24px; }
 .view-head {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 0 0 8px; margin: 0 0 12px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 0 0 10px; margin: 0 0 48px;
   border-bottom: 1px solid var(--border);
 }
-.view-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.view-head h3 {
+  margin: 0; font-family: var(--font-title); font-size: 32px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1.1;
+}
+.view-head .view-head-sub,
+.view-head p,
+.view-head .idx-hint { margin: 0; font-size: 14px; color: var(--text-soft); }
+.view-head + .idx-hint { font-size: 14px; color: var(--text-soft); }
 .view-head .idx-head-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .view-head .idx-head-actions .btn { white-space: nowrap; }
 /* Les graphes d'une vue se tracent dans un conteneur VISIBLE : ici tout est
