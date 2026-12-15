@@ -433,15 +433,18 @@
                   <div class="summary-row">
                     <span class="s-label" x-text="row.label"></span>
                     <span class="s-value" :class="summaryClass(row)">
-                      <template x-if="row.key === 'cap_category'">
-                        <span x-text="summaryCapLabel(row) || '--'"></span>
-                      </template>
-                      <template x-if="row.key === 'website' && row.text">
-                        <a :href="row.text" target="_blank" rel="noopener noreferrer" x-text="row.text.replace(/^https?:\/\//, '').replace(/\/$/, '')"></a>
-                      </template>
-                      <template x-if="row.key !== 'cap_category' && !(row.key === 'website' && row.text)">
-                        <span x-text="summaryValue(row)"></span>
-                      </template>
+                      <span class="s-main">
+                        <span class="s-dot" aria-hidden="true"></span>
+                        <template x-if="row.key === 'cap_category'">
+                          <span x-text="summaryCapLabel(row) || '--'"></span>
+                        </template>
+                        <template x-if="row.key === 'website' && row.text">
+                          <a :href="row.text" target="_blank" rel="noopener noreferrer" x-text="row.text.replace(/^https?:\/\//, '').replace(/\/$/, '')"></a>
+                        </template>
+                        <template x-if="row.key !== 'cap_category' && !(row.key === 'website' && row.text)">
+                          <span x-text="summaryValue(row)"></span>
+                        </template>
+                      </span>
                       <span class="s-zone" x-show="summaryZone(row)" x-text="summaryZone(row)"></span>
                       <span class="s-note" x-show="!summaryZone(row) && summaryNote(row)" x-text="summaryNote(row)"></span>
                     </span>
