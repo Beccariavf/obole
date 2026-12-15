@@ -723,7 +723,8 @@ test("référence : la fiche suit la droite persistée et le popover est lisible
   expect(state.live.distance_sigma.value).toBeCloseTo(expectedZ, 2);
   expect(state.live.potential_5y.value).toBeCloseTo(expectedPot5 * 100, 1);
   await expect(page.locator(".block-fill", { hasText: "Potentiel / an (5 ans)" })).toContainText(
-    (expectedPot5 * 100).toFixed(1),
+    // Affichage au format français (virgule décimale), même valeur.
+    (expectedPot5 * 100).toFixed(1).replace(".", ","),
   );
   await expect(page.locator(".block-fill", { hasText: "Performance passée" })).toContainText("3");
 
