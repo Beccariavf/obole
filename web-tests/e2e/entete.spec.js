@@ -107,10 +107,12 @@ test("en-tête : la recherche et les onglets collent, l'identité défile", asyn
     };
   });
 
-  // Rang 1 visible et aligné sur le rail (mêmes 16 px de haut).
+  // Le rail est une colonne pleine hauteur collée en haut ; le rang 1 reste
+  // décalé de `--head-top` (16 px) sous le bord supérieur.
   expect(pos.search.top).toBeGreaterThanOrEqual(15);
   expect(pos.search.top).toBeLessThanOrEqual(18);
-  expect(Math.abs(pos.search.top - pos.rail.top)).toBeLessThanOrEqual(1);
+  expect(Math.abs(pos.rail.top)).toBeLessThanOrEqual(1);
+  expect(pos.rail.height).toBeGreaterThanOrEqual(900 - 1);
 
   // Rang 2 collé SOUS le rang 1, sans recouvrement.
   expect(pos.tabs.top).toBeGreaterThanOrEqual(pos.search.bottom - 1);

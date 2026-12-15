@@ -27,7 +27,7 @@
        deux sens. Le rail reste visible au défilement (sticky). -->
   <aside class="app-rail" aria-label="Espaces d'Obole">
     <button type="button" class="app-brand" @click="goHome()" title="Accueil — revenir à la recherche">
-      <span>Ob<span class="app-brand-accent">ole</span></span>
+      <span>Obole<span class="app-brand-dot">°</span></span>
     </button>
     <nav class="app-rail-nav">
       <template x-for="s in spaces" :key="s.id">
@@ -75,6 +75,10 @@
        haut n'aurait plus rien d'un héros. -->
   <div class="searchbar" :class="{ 'is-hero': !data && !loading }">
     <div class="search-wrap">
+      <span class="search-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      </span>
       <input class="search-input" type="text" placeholder="Ticker ou nom (ex. Total, Pernod, AAPL)"
              x-model="query" @input="onSearchInput()" @keydown.enter="pickFirstOrLoad()"
              @keydown.escape="suggestions = []" autocomplete="off" />
@@ -92,7 +96,7 @@
               :title="'Revenir à « ' + (backTo?.name || '') + ' »'">
         <span x-text="'← Retour à « ' + (backTo?.name || '') + ' »'"></span>
       </button>
-      <button class="btn ghost" x-show="data" @click="refresh()" title="Rafraîchir les données">↻</button>
+      <button class="btn ghost search-refresh" x-show="data" @click="refresh()" title="Rafraîchir les données">↻</button>
       <button class="btn" @click="backTo = null; load()">Analyser</button>
     </div>
   </div>

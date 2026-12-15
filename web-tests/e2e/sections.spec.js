@@ -521,7 +521,8 @@ test("coquille : le rail est sticky, actif par espace, et Paramètres est en pie
     "page",
   );
 
-  // Paramètres vit en pied de rail : après Watchlist, et séparé par un filet.
+  // Paramètres vit en pied de rail : après Watchlist, séparé par 24 px d'air
+  // (plus de filet, la charte remplace la bordure par de l'espace).
   const boxes = await page.evaluate(() => {
     const b = (s) => document.querySelector(s).getBoundingClientRect();
     return {
@@ -531,7 +532,8 @@ test("coquille : le rail est sticky, actif par espace, et Paramètres est en pie
     };
   });
   expect(boxes.settings).toBeGreaterThan(boxes.watch);
-  expect(boxes.border).not.toBe("0px");
+  expect(boxes.settings - boxes.watch).toBeGreaterThanOrEqual(24);
+  expect(boxes.border).toBe("0px");
 
   // Cliquer la marque ramène à l'accueil : plus de fiche, plus de hash.
   await page.locator(".app-brand").click();
