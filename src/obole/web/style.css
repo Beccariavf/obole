@@ -1158,12 +1158,11 @@ input:focus-visible, a:focus-visible {
 }
 .cursor-overlay .cur-line { stroke: var(--text-soft); stroke-width: .8; stroke-dasharray: 2 4; opacity: .4; }
 .cursor-overlay .cur-hline { stroke-width: 1; opacity: .55; stroke-dasharray: 2 4; }
-.cursor-overlay .cur-kd { fill: var(--card); stroke: var(--text-soft); stroke-width: 1.5; }
-.cursor-overlay .cur-dot { fill: var(--card); }
-.cursor-overlay .cur-pill { fill: var(--card); stroke: var(--border); }
-.cursor-overlay .cur-pt { fill: var(--text); font-size: 12px; font-weight: 600; }
-.cursor-overlay .cur-badge-bg { fill: var(--card); }
-.cursor-overlay .cur-badge { fill: var(--text); font-size: 12px; font-weight: 500; }
+.cursor-overlay .cur-dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+.cursor-overlay .cur-pt { fill: var(--text-soft); font-size: 12px; font-weight: 500; }
+.cursor-overlay .cur-pt.cur-mu { fill: var(--mauve-ink); font-weight: 600; }
+.cursor-overlay .cur-badge-bg { fill: var(--card); stroke-width: 1.5; }
+.cursor-overlay .cur-badge { fill: var(--text); font-size: 13px; font-weight: 600; }
 .cursor-overlay .cur-date-bg { fill: var(--card); stroke: var(--border); }
 .cursor-overlay .cur-date { fill: var(--text-soft); font-size: 12px; font-weight: 500; }
 

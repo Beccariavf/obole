@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  bandPairIndex,
   centerX,
   clamp,
   coarsePointer,
+  fmtBadgeSigma,
+  fmtCursorBadgePrice,
   fmtCursorDate,
   fmtCursorPrice,
   fmtSigma,
@@ -33,17 +34,6 @@ describe("curseur héro — géométrie pure", () => {
     expect(nearestIndex([], 10)).toBe(-1);
   });
 
-  it("bandPairIndex classe la bande σ contenant le cours", () => {
-    expect(bandPairIndex(2.7)).toBe(0);
-    expect(bandPairIndex(1.0)).toBe(0);
-    expect(bandPairIndex(0.4)).toBe(2);
-    expect(bandPairIndex(-0.4)).toBe(4);
-    expect(bandPairIndex(-1.2)).toBe(6);
-    expect(bandPairIndex(-4)).toBe(6);
-    expect(bandPairIndex(NaN)).toBeNull();
-    expect(bandPairIndex(null)).toBeNull();
-  });
-
   it("fmtSigma formate le niveau d'écart-type (signe + virgule)", () => {
     expect(fmtSigma(-2.9)).toBe("−2,9σ");
     expect(fmtSigma(1.4)).toBe("+1,4σ");
@@ -64,6 +54,16 @@ describe("curseur héro — géométrie pure", () => {
     expect(fmtCursorPrice(65.52, "EUR")).toBe("65,52 EUR");
     expect(fmtCursorPrice(200.3, "$US")).toBe("200,30 $US");
     expect(fmtCursorPrice(null, "EUR")).toBe("—");
+  });
+
+  it("la pastille du curseur affiche le σ à deux décimales et le symbole €", () => {
+    expect(fmtBadgeSigma(-2.83)).toBe("−2,83 σ");
+    expect(fmtBadgeSigma(1.5)).toBe("+1,50 σ");
+    expect(fmtBadgeSigma(0)).toBe("0,00 σ");
+    expect(fmtBadgeSigma(null)).toBe("");
+    expect(fmtCursorBadgePrice(70.76, "EUR")).toBe("70,76 €");
+    expect(fmtCursorBadgePrice(70.76, "$US")).toBe("70,76 $US");
+    expect(fmtCursorBadgePrice(null, "EUR")).toBe("—");
   });
 
   it("fmtCursorDate rend une date française lisible", () => {

@@ -3,12 +3,11 @@
 // Au survol de la droite de régression, un overlay SVG « pointer-events: none »
 // est superposé au graphe Plotly et affiche :
 //   - une fine ligne verticale pointillée + une guide horizontale au cours ;
-//   - un losange sur chaque courbe (cours, μ, ±1σ, ±2σ) au x du curseur ;
-//   - une colonne de valeurs à DROITE, hors du cadre du tracé (μ, +1σ, +2σ,
-//     −1σ, −2σ) ;
-//   - un badge prix · niveau-σ au-dessus (couleur = polarité Obole) et un
-//     badge date en dessous ;
-//   - la mise en évidence de la bande σ qui contient le cours.
+//   - un point de cours (8 px électrique, anneau blanc) au x du curseur ;
+//   - une colonne de libellés de bornes à DROITE, hors du cadre du tracé
+//     (μ, +1σ, +2σ, −1σ, −2σ), en texte seul ;
+//   - une pastille prix · niveau-σ (étiquette principale, contour de polarité
+//     Obole) en haut et une pastille date en dessous.
 //
 // Les maths de régression ne sont JAMAIS recalculées ici : on relit les séries
 // déjà produites par `drawChart` (line/up1/lo1/up2/lo2/ys). σ et a,b restent
@@ -17,20 +16,17 @@
 // La projection valeur→pixel passe par les échelles RÉELLES de Plotly
 // (`xaxis.d2p` / `yaxis.d2p` de `_fullLayout`) : exact en log comme en linéaire,
 // et resynchronisée après zoom/pan via `plotly_relayout`. La GÉOMÉTRIE PURE
-// (bornage, pixel→index, classification σ, formatage) est exportée et testée
-// unitairement (`web-tests/cursor.test.js`) — sans DOM ni I/O.
+// (bornage, pixel→index, formatage) est exportée et testée unitairement
+// (`web-tests/cursor.test.js`) — sans DOM ni I/O.
 
 import { C } from "./theme.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MINUS = "\u2212"; // signe moins typographique (cohérent avec les libellés)
-const PAIRS = [0, 2, 4, 6];
-// Paire [kBas, kHaut] d'écart-types bornant chaque bande, par index de paire.
-const PAIR_KS = { 0: [1, 2], 2: [0, 1], 4: [-1, 0], 6: [-2, -1] };
 
 // Largeur de la gouttière droite du graphe héro : place pour la colonne de
 // valeurs du curseur (design B-2). Source unique, consommée par `drawChart`.
-export const CURSOR_MARGIN_R = 92;
+export const CURSOR_MARGIN_R = 72;
 
 // --- Géométrie & formatage purs (aucune dépendance) ----------------------
 
@@ -74,17 +70,6 @@ export function nearestIndex(xms, x) {
   return (x - xms[lo]) <= (xms[hi] - x) ? lo : hi;
 }
 
-// Bande σ qui contient le z donné, comme index de paire (0/2/4/6). Découpage
-// identique au design B-2 : z ≥ 1 → extérieur haut, 0 ≤ z < 1 → intérieur haut,
-// −1 < z < 0 → intérieur bas, z ≤ −1 → extérieur bas.
-export function bandPairIndex(z) {
-  if (z == null || Number.isNaN(z)) return null;
-  if (z >= 1) return 0;
-  if (z >= 0) return 2;
-  if (z > -1) return 4;
-  return 6;
-}
-
 export function sigmaLabel(k) {
   if (k === 0) return "μ";
   return (k > 0 ? "+" : MINUS) + Math.abs(k) + "σ";
@@ -98,12 +83,29 @@ export function fmtSigma(z) {
   return sign + s + "σ";
 }
 
+// Niveau σ de la pastille du curseur : deux décimales, virgule française,
+// signe moins typographique et espace avant σ (« −2,83 σ »).
+export function fmtBadgeSigma(z) {
+  if (z == null || Number.isNaN(z)) return "";
+  const s = Math.abs(z).toFixed(2).replace(".", ",");
+  const sign = z > 0 ? "+" : z < 0 ? MINUS : "";
+  return sign + s + " σ";
+}
+
 export function fmtCursorPrice(v, ccy) {
   if (v == null || Number.isNaN(v)) return "—";
   const s = Number(v).toLocaleString("fr-FR", {
     minimumFractionDigits: 2, maximumFractionDigits: 2,
   });
   return ccy ? s + " " + ccy : s;
+}
+
+// Prix de la pastille du curseur : symbole € pour l'euro, devise telle quelle
+// sinon (même format français à deux décimales).
+export function fmtCursorBadgePrice(v, ccy) {
+  if (v == null || Number.isNaN(v)) return "—";
+  const symbol = ccy === "EUR" ? "€" : ccy;
+  return fmtCursorPrice(v, symbol);
 }
 
 // Date ISO -> « 24 juin 2025 ». Parsing local (jamais UTC) pour éviter le
@@ -134,14 +136,11 @@ export const cursorMixin = {
   _cursorTouch: false,
   _cursorGd: null,
   _cursorResizeWired: false,
-  _cursorBandPolys: null,
-  _cursorPolysDirty: true,
 
   // Prépare l'overlay (dimensions, projection) et câble les événements. Volontairement
-  // LÉGER : il ne reconstruit PAS les polygones de bande (coûteux, O(n·4)) — ceux-ci
-  // sont bâtis à la demande au premier rendu (`_ensureBandPolys`). `plotly_relayout`
-  // (zoom/pan continu) se contente donc de rafraîchir la projection pixel, sans rejouer
-  // la géométrie → zéro jank. `this._cursorGeom` doit être posé par `drawChart`.
+  // LÉGER : `plotly_relayout` (zoom/pan continu) se contente de rafraîchir la
+  // projection pixel, sans rejouer la géométrie → zéro jank.
+  // `this._cursorGeom` doit être posé par `drawChart`.
   _setupCursor() {
     const gd = document.getElementById("chart");
     const g = this._cursorGeom;
@@ -175,8 +174,6 @@ export const cursorMixin = {
       // Plotly : reste juste après zoom/pan (plage visible ≠ plage complète).
       xVal: (pxDiv) => fl.xaxis.p2c(pxDiv - size.l),
     };
-    // Les échelles ont pu bouger (zoom/pan) : les polygones en pixels sont périmés.
-    this._cursorPolysDirty = true;
     // Le graphe héro vit sous `<template x-if>` : Alpine détruit/recrée `#chart`
     // à chaque nouvelle fiche. On re-câble donc dès que le graph-div change
     // (sinon le nouveau nœud resterait sans listeners → curseur inerte).
@@ -186,36 +183,6 @@ export const cursorMixin = {
     }
     // Réaffiche le curseur s'il est sous la souris (ex. après zoom).
     this._scheduleCursor();
-  },
-
-  // Polygones de bande σ (pixels) bâtis PARESSEUSEMENT : seulement quand un rendu
-  // les réclame et que la géométrie a été invalidée. Réutilise le cache sinon.
-  _ensureBandPolys() {
-    const g = this._cursorGeom, map = this._cursorMap;
-    if (!g || !map) return;
-    if (!this._cursorPolysDirty && this._cursorBandPolys) return;
-    this._cursorBandPolys = this._buildBandPolys(g, map);
-    this._cursorPolysDirty = false;
-  },
-
-  // Quatre polygones pleine largeur (une par bande σ), points en pixels.
-  _buildBandPolys(g, map) {
-    const out = {};
-    for (const pair of PAIRS) {
-      const [kLo, kHi] = PAIR_KS[pair];
-      const up = [], dn = [];
-      for (let i = 0; i < g.xs.length; i++) {
-        const x = map.xPix(g.xms[i]);
-        const yHi = map.yPix(sigmaValue(g, i, kHi));
-        const yLo = map.yPix(sigmaValue(g, i, kLo));
-        if (Number.isFinite(x) && Number.isFinite(yHi) && Number.isFinite(yLo)) {
-          up.push(`${x.toFixed(1)},${yHi.toFixed(1)}`);
-          dn.push(`${x.toFixed(1)},${yLo.toFixed(1)}`);
-        }
-      }
-      if (up.length > 1) out[pair] = up.concat(dn.reverse()).join(" ");
-    }
-    return out;
   },
 
   _wireCursor(gd) {
@@ -232,8 +199,7 @@ export const cursorMixin = {
     };
     gd.addEventListener("pointerleave", clear);
     gd.addEventListener("pointercancel", clear);
-    // Zoom / pan : les échelles changent → on rafraîchit la projection et on
-    // marque les polys périmés, sans les reconstruire maintenant (rendu paresseux).
+    // Zoom / pan : les échelles changent → on rafraîchit la projection pixel.
     gd.on("plotly_relayout", () => this._setupCursor());
     // `resize` est global : on ne le câble qu'une fois, même si le graph-div est
     // recréé à chaque fiche (sinon les listeners s'empileraient).
@@ -295,15 +261,7 @@ export const cursorMixin = {
     const color = z == null ? C.neutral : (z < 0 ? C.accent : C.bad);
     const yp = map.yPix(price);
 
-    this._ensureBandPolys();
     const parts = [];
-
-    // Bande σ contenant le cours : polygone mis en évidence (cache paresseux).
-    const pair = bandPairIndex(z);
-    if (pair != null && this._cursorBandPolys && this._cursorBandPolys[pair]) {
-      const fill = pair <= 2 ? C.badBandFill : C.goodBandFill;
-      parts.push(`<polygon class="cur-band" points="${this._cursorBandPolys[pair]}" fill="${fill}"/>`);
-    }
 
     // Ligne verticale discrète (remplace la spikeline native) + guide
     // HORIZONTALE au cours, de la gauche du tracé au bord droit.
@@ -311,34 +269,32 @@ export const cursorMixin = {
     parts.push(`<line class="cur-hline" x1="${map.plotLeft}" x2="${map.plotRight}" y1="${yp.toFixed(1)}" y2="${yp.toFixed(1)}" stroke="${color}"/>`);
     parts.push(`<path d="M${map.plotRight},${yp.toFixed(1)} l9,-6 v12z" fill="${color}"/>`);
 
-    // Losanges sur chaque courbe (μ, ±1σ, ±2σ) + colonne de valeurs à droite.
-    // Les pastilles sont émises centrées à l'origine : `_fitLabels` les
-    // redimensionne au texte réel mesuré (jamais de largeur magique qui rogne).
+    // Colonne de droite unique : libellés de bornes en texte seul, alignés à
+    // gauche juste après la fin du tracé (plus de pastilles ni de cercles) ;
+    // « μ … » est souligné par sa teinte mauve et sa graisse.
     const ccy = g.ccy || "";
     for (const k of [-2, -1, 0, 1, 2]) {
       const v = sigmaValue(g, i, k);
       if (v == null || !Number.isFinite(v)) continue;
       const yk = map.yPix(v);
-      parts.push(`<circle class="cur-kd" cx="${xi.toFixed(1)}" cy="${yk.toFixed(1)}" r="3.5"/>`);
       const label = `${sigmaLabel(k)} ${Math.round(v).toLocaleString("fr-FR")}`;
+      const cls = k === 0 ? "cur-pt cur-mu" : "cur-pt";
       parts.push(
-        `<g class="cur-pill-g" data-y="${yk.toFixed(1)}">`
-        + `<rect class="cur-pill" height="20" rx="10"/>`
-        + `<text class="cur-pt" y="14" text-anchor="middle">${label}</text></g>`,
+        `<text class="${cls}" x="${(map.plotRight + 12).toFixed(1)}" y="${(yk + 4).toFixed(1)}" text-anchor="start">${label}</text>`,
       );
     }
 
-    // Pastille accentuée sur le cours.
-    parts.push(`<circle cx="${xi.toFixed(1)}" cy="${yp.toFixed(1)}" r="9" fill="${color}" opacity=".22"/>`);
-    parts.push(`<circle class="cur-dot" cx="${xi.toFixed(1)}" cy="${yp.toFixed(1)}" r="6" stroke="${color}" stroke-width="3.5"/>`);
+    // Point du cours : 8 px électrique, anneau blanc 2 px.
+    parts.push(`<circle class="cur-dot" cx="${xi.toFixed(1)}" cy="${yp.toFixed(1)}" r="4"/>`);
 
-    // Badge prix · niveau-σ (au-dessus) et badge date (en dessous) : redimensionnés
-    // et repositionnés par `_fitLabels` d'après la largeur réelle du texte.
-    const badgeTxt = `${fmtCursorPrice(price, ccy)}${z != null ? " · " + fmtSigma(z) : ""}`;
+    // Pastille prix · niveau-σ (étiquette principale) et badge date :
+    // redimensionnés et repositionnés par `_fitLabels` d'après la largeur
+    // réelle du texte.
+    const badgeTxt = `${fmtCursorBadgePrice(price, ccy)}${z != null ? " · " + fmtBadgeSigma(z) : ""}`;
     parts.push(
       `<g class="cur-badge-g" data-x="${xi.toFixed(1)}">`
-      + `<rect class="cur-badge-bg" height="26" rx="13" stroke="${color}" stroke-opacity=".4"/>`
-      + `<text class="cur-badge" y="17.5" text-anchor="middle">${badgeTxt}</text></g>`,
+      + `<rect class="cur-badge-bg" height="28" rx="14" stroke="${color}"/>`
+      + `<text class="cur-badge" y="18" text-anchor="middle">${badgeTxt}</text></g>`,
     );
     parts.push(
       `<g class="cur-date-g" data-x="${xi.toFixed(1)}">`
@@ -364,23 +320,20 @@ export const cursorMixin = {
       if (rect) { rect.setAttribute("width", w); rect.setAttribute("x", 0); }
       if (text) { text.setAttribute("x", w / 2); text.setAttribute("y", h / 2 + 4); }
     };
-    for (const g of svg.querySelectorAll(".cur-pill-g")) {
-      const w = measure(g.querySelector("text")) + 18;
-      sizeGroup(g, w, 20);
-      const y = Number(g.getAttribute("data-y"));
-      g.setAttribute("transform", `translate(${(map.plotRight + 12).toFixed(1)},${(y - 10).toFixed(1)})`);
-    }
     for (const g of svg.querySelectorAll(".cur-badge-g")) {
-      const w = measure(g.querySelector("text")) + 28;
-      sizeGroup(g, w, 26);
+      const w = measure(g.querySelector("text")) + 32;
+      sizeGroup(g, w, 28);
       const gx = centerX(xi, w, map.plotLeft, map.plotRight);
-      g.setAttribute("transform", `translate(${gx.toFixed(1)},${(map.plotTop - 34).toFixed(1)})`);
+      const gy = Math.max(2, map.plotTop - 32);
+      g.setAttribute("transform", `translate(${gx.toFixed(1)},${gy.toFixed(1)})`);
     }
     for (const g of svg.querySelectorAll(".cur-date-g")) {
       const w = measure(g.querySelector("text")) + 22;
       sizeGroup(g, w, 22);
       const gx = centerX(xi, w, map.plotLeft, map.plotRight);
-      g.setAttribute("transform", `translate(${gx.toFixed(1)},${(map.plotBottom + 3).toFixed(1)})`);
+      // Sous les années de l'axe X (elles occupent les premiers pixels de la
+      // marge basse), dans l'air libre avant la règle des zones.
+      g.setAttribute("transform", `translate(${gx.toFixed(1)},${(map.plotBottom + 17).toFixed(1)})`);
     }
   },
 };

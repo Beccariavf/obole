@@ -33,6 +33,12 @@ export const C = {
   // « bonne » ni « mauvaise », elle se lit en gris/ardoise.
   neutralFill: "rgba(107,108,128,.08)",
   neutralBandFill: "rgba(95,96,116,.16)",
+  // lot 3 · équipe B2 — graphe héro allégé : voiles des zones σ bornés à
+  // l'enveloppe ±2σ, la zone du dernier cours étant seule allumée.
+  zoneGood: "rgba(45,75,255,.06)",
+  zoneBad: "rgba(200,30,69,.05)",
+  zoneGoodLit: "rgba(45,75,255,.14)",
+  zoneBadLit: "rgba(200,30,69,.12)",
   // Graphe « Prix et valorisation » (#34) : trois familles de couleurs
   // seulement. Bleu = cours et prix juste (C.accent), pêche = valorisation,
   // projection et éventail, teal = dividende (C.teal).
