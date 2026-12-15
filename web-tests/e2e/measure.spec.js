@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { C } from "../../src/obole/web/theme.js";
 
 // Règle de mesure du graphe héro (#35) : ce que les helpers purs
 // (`measure.test.js`) ne peuvent pas voir — le geste RÉEL (clic droit maintenu)
@@ -56,7 +57,7 @@ test("clic droit glissé : mesure A→B affichée en direct et conservée au rel
   expect(rows[0]).toMatch(/% · /);
   // Bleu ou rouge uniquement (charte) : jamais de vert.
   const stroke = await page.locator(".measure-overlay .mea-seg").getAttribute("stroke");
-  expect(["#2563EB", "#DC2626"]).toContain(stroke);
+  expect([C.accent, C.bad]).toContain(stroke);
 
   // Échap efface la mesure posée.
   await page.keyboard.press("Escape");

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { C } from "../../src/obole/web/theme.js";
 
 // Section Valorisation (#20) : calculatrice de prix juste pleine largeur.
 // On vérifie le rendu RÉEL — KPI, bascule Graphique/Matrice, heatmap, paramètres,
@@ -79,14 +80,14 @@ test("section Valorisation : KPI, graphique et bascule Matrice", async ({ page }
 
   // Bâton de l'année en cours : creux (fond blanc) exactement quand le survol
   // l'annonce — jamais l'inverse.
-  const bar = await page.evaluate(() => {
+  const bar = await page.evaluate((surface) => {
     const trace = document.querySelector("#val-chart").data.find((t) => t.type === "bar");
     if (!trace) return null;
     return {
-      white: trace.marker.color.filter((c) => c === "#FFFFFF").length,
+      white: trace.marker.color.filter((c) => c === surface).length,
       hollow: trace.customdata.filter(Boolean).length,
     };
-  });
+  }, C.surface);
   if (bar) expect(bar.white).toBe(bar.hollow);
 
   // Pied de carte : CAGR du cours, de la métrique et du dividende.
@@ -190,11 +191,11 @@ test("section Valorisation : courbes continues (jamais de barres)", async ({ pag
   const bnpa = page.locator(cardId(growth[0]));
   const bnpaStyle = await bnpa.evaluate((el) => ({ shape: el.data[0].line.shape, color: el.data[0].line.color }));
   expect(bnpaStyle.shape).toBe("spline");
-  expect(bnpaStyle.color).toBe("#2563EB");
+  expect(bnpaStyle.color).toBe(C.accent);
   // Points annuels discrets (cercles blancs bordés bleu) sur les courbes de croissance.
   const bnpaMarker = await bnpa.evaluate((el) => el.data[0].marker);
-  expect(bnpaMarker.color).toBe("#fff");
-  expect(bnpaMarker.line.color).toBe("#2563EB");
+  expect(bnpaMarker.color).toBe(C.surface);
+  expect(bnpaMarker.line.color).toBe(C.accent);
   // Les multiples (série quotidienne) restent nets, SANS marqueurs.
   const pe = page.locator(cardId(multiples[0]));
   const peStyle = await pe.evaluate((el) => el.data[0].line.shape);
@@ -208,13 +209,13 @@ test("section Valorisation : courbes continues (jamais de barres)", async ({ pag
     const t = el.data.find((tr) => tr.name === "Valorisation");
     return t ? { shape: t.line.shape, color: t.line.color, fill: t.fill ?? null } : null;
   });
-  expect(valo).toEqual({ shape: "hv", color: "#D97706", fill: null });
+  expect(valo).toEqual({ shape: "hv", color: C.valo, fill: null });
   // Le scénario central est ambre pointillé ; il relie le cours à l'horizon.
   const proj = await hero.evaluate((el) => {
     const t = el.data.find((tr) => tr.name === "Central");
     return t ? { color: t.line.color, dash: t.line.dash } : null;
   });
-  expect(proj).toEqual({ color: "#D97706", dash: "dot" });
+  expect(proj).toEqual({ color: C.valo, dash: "dot" });
   // Le prix juste est un rond creux POSÉ SUR aujourd'hui, pas une ligne dans le passé.
   const fair = await hero.evaluate((el) => {
     const t = el.data.find((tr) => tr.name === "Prix juste");
