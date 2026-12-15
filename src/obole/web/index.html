@@ -1045,7 +1045,7 @@
 
       <!-- Modale d'import CSV -->
       <div class="modal-overlay" x-show="showImportModal" @click.self="showImportModal = false">
-        <div class="modal">
+        <div class="modal modal-import">
           <div class="idx-head">
             <h3>Importer des données manuelles</h3>
             <div class="idx-head-actions">
@@ -1054,27 +1054,27 @@
           </div>
           <template x-if="!importPreview">
             <div>
-              <p style="font-size:13px;color:var(--text-soft);margin:8px 0 14px">
+              <p class="import-lead">
                 Sélectionne un fichier CSV <strong>ou colle son contenu</strong>. Le délimiteur (<code>,</code> <code>;</code> tabulation) et les nombres (virgule décimale, séparateurs de milliers, devise) sont détectés automatiquement — un export Excel FR ou un copier-coller de tableau passe tel quel. Le plus simple reste de partir du template.
               </p>
-              <input type="file" accept=".csv" @change="onFileSelect" style="margin-bottom:12px" />
+              <input class="import-file" type="file" accept=".csv" @change="onFileSelect" />
               <textarea class="import-paste" x-model="importPasteText" rows="5"
-                placeholder="…ou colle ici le contenu CSV (délimiteur détecté : ; , tabulation)" style="margin-bottom:12px"></textarea>
-              <div x-show="importError" class="import-error" x-text="importError" style="margin-bottom:12px"></div>
+                placeholder="…ou colle ici le contenu CSV (délimiteur détecté : ; , tabulation)"></textarea>
+              <div x-show="importError" class="import-error" x-text="importError"></div>
               <div class="modal-actions">
-                <button class="btn small ghost" @click="showImportModal = false">Annuler</button>
-                <button class="btn small" @click="onPastePreview()">Analyser le texte collé</button>
+                <button type="button" class="btn small ghost" @click="showImportModal = false">Annuler</button>
+                <button type="button" class="btn small" @click="onPastePreview()">Analyser le texte collé</button>
               </div>
             </div>
           </template>
           <template x-if="importPreview">
             <div>
-              <p style="font-size:13px;color:var(--text-soft);margin:8px 0 14px">
+              <p class="import-lead">
                 <span x-text="importPreview.years.length + ' année(s) · ' + importPreview.entries.length + ' valeur(s)'"></span>
                 <span class="chip warn" x-show="importPreview.overrideCount" x-text="importPreview.overrideCount + ' écrasement(s)'"></span>
                 <span class="chip warn" x-show="importPreview.rejected.length" x-text="importPreview.rejected.length + ' rejet(s)'"></span>
               </p>
-              <p style="font-size:12px;color:var(--text-soft);margin:-6px 0 10px"
+              <p class="import-note"
                  x-show="importPreview.unknownColumns.length || importPreview.derivedColumns.length">
                 <span x-show="importPreview.derivedColumns.length"
                   x-text="'Ratios calculés ignorés : ' + importPreview.derivedColumns.join(', ')"></span>
@@ -1090,14 +1090,14 @@
                         <td x-text="row.year"></td>
                         <td x-text="row.metric"></td>
                         <td x-text="fmt(row.value)"></td>
-                        <td><span x-text="row.override ? 'écrasement' : 'ajout'" style="font-size:12px;color:var(--text-soft)"></span></td>
+                        <td><span class="import-action" x-text="row.override ? 'écrasement' : 'ajout'"></span></td>
                       </tr>
                     </template>
                   </tbody>
                 </table>
               </div>
-              <div class="import-table-wrap" x-show="importPreview.rejected.length" style="margin-top:10px">
-                <p style="font-size:12px;color:var(--text-soft);margin:0 0 6px">
+              <div class="import-table-wrap import-table-wrap-rejected" x-show="importPreview.rejected.length">
+                <p class="import-note">
                   Valeurs écartées (elles ne seront PAS importées)<span
                     x-show="importPreview.rejectedTotal > importPreview.rejected.length"
                     x-text="' — ' + importPreview.rejected.length + ' sur ' + importPreview.rejectedTotal + ' affichées'"></span> :
@@ -1117,8 +1117,8 @@
                 </table>
               </div>
               <div class="modal-actions">
-                <button class="btn small ghost" @click="cancelImport()">Annuler</button>
-                <button class="btn small" @click="confirmImport()" :disabled="importing || !importPreview.entries.length">Confirmer l'import</button>
+                <button type="button" class="btn small ghost" @click="cancelImport()">Annuler</button>
+                <button type="button" class="btn small" @click="confirmImport()" :disabled="importing || !importPreview.entries.length">Confirmer l'import</button>
               </div>
             </div>
           </template>
@@ -1552,22 +1552,22 @@
                   title="Recalculer les stats de tous les indices">Tout rafraîchir</button>
         </div>
       </div>
-      <p class="idx-hint">Crée tes propres indices (paniers d'actions equal-weight, dividendes réinvestis) et analyse-les comme un ETF : droite de régression, rendement, écart-type, position σ.</p>
+      <p class="idx-hint idx-lead">Crée tes propres indices (paniers d'actions equal-weight, dividendes réinvestis) et analyse-les comme un ETF : droite de régression, rendement, écart-type, position σ.</p>
       <p class="idx-hint" x-show="summariesLoading" style="color:var(--accent)">Calcul des indicateurs en cours…</p>
       <p class="idx-hint" x-show="summaryError" style="color:var(--bad)" x-text="summaryError"></p>
 
       <!-- Liste des catégories : stats « coup d'œil » par indice -->
       <div class="idx-list" x-show="indicesData.length">
         <template x-for="cat in indicesData" :key="cat.id">
-          <div class="idx-cat">
+          <div class="idx-cat idx-cat-card">
             <div class="idx-cat-head">
-              <b x-text="cat.name"></b>
+              <h2 class="idx-cat-name" x-text="cat.name"></h2>
               <span class="idx-cat-count" x-text="cat.indices.length + ' indice(s)'"></span>
-              <button class="btn small ghost" @click="refreshIndicesSummary(cat.id)" :disabled="summariesLoading"
+              <button type="button" class="btn small ghost" @click="refreshIndicesSummary(cat.id)" :disabled="summariesLoading"
                       title="Recalculer les stats de cette catégorie">↻</button>
-              <button class="btn small ghost" @click="deleteCategory(cat)">Supprimer</button>
+              <button type="button" class="btn small ghost" @click="deleteCategory(cat)">Supprimer</button>
             </div>
-            <table class="cell-table">
+            <table class="cell-table idx-table">
               <thead>
                 <tr>
                   <th>Indice</th>
@@ -1580,41 +1580,54 @@
               <tbody>
                 <template x-for="ix in cat.indices" :key="ix.id">
                   <tr>
-                    <td>
+                    <td class="idx-cell-name">
                       <span class="idx-name" @click="openIndex(ix)" x-text="ix.name"></span>
                       <span class="idx-tickers" x-text="ix.tickers.join(', ')"></span>
                       <span class="chip warn idx-err" x-show="sumError(ix)" :title="sumError(ix)" x-text="'⚠'"></span>
                     </td>
-                    <td>
+                    <td class="idx-cell-stat">
                       <template x-if="statSv(ix, 'distance_sigma')">
-                        <div class="cell">
-                          <span class="cell-val" x-text="statDisplay(ix, 'distance_sigma')"></span>
-                          <span class="cell-label" :class="'cell-label ' + polarity(statSv(ix, 'distance_sigma').good)"
-                                x-text="statSv(ix, 'distance_sigma').label || ''"></span>
+                        <div class="idx-stat-stack">
+                          <span class="idx-stat-pill"
+                                :class="polarity(statSv(ix, 'distance_sigma').good)"
+                                x-text="statDisplay(ix, 'distance_sigma')"></span>
+                          <span class="idx-stat-label" x-text="statSv(ix, 'distance_sigma').label || ''"></span>
                         </div>
                       </template>
                       <span class="cell-val muted" x-show="!statSv(ix, 'distance_sigma')" x-text="sumError(ix) ? '—' : '…'"></span>
                     </td>
-                    <td>
+                    <td class="idx-cell-stat">
                       <template x-if="statSv(ix, 'pente')">
-                        <div class="cell">
-                          <span class="cell-val" x-text="statDisplay(ix, 'pente')"></span>
-                          <span class="cell-label" :class="'cell-label ' + polarity(statSv(ix, 'pente').good)"
+                        <div class="idx-stat-stack">
+                          <span class="idx-stat-value" x-text="statDisplay(ix, 'pente')"></span>
+                          <span class="idx-stat-label"
+                                :class="'idx-stat-label ' + polarity(statSv(ix, 'pente').good)"
                                 x-text="statSv(ix, 'pente').label || ''"></span>
                         </div>
                       </template>
                       <span class="cell-val muted" x-show="!statSv(ix, 'pente')" x-text="sumError(ix) ? '—' : '…'"></span>
                     </td>
-                    <td>
+                    <td class="idx-cell-stat">
                       <template x-if="statSv(ix, 'trend')">
-                        <span class="cell-label" :class="'cell-label ' + polarity(statSv(ix, 'trend').good)"
+                        <span class="idx-trend-pill"
+                              :class="polarity(statSv(ix, 'trend').good)"
                               x-text="statSv(ix, 'trend').label || '—'"></span>
                       </template>
                       <span class="cell-val muted" x-show="!statSv(ix, 'trend')" x-text="sumError(ix) ? '—' : '…'"></span>
                     </td>
                     <td class="idx-actions">
-                      <button class="btn small ghost" @click="startEdit(ix, cat)" title="Modifier">✎</button>
-                      <button class="btn small ghost" @click="deleteIndex(ix)" title="Supprimer">🗑</button>
+                      <button type="button" class="idx-icon-btn" @click="startEdit(ix, cat)" title="Modifier" aria-label="Modifier">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>
+                        </svg>
+                      </button>
+                      <button type="button" class="idx-icon-btn idx-icon-danger" @click="deleteIndex(ix)" title="Supprimer" aria-label="Supprimer">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/>
+                        </svg>
+                      </button>
                     </td>
                   </tr>
                 </template>
@@ -1626,7 +1639,8 @@
       <div class="idx-hint" x-show="!indicesData.length">Aucun indice pour l'instant. Crée ta première catégorie et ton premier indice ci-dessous.</div>
 
       <!-- Formulaire de création / édition -->
-      <div class="idx-form">
+      <div class="idx-form idx-form-card">
+        <h2 class="idx-form-title" x-text="edt.id ? 'Modifier l’indice' : 'Créer un indice'"></h2>
         <div class="idx-form-row">
           <label>Nom de l'indice</label>
           <input class="search-input" type="text" x-model="edt.name" placeholder="Ex. CAC Tech" />
@@ -1685,6 +1699,31 @@
           <button class="btn small" @click="searchScreener()" :disabled="screenerLoading"
                   title="Lancer le scan avec les filtres">Rechercher</button>
         </div>
+      </div>
+
+      <!-- Accueil du screener (aucun scan lancé) : méthode + presets cliquables. -->
+      <div class="screen-home" x-show="!screenerRows.length && !screenerLoading && !screenerSearched">
+        <span class="screen-step">Screener</span>
+        <h2 class="screen-home-title">La droite d'Obole, appliquée à l'univers français</h2>
+        <p class="screen-home-lead">
+          Obole régresse <code>ln(cours)</code> sur le temps pour situer chaque action
+          sous sa tendance de long terme. Le screener croise cette <b>décote</b> avec la
+          <b>tendance</b>, la <b>rentabilité</b> et la <b>valorisation</b>.
+        </p>
+        <div class="screen-presets">
+          <template x-for="p in screenerPresets()" :key="p.id">
+            <button class="screen-preset" @click="applyScreenerPreset(p)">
+              <b x-text="p.label"></b>
+              <small x-text="p.desc"></small>
+            </button>
+          </template>
+        </div>
+        <button class="btn screen-home-cta" @click="searchScreener()" :disabled="screenerLoading">
+          Scanner l'univers FR
+        </button>
+        <p class="idx-hint screen-home-fallback" x-show="!screenerPresets().length">
+          Règle tes filtres puis « Rechercher » pour scanner l'univers.
+        </p>
       </div>
 
       <!-- Récapitulatif des filtres actifs (visible quand le panneau est replié). -->
@@ -1816,11 +1855,13 @@
             <template x-for="r in screenerRows" :key="r.ticker">
               <tr @click="selectRow(r.ticker)" :class="{ 'row-error': r.error }">
                 <td class="cell-val screen-col-anchor">
-                  <span class="screen-ticker" x-text="r.ticker"></span>
                   <span class="screen-name" x-text="r.name || '—'"></span>
+                  <span class="screen-ticker" x-text="r.ticker"></span>
                 </td>
                 <td class="cell-val" x-text="_cellDisplay(r, 'market_cap')"></td>
-                <td class="cell-val" :class="_cellPolarity(r, 'z')" x-text="_cellDisplay(r, 'z')"></td>
+                <td class="cell-val cell-sigma">
+                  <span class="sigma-pill" :class="_cellPolarity(r, 'z')" x-text="_cellDisplay(r, 'z')"></span>
+                </td>
                 <td class="cell-val" :class="_cellPolarity(r, 'pente_pct')" x-text="_cellDisplay(r, 'pente_pct')"></td>
                 <td class="cell-val" :class="_cellPolarity(r, 'ecart_type_pct')" x-text="_cellDisplay(r, 'ecart_type_pct')"></td>
                 <td class="cell-val" :class="_cellPolarity(r, 'pot_5y_pct')" x-text="_cellDisplay(r, 'pot_5y_pct')"></td>
@@ -1844,30 +1885,7 @@
         <p class="idx-hint screen-table-foot" x-text="screenerRows.length + ' valeur(s) sur ' + (screenerSource ? 'source ' + screenerSource : '')"></p>
       </div>
 
-      <!-- Accueil du screener (aucun scan lancé) : méthode + presets cliquables. -->
-      <div class="screen-home" x-show="!screenerRows.length && !screenerLoading && !screenerSearched">
-        <h4>La droite d'Obole, appliquée à l'univers français</h4>
-        <p class="screen-home-lead">
-          Obole régresse <code>ln(cours)</code> sur le temps pour situer chaque action
-          sous sa tendance de long terme. Le screener croise cette <b>décote</b> avec la
-          <b>tendance</b>, la <b>rentabilité</b> et la <b>valorisation</b>.
-        </p>
-        <div class="screen-presets">
-          <template x-for="p in screenerPresets()" :key="p.id">
-            <button class="screen-preset" @click="applyScreenerPreset(p)">
-              <b x-text="p.label"></b>
-              <small x-text="p.desc"></small>
-            </button>
-          </template>
-        </div>
-        <button class="btn screen-home-cta" @click="searchScreener()" :disabled="screenerLoading">
-          Scanner l'univers FR
-        </button>
-        <p class="idx-hint" x-show="!screenerPresets().length" style="color:var(--text-soft)">
-          Règle tes filtres puis « Rechercher » pour scanner l'univers.
-        </p>
-      </div>
-      <div class="idx-hint" x-show="!screenerRows.length && !screenerLoading && screenerSearched">
+      <div class="idx-hint screen-home-fallback" x-show="!screenerRows.length && !screenerLoading && screenerSearched">
         Aucun résultat pour ces critères.
       </div>
   </section>
@@ -1877,8 +1895,8 @@
         <h3>Paramètres</h3>
       </div>
 
-      <section class="idx-cat" x-show="hasGroup('technique')">
-        <div class="idx-cat-head"><b>Mesure technique</b></div>
+      <section class="idx-cat settings-card" x-show="hasGroup('technique')">
+        <h2 class="settings-card-title">Mesure technique</h2>
         <p class="idx-hint">Moyennes mobiles utilisées dans les graphiques et pour la tendance boursière (Haussière si MM courte &gt; MM longue).</p>
         <!-- Généré dynamiquement depuis settingDefs (extensible : ajouter un
              réglage dans config.SETTING_DEFS suffit, plus de HTML à éditer). -->
@@ -1895,8 +1913,8 @@
       <!-- Conviction (#27) : les deux seuils de l'indice 0-100. Les défauts et
            les bornes viennent de config.SETTING_DEFS via /api/settings : aucun
            seuil littéral ici. -->
-      <section class="idx-cat" x-show="hasGroup('conviction')" style="margin-top: 12px">
-        <div class="idx-cat-head"><b>Conviction</b></div>
+      <section class="idx-cat settings-card" x-show="hasGroup('conviction')">
+        <h2 class="settings-card-title">Conviction</h2>
         <p class="idx-hint">
           Seuils de l'indice de conviction (0-100, 50 = neutre) lus à l'ouverture du jeu.
           57/43 sont les milieux des ancres 1600/1500/1400 ; le Tier 1 doit rester
@@ -1918,16 +1936,16 @@
       <div class="settings-actions">
         <p class="idx-hint" x-show="settingsError" style="color:var(--bad)" x-text="settingsError"></p>
         <div class="idx-head-actions">
-          <button class="btn small" @click="saveSettings()" :disabled="settingsSaving">
+          <button type="button" class="btn" @click="saveSettings()" :disabled="settingsSaving">
             <span x-text="settingsSaving ? 'Enregistrement…' : 'Enregistrer'"></span>
           </button>
-          <button class="btn small ghost" @click="resetSettings()">Rétablir les défauts</button>
+          <button type="button" class="btn ghost" @click="resetSettings()">Rétablir les défauts</button>
         </div>
       </div>
 
       <!-- Données : sauvegarde / restauration + purge du cache technique -->
-      <section class="idx-cat" style="margin-top: 12px">
-        <div class="idx-cat-head"><b>Données</b></div>
+      <section class="idx-cat settings-card">
+        <h2 class="settings-card-title">Données</h2>
         <p class="idx-hint">
           Sauvegarde dans un fichier JSON lisible vos données saisies : comptes manuels,
           catégories et indices personnalisés, événements, thèses, points de contrôle et réglages.
@@ -1935,12 +1953,12 @@
           ne sont pas concernés, mais les comptes et paniers recalculés à partir d'elles le sont
           (ils seront rechargés au prochain affichage).
         </p>
-        <p class="idx-hint">
+        <p class="idx-hint settings-warn">
           <b>Images des thèses non incluses</b> : elles vivent dans <code>thesis_assets/</code>,
           à copier séparément en même temps que <code>cache.sqlite</code> (une archive restaurée
           laisserait leurs liens morts).
         </p>
-        <div class="idx-head-actions">
+        <div class="idx-head-actions settings-data-actions">
           <button class="btn small" @click="downloadBackup()" :disabled="backupBusy">
             <span x-text="backupBusy ? 'En cours…' : 'Sauvegarder'"></span>
           </button>
@@ -2218,7 +2236,7 @@
         <template x-for="group in calendarGroups()" :key="group.date">
           <section class="cal-day" :class="{ 'cal-day-past': group.past }">
             <h4 class="cal-day-title">
-              <span x-text="calendarDateLabel(group.date)"></span>
+              <span class="cal-day-date" x-text="calendarDateLabel(group.date)"></span>
               <span class="cal-past-mark" x-show="group.past">passé</span>
             </h4>
             <ul class="cal-events">
@@ -2227,11 +2245,13 @@
                   <button type="button" class="cal-event" :class="'cal-kind-' + ev.kind"
                           @click="openCalendarEvent(ev)" :title="calendarEventTitle(ev)">
                     <span class="cal-kind" x-text="calendarKindLabel(ev.kind)"></span>
-                    <span class="cal-ticker" x-text="ev.ticker"></span>
-                    <span class="cal-name" x-text="ev.name || ''"></span>
+                    <span class="cal-main">
+                      <span class="cal-ticker" x-text="ev.ticker"></span>
+                      <span class="cal-name" x-text="ev.name || ''"></span>
+                      <span class="cal-lists" x-text="calendarListsLabel(ev)"></span>
+                    </span>
                     <span class="cal-amount" x-show="ev.amount_per_share != null"
                           x-text="calendarAmountLabel(ev)"></span>
-                    <span class="cal-lists" x-text="calendarListsLabel(ev)"></span>
                   </button>
                 </li>
               </template>
@@ -3465,17 +3485,17 @@
   </div>
   <!-- Modale Événements : annotations datées du graphe (ajout / édition / suppression) -->
   <div class="modal-overlay" x-show="eventsOpen" @click.self="closeEvents()">
-    <div class="modal">
+    <div class="modal modal-events">
       <div class="idx-head">
         <h3>Événements</h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost modal-close" @click="closeEvents()" aria-label="Fermer">✕</button>
+          <button type="button" class="btn small ghost modal-close" @click="closeEvents()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <p class="idx-hint">Annote des dates importantes : elles apparaissent comme des repères verticaux sur le graphe (dans la période affichée uniquement).</p>
 
       <!-- Formulaire : ajout (id null) ou édition (id renseigné) -->
-      <div class="idx-form">
+      <div class="idx-form event-form">
         <div class="event-form-row">
           <div class="event-form-field">
             <label>Date</label>
@@ -3494,8 +3514,8 @@
         </div>
         <p class="idx-hint" x-show="eventError" style="color:var(--bad)" x-text="eventError"></p>
         <div class="modal-actions">
-          <button class="btn small ghost" x-show="eventForm.id != null" @click="resetEventForm()">Annuler l'édition</button>
-          <button class="btn small" @click="saveEvent()" :disabled="eventSaving"
+          <button type="button" class="btn small ghost" x-show="eventForm.id != null" @click="resetEventForm()">Annuler l'édition</button>
+          <button type="button" class="btn small" @click="saveEvent()" :disabled="eventSaving"
                   x-text="eventForm.id != null ? 'Enregistrer' : '＋ Ajouter l’événement'"></button>
         </div>
       </div>
@@ -3510,13 +3530,23 @@
               <span class="event-desc" x-show="ev.description" x-text="ev.description" :title="ev.description"></span>
             </div>
             <div class="idx-actions">
-              <button class="btn small ghost" @click="startEditEvent(ev)" title="Modifier">✎</button>
-              <button class="btn small ghost" @click="deleteEvent(ev)" title="Supprimer">🗑</button>
+              <button type="button" class="idx-icon-btn" @click="startEditEvent(ev)" title="Modifier" aria-label="Modifier">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>
+                </svg>
+              </button>
+              <button type="button" class="idx-icon-btn idx-icon-danger" @click="deleteEvent(ev)" title="Supprimer" aria-label="Supprimer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/>
+                </svg>
+              </button>
             </div>
           </div>
         </template>
       </div>
-      <div class="idx-hint" x-show="!events().length" style="color:var(--text-soft)">
+      <div class="idx-hint" x-show="!events().length">
         Aucun événement pour l'instant. Ajoute ta première date importante ci-dessus.
       </div>
     </div>
