@@ -82,7 +82,9 @@ export const chartsMixin = {
 
   // Affichage pourcentage d'un ScoredValue (aucun calcul : simple formatage).
   pctDisplay(sv) {
-    return sv?.value == null ? "—" : sv.value + " %";
+    // Affichage au format français (virgule décimale) : la valeur reste celle
+    // du serveur / de computeLive, seul son rendu change.
+    return sv?.value == null ? "—" : this.fmt(sv.value) + " %";
   },
 
   // Phrase du bandeau verdict : construite sans calcul nouveau, à partir du
@@ -402,7 +404,7 @@ export const chartsMixin = {
 
   kpiList() {
     const i = this.data.indicators;
-    const pct = (sv) => sv.value == null ? "—" : sv.value + " %";
+    const pct = (sv) => sv.value == null ? "—" : this.fmt(sv.value) + " %";
     // Le Potentiel 5 ans et la Performance passée vivent dans les blocs pleins
     // du verdict ; le Potentiel 10 ans n'y remonte que si le Prix juste manque.
     const hasFair = typeof this.summaryHasFairPrice === "function" && this.summaryHasFairPrice();
@@ -420,9 +422,9 @@ export const chartsMixin = {
       const beta = this.ind("beta");
       list.push(
         { key: "corr", title: "Corrélation (A ~ B)", sv: corr,
-          display: corr.value == null ? "—" : corr.value },
+          display: corr.value == null ? "—" : this.fmt(corr.value) },
         { key: "beta", title: "Bêta (A ~ B)", sv: beta,
-          display: beta.value == null ? "—" : beta.value },
+          display: beta.value == null ? "—" : this.fmt(beta.value) },
       );
     } else {
       list.push(
