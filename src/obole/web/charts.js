@@ -7,10 +7,16 @@ import {
 } from "./thresholds.js";
 import { slug } from "./util.js";
 import { CURSOR_MARGIN_R } from "./cursor.js";
-import { heroZones as buildHeroZones, zoneIndex, zoneFill } from "./hero-zones.js";
+import { zoneIndex, zoneFill } from "./hero-zones.js";
 
 // Enveloppe d'affichage des voiles σ du graphe héro (±2σ).
 const HERO_ENVELOPE_SIGMA = 2;
+
+// Colonne de lecture du Résumé (suite #48) : préférence d'affichage locale et
+// arrivée au défilement (seuils d'INTERFACE, aucun seuil métier).
+const KPI_LAYOUT_KEY = "obole.resume.kpiLayout";
+const HERO_REVEAL_SCROLL_PX = 16;
+const HERO_REVEAL_DELAY_MS = 1200;
 
 // Types de cartes SANS graphe (bandeaux de chiffres : CAGR, KPI dividende).
 // SOURCE UNIQUE côté front : consommée par `chartsMixin.isChartCard` ET par
@@ -87,8 +93,9 @@ export const chartsMixin = {
     return sv?.value == null ? "—" : this.fmt(sv.value) + " %";
   },
 
-  // Phrase du bandeau verdict : construite sans calcul nouveau, à partir du
-  // signe de la valeur live et de la polarité serveur (neutre = sur la droite).
+  // Phrase de lecture de la distance à la droite : construite sans calcul
+  // nouveau, à partir du signe de la valeur live et de la polarité serveur
+  // (neutre = sur la droite). Elle vit dans le « i » de la carte Distance.
   verdictPhrase() {
     const sv = this.ind("distance_sigma");
     if (!sv || sv.value == null) return "Position indisponible.";
@@ -96,36 +103,6 @@ export const chartsMixin = {
     return sv.value < 0
       ? "Le cours est sous sa tendance de fond."
       : "Le cours est au-dessus de sa tendance de fond.";
-  },
-
-  // Zones σ affichées par la règle des zones : libellés/bornes serveur,
-  // polarité lue via `scored`, zone courante via `zoneIndex` (données live).
-  heroZoneList() {
-    const labels = LABELS.distance;
-    const zones = buildHeroZones(labels);
-    const current = zoneIndex(this.ind("distance_sigma")?.value, labels);
-    const rows = zones.map((zone, i) => {
-      const good = zone.probe == null ? null : scored(zone.probe, "distance", 2).good;
-      const bound = this._zoneBoundLabel(zone);
-      return { ...zone, good, current: i === current, bound };
-    });
-    // Sens de lecture naturel de la règle horizontale : du plus décoté (gauche)
-    // au plus cher (droite).
-    return rows.reverse();
-  },
-
-  // Borne σ lisible d'une zone (signe moins typographique, virgule française).
-  _zoneBoundLabel(zone) {
-    const f = (v) => {
-      if (v == null) return "";
-      const abs = Math.abs(v).toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
-      const sign = v > 0 ? "+" : v < 0 ? "\u2212" : "";
-      return sign + abs + "σ";
-    };
-    if (zone.lower == null && zone.upper != null) return "< " + f(zone.upper);
-    if (zone.upper == null && zone.lower != null) return "≥ " + f(zone.lower);
-    if (zone.lower != null && zone.upper != null) return f(zone.lower) + " → " + f(zone.upper);
-    return "";
   },
 
   // Nombre d'années de la fenêtre fixe (mode figé) selon le type d'entreprise.
@@ -402,17 +379,12 @@ export const chartsMixin = {
 
   // --- KPI ---
 
+  // Liste blanche compacte de la colonne de lecture : seule la tendance (ou
+  // corrélation + bêta pour un ratio) reste ici — le Prix juste est rendu à
+  // part pour garder sa note, les quatre grands chiffres vivent dans les cartes.
   kpiList() {
     const i = this.data.indicators;
-    const pct = (sv) => sv.value == null ? "—" : this.fmt(sv.value) + " %";
-    // Le Potentiel 5 ans et la Performance passée vivent dans les blocs pleins
-    // du verdict ; le Potentiel 10 ans n'y remonte que si le Prix juste manque.
-    const hasFair = typeof this.summaryHasFairPrice === "function" && this.summaryHasFairPrice();
     const list = [];
-    if (hasFair) {
-      list.push({ key: "p10", title: "Potentiel / an (10 ans)", sv: this.ind("potential_10y"), display: pct(this.ind("potential_10y")) });
-    }
-    list.push({ key: "vol", title: "Écart-type (volatilité)", sv: this.ind("ecart_type"), display: pct(this.ind("ecart_type")) });
     // Un ratio n'a pas de comptes : il expose à la place le β (A~B) et la
     // corrélation, recalculés live. Actions et indices partagent la tendance MM
     // (série synthétique pour un indice).
@@ -427,11 +399,135 @@ export const chartsMixin = {
           display: beta.value == null ? "—" : this.fmt(beta.value) },
       );
     } else {
+      const trend = this.ind("trend") || i.trend;
       list.push(
-        { key: "trend", title: "Tendance boursière", sv: i.trend, display: i.trend.label || "—" },
+        { key: "trend", title: "Tendance boursière", sv: trend, display: trend?.label || "—" },
       );
     }
     return list;
+  },
+
+  // --- Colonne de lecture du Résumé (suite #48) --------------------------
+
+  // Préférence d'affichage de la colonne (localStorage, aucune route) :
+  // "side" (à droite du graphe, défaut) ou "below" (sous le graphe).
+  loadKpiLayoutPreference() {
+    try {
+      const v = typeof window !== "undefined" && window.localStorage
+        ? window.localStorage.getItem(KPI_LAYOUT_KEY)
+        : null;
+      if (v === "side" || v === "below") this.kpiLayout = v;
+      else this.kpiLayout = "side";
+    } catch {
+      this.kpiLayout = "side";
+    }
+  },
+
+  setKpiLayout(layout) {
+    if (layout !== "side" && layout !== "below") return;
+    if (this.kpiLayout === layout) return;
+    this.kpiLayout = layout;
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem(KPI_LAYOUT_KEY, layout);
+      }
+    } catch { /* stockage indisponible (navigation privée) : préférence non persistée */ }
+    const run = () => this.resizeHeroChartAfterLayout();
+    if (typeof this.$nextTick === "function") this.$nextTick(run);
+    else run();
+  },
+
+  // Le passage d'une colonne à l'autre change la largeur du graphe : Plotly
+  // doit être redimensionné explicitement (responsive n'écoute que window.resize).
+  resizeHeroChartAfterLayout() {
+    if (typeof document === "undefined") return;
+    const run = () => {
+      const node = document.getElementById("chart");
+      if (!node) return;
+      const trace = typeof window !== "undefined" ? window.Plotly : null;
+      if (trace && trace.Plots && typeof trace.Plots.resize === "function"
+          && node.classList.contains("js-plotly-plot")) {
+        try {
+          Promise.resolve(trace.Plots.resize(node))
+            .then(() => {
+              if (typeof this._setupCursor === "function") this._setupCursor();
+            })
+            .catch(() => { /* tracé purgé entre-temps */ });
+        } catch { /* tracé purgé entre-temps */ }
+      } else if (typeof this.scheduleRedraw === "function") {
+        this.scheduleRedraw();
+      }
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+    else run();
+  },
+
+  // Une seule explication ouverte à la fois dans la colonne de lecture.
+  toggleHeroInfo(id) {
+    this.heroInfo = this.heroInfo === id ? null : id;
+  },
+
+  // Textes des « i » : la performance suit le réglage des dividendes.
+  heroPerfInfo() {
+    // En régression non synchronisée, les dividendes sont inclus d'office
+    // (règle Obole) même si la case est grisée : le texte suit la série lue.
+    const divs = !this.syncRegression || this.withDividends;
+    return "La pente de la droite mauve sur la période : le rythme de fond du cours"
+      + (divs ? ", dividendes réinvestis." : ", hors dividendes.");
+  },
+
+  // Arrivée au défilement : une seule fois par fiche chargée. Les cartes sont
+  // masquées puis révélées dès 16 px de défilement OU 1,2 s après le rendu du
+  // graphe ; `prefers-reduced-motion` les affiche tout de suite. Rejouée au
+  // changement de fiche (nouvel objet `data`), jamais au changement de période.
+  maybeResetHeroReadReveal() {
+    if (this._heroRevealData === this.data) return;
+    this._heroRevealData = this.data;
+    this.resetHeroReadReveal();
+  },
+
+  resetHeroReadReveal() {
+    this.kpiRevealed = false;
+    this.heroInfo = null;
+    this._clearHeroReveal();
+    if (typeof window === "undefined") return;
+    const media = typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+    if (media && media.matches) {
+      this.kpiRevealed = true;
+      return;
+    }
+    const onScroll = () => {
+      const y = window.scrollY ?? window.pageYOffset
+        ?? document.documentElement?.scrollTop ?? 0;
+      if (y >= HERO_REVEAL_SCROLL_PX) this.revealHeroRead();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    this._heroRevealScroll = onScroll;
+    onScroll();
+  },
+
+  // Appelé après le rendu Plotly : garantit que la colonne n'est jamais vide.
+  armHeroReadReveal() {
+    if (this.kpiRevealed) return;
+    if (this._heroRevealTimer) clearTimeout(this._heroRevealTimer);
+    this._heroRevealTimer = setTimeout(() => this.revealHeroRead(), HERO_REVEAL_DELAY_MS);
+  },
+
+  revealHeroRead() {
+    this.kpiRevealed = true;
+    this._clearHeroReveal();
+  },
+
+  _clearHeroReveal() {
+    if (this._heroRevealTimer) {
+      clearTimeout(this._heroRevealTimer);
+      this._heroRevealTimer = null;
+    }
+    if (this._heroRevealScroll && typeof window !== "undefined") {
+      window.removeEventListener("scroll", this._heroRevealScroll);
+      this._heroRevealScroll = null;
+    }
   },
 
   // --- Graphe héro : cours + droite + bandes + MM (recalcul client) -------
@@ -518,13 +614,12 @@ export const chartsMixin = {
     // littéral). Les remplissages sont bornés à l'enveloppe −2σ … +2σ : chaque
     // zone serveur reçoit un voile léger selon sa polarité, la zone du dernier
     // cours (computeLive) est allumée ; les zones hors enveloppe ne sont pas
-    // remplies (la règle des zones et la pastille du curseur portent le signal).
+    // remplies (la pastille du curseur et la carte Distance portent le signal).
     const labels = LABELS.distance;
-    const zones = buildHeroZones(labels);
     const zActive = this.ind("distance_sigma")?.value;
     const activeZone = zoneIndex(zActive, labels);
-    // Hors enveloppe ±2σ, aucune zone n'est allumée : la règle des zones et
-    // la pastille du curseur portent le signal.
+    // Hors enveloppe ±2σ, aucune zone n'est allumée : la pastille du curseur
+    // et la carte Distance portent le signal.
     const activeLit = activeZone >= 0 && zActive != null
       && zActive >= -HERO_ENVELOPE_SIGMA && zActive <= HERO_ENVELOPE_SIGMA;
     const boundCurves = new Map();
@@ -548,21 +643,26 @@ export const chartsMixin = {
     ];
     const normalBands = [];
     let activeBand = [];
-    zones.forEach((zone, i) => {
-      const good = zone.probe == null ? null : scored(zone.probe, "distance", 2).good;
-      const zLo = Math.max(zone.lower == null ? -Infinity : zone.lower, -HERO_ENVELOPE_SIGMA);
-      const zHi = Math.min(zone.upper == null ? Infinity : zone.upper, HERO_ENVELOPE_SIGMA);
-      if (!(zLo < zHi)) return;
+    // Zones découpées depuis les seuils serveur, de la plus chère (haut) à la
+    // plus décotée (bas) : même ordre que `zoneIndex` (index d'affichage).
+    for (let li = labels.length - 1, displayIndex = 0; li >= 0; li--, displayIndex++) {
+      const [upper] = labels[li];
+      const lower = li === 0 ? null : labels[li - 1][0];
+      const probe = lower != null ? lower : upper;
+      const good = probe == null ? null : scored(probe, "distance", 2).good;
+      const zLo = Math.max(lower == null ? -Infinity : lower, -HERO_ENVELOPE_SIGMA);
+      const zHi = Math.min(upper == null ? Infinity : upper, HERO_ENVELOPE_SIGMA);
+      if (!(zLo < zHi)) continue;
       const yLow = bandCurve(zLo);
       const yHigh = bandCurve(zHi);
-      if (!yLow || !yHigh) return;
-      const isActive = activeLit && i === activeZone;
+      if (!yLow || !yHigh) continue;
+      const isActive = activeLit && displayIndex === activeZone;
       const fill = zoneFill(good, isActive, C);
-      if (!fill) return;
+      if (!fill) continue;
       const pair = zoneBand(yLow, yHigh, fill);
       if (isActive) activeBand = pair;
       else normalBands.push(...pair);
-    });
+    }
     // Hiérarchie des traits : droite d'Obole (tracée à part, pleine 2 px),
     // bornes ±1σ pointillées 35 %, bornes ±2σ pointillées 25 %.
     const zoneLine = (y, opacity) => ({
@@ -701,6 +801,8 @@ export const chartsMixin = {
       // la mise en page ne soit posée, puis sa largeur change SANS `window.resize`
       // — et `responsive: true` n'écoute que ce dernier. On observe donc le nœud.
       this._heroObserve(document.getElementById("chart"));
+      // Colonne de lecture : minuteur de secours de 1,2 s après le rendu.
+      if (typeof this.armHeroReadReveal === "function") this.armHeroReadReveal();
     });
   },
 

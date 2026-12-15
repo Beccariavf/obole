@@ -1421,6 +1421,7 @@ COLOR_GOOD = "#2D4BFF"  # signal positif (bleu)
 COLOR_GOOD_BG = "#E9EDFF"
 COLOR_BAD = "#C81E45"  # signal négatif (framboise)
 COLOR_BAD_BG = "#F8E0E6"
+COLOR_MAUVE_SOFT = "#F4E9F8"  # fond mauve clair (Écart-type du Résumé, suite #48)
 COLOR_NEUTRAL = "#5F6074"
 COLOR_TEXT = "#55566E"  # encre des libellés de graphes (miroir C.text / --text-soft)
 COLOR_INK = "#1A1A2E"  # encre principale (miroir --text)

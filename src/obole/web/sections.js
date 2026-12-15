@@ -267,6 +267,9 @@ export const sectionsMixin = {
     this._lastRef = ref;
     this._pendingSection = null;
     this.writeHash();
+    // Colonne de lecture du Résumé : révélation rejouée pour une nouvelle fiche
+    // (nouvel objet `data`), jamais pour un changement de période.
+    if (typeof this.maybeResetHeroReadReveal === "function") this.maybeResetHeroReadReveal();
     this.scheduleRedraw();
     // La thèse est chargée à la demande, une fois la section connue (#21) : les
     // fiches sans thèse n'entraînent aucun appel réseau supplémentaire.

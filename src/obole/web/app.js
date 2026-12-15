@@ -53,6 +53,12 @@ export function obole() {
     _winPrevSync: null,     // état de synchro avant activation (restauré à la désactivation)
     periodFocused: false,   // la zone période a le focus clavier (flèches actives)
     live: null,             // indicateurs recalculés client (valo/potentiels/perf/écart-type)
+    // Colonne de lecture du Résumé (suite #48) : place mémorisée, « i » ouvert,
+    // révélation au défilement (jamais persistée).
+    kpiLayout: "side",
+    heroInfo: null,
+    kpiRevealed: false,
+    _heroRevealData: null,
     suggestions: [],        // résultats d'autocomplétion en cours
     showInfo: {},           // info-bulles cliquables (c.id -> true/false)
     _searchTimer: null,
@@ -215,6 +221,8 @@ export function obole() {
         this.loadThesisPlanPreference();
       })();
       await this._metaPromise;
+      // Préférence d'affichage de la colonne de lecture du Résumé (locale).
+      this.loadKpiLayoutPreference();
       // Charge les réglages (MM) au démarrage pour afficher la bonne légende
       // dès la première fiche ; silencieux si l'appel échoue (défauts).
       try {
