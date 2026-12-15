@@ -831,6 +831,50 @@ input:focus-visible, a:focus-visible {
 }
 
 /* graphe héro */
+/* Bande verdict et blocs pleins du Résumé (lot 2 · équipe B). */
+.verdict-band { padding: var(--sp-6); margin-top: var(--sp-4); }
+.verdict-main { display: flex; align-items: stretch; gap: var(--sp-6); }
+.verdict-head { flex: 0 0 auto; min-width: 220px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.verdict-kicker {
+  font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text-soft);
+}
+.verdict-z-row { display: flex; align-items: baseline; gap: 4px; }
+.verdict-z {
+  font-family: var(--font-num); font-weight: 200; font-size: 72px; line-height: 1;
+  letter-spacing: -.01em; color: var(--text);
+}
+.verdict-sigma { font-family: var(--font-num); font-weight: 300; font-size: 32px; color: var(--text-soft); }
+.verdict-phrase { margin: 2px 0 0; font-size: 14px; color: var(--text-soft); }
+.verdict-blocks {
+  flex: 1; min-width: 0; display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4);
+}
+.block-fill {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 4px;
+  min-width: 0; padding: 20px; border-radius: var(--r-card);
+  background: var(--neutral-bg); color: var(--text);
+}
+.block-fill.good { background: var(--good-bg); }
+.block-fill.bad { background: var(--bad-bg); }
+.block-fill.block-mauve { background: var(--mauve); color: var(--mauve-text); }
+.block-fill.block-peche { background: var(--peche); color: var(--peche-text); }
+.bf-label {
+  font-size: 12px; font-weight: 600; letter-spacing: .01em;
+  color: var(--text-soft);
+}
+.block-fill.good .bf-label, .block-fill.good .bf-legend { color: var(--good-ink); }
+.block-fill.bad .bf-label, .block-fill.bad .bf-legend { color: var(--bad-ink); }
+.block-fill.block-mauve .bf-label, .block-fill.block-mauve .bf-legend { color: var(--mauve-text); }
+.block-fill.block-peche .bf-label, .block-fill.block-peche .bf-legend { color: var(--peche-text); }
+.bf-value {
+  font-family: var(--font-num); font-weight: 300; font-size: 36px; line-height: 1.05;
+  letter-spacing: -.01em; color: var(--text);
+}
+.block-fill.block-mauve .bf-value { color: var(--mauve-text); }
+.block-fill.block-peche .bf-value { color: var(--peche-text); }
+.bf-legend { font-size: 12px; line-height: 1.35; min-height: 18px; color: var(--text-soft); }
+
 .hero { padding: 14px 8px 4px; }
 #chart { width: 100%; height: var(--chart-h-hero); }
 
@@ -905,17 +949,18 @@ input:focus-visible, a:focus-visible {
 .ds-input::-webkit-slider-thumb:active { cursor: grabbing; }
 
 /* --- KPI grid --- */
-/* Plafond de 5 colonnes : au-delà, les tuiles s'aplatissent et les libellés
+/* Tuiles calmes sous le graphe (les métriques clés sont dans la bande verdict).
+   Plafond de 5 colonnes : au-delà, les tuiles s'aplatissent et les libellés
    passent à la ligne. Le contenu élargi ne doit pas les étirer. */
 .kpis {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 14px;
+  gap: var(--sp-4);
 }
 @media (min-width: 1400px) { .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-.kpi { padding: 20px; }
+.kpi { padding: 20px; background: var(--card); }
 .kpi .k-title { font-size: 12px; color: var(--text-soft); margin-bottom: 8px; }
 .kpi .k-value {
-  font-family: var(--font-num); font-size: 32px; font-weight: 300;
+  font-family: var(--font-num); font-size: 28px; font-weight: 300;
   letter-spacing: -.01em; line-height: 1.05;
 }
 .kpi .k-label {
@@ -926,30 +971,12 @@ input:focus-visible, a:focus-visible {
 .k-label.bad { color: var(--bad-ink); background: var(--bad-bg); }
 .k-label.neutral { color: var(--text-soft); background: var(--neutral-bg); }
 
-/* --- Layout indicateurs : carte vedette + grille --- */
-.kpi-layout { display: flex; flex-direction: column; gap: 12px; }
-.kpi.feature { padding: 20px; }
-.kpi .k-value.big { font-size: 32px; }
-.feature-row { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+/* --- Layout indicateurs : grille de tuiles calmes --- */
+/* La carte vedette + jauge est remplacée par la bande verdict et la règle des
+   zones (charte #48) ; il ne reste ici que la rangée `.kpis`. */
 
 /* jauge valorisation */
-.gauge { flex: 1; min-width: 220px; }
-.gauge-track {
-  position: relative; height: 12px; border-radius: 999px; overflow: hidden;
-  display: flex; margin-bottom: 8px;
-}
-.gauge-zone { height: 100%; flex: 1; }
-.gauge-good { background: linear-gradient(90deg, var(--good-bg), var(--accent-light)); }
-.gauge-bad { background: linear-gradient(90deg, color-mix(in srgb, var(--bad) 30%, var(--bad-bg)), var(--bad-bg)); }
-.gauge-needle {
-  position: absolute; top: -3px; width: 3px; height: 18px; border-radius: 2px;
-  background: var(--text); transform: translateX(-50%);
-  box-shadow: 0 0 0 2px var(--card);
-}
-.gauge-scale {
-  display: flex; justify-content: space-between;
-  font-size: 12px; color: var(--text-soft);
-}
+/* Remplacée par la règle des zones du graphe héro (fiche 4.13). */
 
 /* --- Sections analytiques (graphes) --- */
 /* Hauteurs des graphes : SOURCE UNIQUE config.py (CHART_HEIGHT_*, servies par

@@ -141,6 +141,24 @@ describe("rendu de la grille", () => {
     expect(c.summaryCards()).toEqual(cards);
     expect(comp({ data: null }).summaryCards()).toEqual([]);
   });
+
+  it("lit la ligne Prix juste de la carte Valorisation pour le verdict", () => {
+    const cards = [
+      { id: "profil", rows: [] },
+      {
+        id: "valorisation",
+        rows: [
+          { key: "fair_price", label: "Prix juste", value: 163.43, unit: "money", note: "Droite de référence" },
+        ],
+      },
+    ];
+    const c = comp({ data: { identity: {}, summary: cards } });
+    expect(c.summaryFairPriceRow().key).toBe("fair_price");
+    expect(c.summaryHasFairPrice()).toBe(true);
+    // Absente ou sans valeur : le verdict bascule sur le Potentiel 10 ans.
+    expect(comp({ data: { identity: {}, summary: [{ id: "valorisation", rows: [] }] } }).summaryHasFairPrice()).toBe(false);
+    expect(comp().summaryHasFairPrice()).toBe(false);
+  });
 });
 
 describe("carte matrice Croissance (CA + EPS fusionnés)", () => {

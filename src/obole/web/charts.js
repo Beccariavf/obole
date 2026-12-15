@@ -29,6 +29,22 @@ export const chartsMixin = {
 
   polarity(good) { return good === true ? "good" : good === false ? "bad" : "neutral"; },
 
+  // Affichage pourcentage d'un ScoredValue (aucun calcul : simple formatage).
+  pctDisplay(sv) {
+    return sv?.value == null ? "—" : sv.value + " %";
+  },
+
+  // Phrase du bandeau verdict : construite sans calcul nouveau, à partir du
+  // signe de la valeur live et de la polarité serveur (neutre = sur la droite).
+  verdictPhrase() {
+    const sv = this.ind("distance_sigma");
+    if (!sv || sv.value == null) return "Position indisponible.";
+    if (sv.good == null || sv.value === 0) return "Le cours est sur sa droite d'Obole.";
+    return sv.value < 0
+      ? "Le cours est sous sa tendance de fond."
+      : "Le cours est au-dessus de sa tendance de fond.";
+  },
+
   // Nombre d'années de la fenêtre fixe (mode figé) selon le type d'entreprise.
 
   regWindowYears() {
@@ -306,12 +322,14 @@ export const chartsMixin = {
   kpiList() {
     const i = this.data.indicators;
     const pct = (sv) => sv.value == null ? "—" : sv.value + " %";
-    const list = [
-      { key: "p5", title: "Potentiel / an (5 ans)", sv: this.ind("potential_5y"), display: pct(this.ind("potential_5y")) },
-      { key: "p10", title: "Potentiel / an (10 ans)", sv: this.ind("potential_10y"), display: pct(this.ind("potential_10y")) },
-      { key: "perf", title: "Performance passée", sv: this.ind("perf_passee"), display: pct(this.ind("perf_passee")) },
-      { key: "vol", title: "Écart-type (volatilité)", sv: this.ind("ecart_type"), display: pct(this.ind("ecart_type")) },
-    ];
+    // Le Potentiel 5 ans et la Performance passée vivent dans les blocs pleins
+    // du verdict ; le Potentiel 10 ans n'y remonte que si le Prix juste manque.
+    const hasFair = typeof this.summaryHasFairPrice === "function" && this.summaryHasFairPrice();
+    const list = [];
+    if (hasFair) {
+      list.push({ key: "p10", title: "Potentiel / an (10 ans)", sv: this.ind("potential_10y"), display: pct(this.ind("potential_10y")) });
+    }
+    list.push({ key: "vol", title: "Écart-type (volatilité)", sv: this.ind("ecart_type"), display: pct(this.ind("ecart_type")) });
     // Un ratio n'a pas de comptes : il expose à la place le β (A~B) et la
     // corrélation, recalculés live. Actions et indices partagent la tendance MM
     // (série synthétique pour un indice).
@@ -331,15 +349,6 @@ export const chartsMixin = {
       );
     }
     return list;
-  },
-
-  // Position de l'aiguille de la jauge valorisation (z de -2 à +2 -> 0..100 %).
-  // -2σ = décoté (gauche), +2σ = cher (droite). Au-delà, l'aiguille butée.
-
-  gaugePos() {
-    const z = this.ind("distance_sigma").value;
-    if (z == null) return 50;
-    return Math.max(0, Math.min(100, ((z + 2) / 4) * 100));
   },
 
   // --- Graphe héro : cours + droite + bandes + MM (recalcul client) -------

@@ -181,6 +181,49 @@
       <!-- Membres de l'indice : stats « coup d'œil » affichées dans la section
            « Composition » sous le graphe héro (cf. plus bas). -->
 
+      <!-- Bande verdict du Résumé (charte #48 §4.12-4.13) : le z et sa lecture
+           avant le graphe, trois blocs pleins à droite. -->
+      <div class="card verdict-band section" x-show="activeSection === 'resume'">
+        <div class="verdict-main">
+          <div class="verdict-head">
+            <div class="verdict-kicker">Distance à la droite d'Obole</div>
+            <div class="verdict-z-row">
+              <span class="verdict-z" x-text="ind('distance_sigma').value ?? '—'"></span>
+              <span class="verdict-sigma">σ</span>
+            </div>
+            <span class="k-label" :class="polarity(ind('distance_sigma').good)"
+                  x-text="ind('distance_sigma').label || '—'"></span>
+            <p class="verdict-phrase" x-text="verdictPhrase()"></p>
+          </div>
+          <div class="verdict-blocks">
+            <div class="block-fill" :class="polarity(ind('potential_5y').good)" data-block="potential-5y">
+              <div class="bf-label">Potentiel / an (5 ans)</div>
+              <div class="bf-value" x-text="pctDisplay(ind('potential_5y'))"></div>
+              <div class="bf-legend" x-text="ind('potential_5y').label || '—'"></div>
+            </div>
+            <div class="block-fill block-mauve" data-block="performance">
+              <div class="bf-label">Performance passée</div>
+              <div class="bf-value" x-text="pctDisplay(ind('perf_passee'))"></div>
+              <div class="bf-legend" x-text="ind('perf_passee').label || '—'"></div>
+            </div>
+            <template x-if="summaryHasFairPrice()">
+              <div class="block-fill block-peche" data-block="fair-price">
+                <div class="bf-label">Prix juste</div>
+                <div class="bf-value" x-text="summaryValue(summaryFairPriceRow())"></div>
+                <div class="bf-legend" x-text="summaryNote(summaryFairPriceRow()) || ''"></div>
+              </div>
+            </template>
+            <template x-if="!summaryHasFairPrice()">
+              <div class="block-fill" :class="polarity(ind('potential_10y').good)" data-block="potential-10y">
+                <div class="bf-label">Potentiel / an (10 ans)</div>
+                <div class="bf-value" x-text="pctDisplay(ind('potential_10y'))"></div>
+                <div class="bf-legend" x-text="ind('potential_10y').label || '—'"></div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+
       <!-- Graphe héro (section Résumé uniquement) -->
       <div class="card hero section" style="margin-top:6px" x-show="activeSection === 'resume'">
         <div class="chart-stack"><div id="chart"></div></div>
@@ -306,39 +349,18 @@
         </div>
       </div>
 
-      <!-- Indicateurs : carte vedette Valorisation + jauge, puis les autres -->
+      <!-- Indicateurs restants : tuiles calmes sous le graphe (les métriques
+           clés vivent dans la bande verdict ; aucune n'est perdue). -->
       <div class="section" x-show="activeSection === 'resume'">
         <h2>Indicateurs</h2>
-        <div class="kpi-layout">
-          <!-- Carte vedette : valorisation avec jauge -->
-          <div class="card kpi feature">
-            <div class="k-title">Valorisation — distance à la droite (σ)</div>
-            <div class="feature-row">
-              <div>
-                <div class="k-value big" x-text="ind('distance_sigma').value ?? '—'"></div>
-                <span class="k-label" :class="polarity(ind('distance_sigma').good)"
-                      x-text="ind('distance_sigma').label || '—'"></span>
-              </div>
-              <div class="gauge">
-                <div class="gauge-track">
-                  <span class="gauge-zone gauge-good"></span>
-                  <span class="gauge-zone gauge-bad"></span>
-                  <span class="gauge-needle" :style="`left:${gaugePos()}%`"></span>
-                </div>
-                <div class="gauge-scale"><span>−2σ décoté</span><span>0</span><span>+2σ cher</span></div>
-              </div>
+        <div class="kpis">
+          <template x-for="kpi in kpiList()" :key="kpi.key">
+            <div class="card kpi">
+              <div class="k-title" x-text="kpi.title"></div>
+              <div class="k-value" x-text="kpi.display"></div>
+              <span class="k-label" :class="polarity(kpi.sv.good)" x-text="kpi.sv.label || '—'"></span>
             </div>
-          </div>
-          <!-- Autres indicateurs -->
-          <div class="kpis">
-            <template x-for="kpi in kpiList()" :key="kpi.key">
-              <div class="card kpi">
-                <div class="k-title" x-text="kpi.title"></div>
-                <div class="k-value" x-text="kpi.display"></div>
-                <span class="k-label" :class="polarity(kpi.sv.good)" x-text="kpi.sv.label || '—'"></span>
-              </div>
-            </template>
-          </div>
+          </template>
         </div>
       </div>
 
