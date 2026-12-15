@@ -212,3 +212,7 @@ point de retour à l'état antérieur.
 Constat hors périmètre (préexistant, non corrigé) : un changement de hash interne vers
 `#<ticker>/these` sans clic d'onglet ne déclenche pas le chargement de la thèse (l'onglet,
 lui, fonctionne).
+
+- **Suite : colonne de lecture** — le Résumé remplace bande verdict, règle des zones et
+  section « Indicateurs » par la colonne de lecture à droite du graphe (plan
+  `plan-5-resume-colonne.md`).

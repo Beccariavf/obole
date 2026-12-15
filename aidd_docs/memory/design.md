@@ -35,6 +35,7 @@ Le langage visuel : charte, jetons et conventions de graphiques.
 | Framboise : « mal » seulement | `--bad` ; `--bad-bg` / `--bad-ink` | `#C81E45` ; `#F8E0E6` / `#8E1230` |
 | Neutre | `--neutral` / `--neutral-bg` | `#5F6074` / `#F1ECE2` |
 | Mauve : droite d'Obole (fond / trait / texte sur fond) | `--mauve` / `--mauve-ink` / `--mauve-text` | `#E4CBEE` / `#9550B4` / `#6B2E86` |
+| Mauve clair (Écart-type du Résumé) | `--mauve-soft` | `#F4E9F8` |
 | Pêche : prix juste, valorisation (fond / trait / texte sur fond) | `--peche` / `--peche-ink` / `--peche-text` | `#F9D2B4` / `#C9611E` / `#7A3509` |
 | Dividende (catégoriel, jamais un jugement) | `--teal` / `--teal-bg` | `#0D7A70` / `#DCF3F0` |
 
@@ -61,6 +62,7 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   | bien-ink / bien pâle | 8.15 |
   | mal-ink / mal pâle | 7.37 |
   | mauve-text / mauve | 5.96 |
+  | mauve-text / mauve-soft | 7.57 |
   | pêche-text / pêche | 6.37 |
   | teal / blanc | 5.20 |
   | neutre / neutre pâle | 5.23 |
@@ -74,11 +76,23 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   (`DISTANCE_SIGMA_LABELS` / `LABEL_POLARITY` via `/api/meta`) selon sa polarité, la zone du
   dernier cours **allumée** et sa borne en plein. Droite d'Obole mauve 2 px, bornes ±1σ/±2σ
   en pointillés mauve légers, cours électrique 2 px, grille horizontale seule. Une seule
-  étiquette de lecture (pastille du curseur « cours · z σ »). La **règle des zones** est une
-  rangée sous le graphe (du plus décoté au plus cher), zone courante en `aria-current` ;
-  `hero-zones.js::zoneIndex` est testé contre le label serveur. Le Résumé s'ouvre sur une
-  **bande verdict** : z en Oswald 72 px + label + phrase, et trois blocs pleins (Potentiel
-  5 ans, Performance passée, Prix juste — ou Potentiel 10 ans si pas de prix juste).
+  étiquette de lecture (pastille du curseur « cours · z σ »). `hero-zones.js::zoneIndex` et
+  `zoneFill` pilotent le tracé (testés contre le label serveur) ; la règle des zones sous le
+  graphe a disparu.
+- **Colonne de lecture du Résumé (suite #48)** : plus de bande verdict séparée ni de section
+  « Indicateurs » — chaque chiffre n'apparaît qu'une fois dans le Résumé. Le graphe héro tient
+  la colonne de gauche ; à droite, une colonne de 320 px (`aside.hero-read`, passe sous le
+  graphe sous 1100 px ou par la bascule segmentée mémorisée dans `localStorage`
+  `obole.resume.kpiLayout`) porte quatre cartes — Performance passée (mauve), Écart-type
+  (mauve clair `--mauve-soft`), Distance à la droite (blanche), Potentiel / an · 5 ans avec le
+  10 ans en sous-ligne (bleu) — puis une liste blanche compacte (Prix juste + note en `title`,
+  tendance ou corrélation/bêta pour un ratio). Chaque carte affiche une pastille blanche à
+  point de 6 px pilotée par la polarité `good` (bleu/rouge, jamais vert) et un bouton « i »
+  (24 px, zone cliquable 32 px) qui déplie une seule explication à la fois (Échap ou second
+  clic referme) ; le « i » de la distance porte `verdictPhrase()`. Les cartes montent une par
+  une (0,5 s, décalage 120 ms) au premier défilement ≥ 16 px ou au plus tard 1,2 s après le
+  rendu du graphe, une fois par fiche chargée ; `prefers-reduced-motion` les affiche
+  immédiatement. Le curseur de période et les réglages restent sous le graphe, pleine largeur.
 - **Format français à l'affichage** : virgule décimale, signe moins typographique, montants
   d'axe en k / M / Md (`separators: ", "`), sans toucher aux valeurs.
 
