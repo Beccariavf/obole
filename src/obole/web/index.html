@@ -913,31 +913,31 @@
 
       <!-- Modale d'import CSV -->
       <div class="modal-overlay" x-show="showImportModal" @click.self="showImportModal = false">
-        <div class="modal">
+        <div class="modal modal-import">
           <h3>Importer des données manuelles</h3>
           <template x-if="!importPreview">
             <div>
-              <p style="font-size:13px;color:var(--text-soft);margin:8px 0 14px">
+              <p class="import-lead">
                 Sélectionne un fichier CSV <strong>ou colle son contenu</strong>. Le délimiteur (<code>,</code> <code>;</code> tabulation) et les nombres (virgule décimale, séparateurs de milliers, devise) sont détectés automatiquement — un export Excel FR ou un copier-coller de tableau passe tel quel. Le plus simple reste de partir du template.
               </p>
-              <input type="file" accept=".csv" @change="onFileSelect" style="margin-bottom:12px" />
+              <input class="import-file" type="file" accept=".csv" @change="onFileSelect" />
               <textarea class="import-paste" x-model="importPasteText" rows="5"
-                placeholder="…ou colle ici le contenu CSV (délimiteur détecté : ; , tabulation)" style="margin-bottom:12px"></textarea>
-              <div x-show="importError" class="import-error" x-text="importError" style="margin-bottom:12px"></div>
+                placeholder="…ou colle ici le contenu CSV (délimiteur détecté : ; , tabulation)"></textarea>
+              <div x-show="importError" class="import-error" x-text="importError"></div>
               <div class="modal-actions">
-                <button class="btn small ghost" @click="showImportModal = false">Annuler</button>
-                <button class="btn small" @click="onPastePreview()">Analyser le texte collé</button>
+                <button type="button" class="btn small ghost" @click="showImportModal = false">Annuler</button>
+                <button type="button" class="btn small" @click="onPastePreview()">Analyser le texte collé</button>
               </div>
             </div>
           </template>
           <template x-if="importPreview">
             <div>
-              <p style="font-size:13px;color:var(--text-soft);margin:8px 0 14px">
+              <p class="import-lead">
                 <span x-text="importPreview.years.length + ' année(s) · ' + importPreview.entries.length + ' valeur(s)'"></span>
                 <span class="chip warn" x-show="importPreview.overrideCount" x-text="importPreview.overrideCount + ' écrasement(s)'"></span>
                 <span class="chip warn" x-show="importPreview.rejected.length" x-text="importPreview.rejected.length + ' rejet(s)'"></span>
               </p>
-              <p style="font-size:12px;color:var(--text-soft);margin:-6px 0 10px"
+              <p class="import-note"
                  x-show="importPreview.unknownColumns.length || importPreview.derivedColumns.length">
                 <span x-show="importPreview.derivedColumns.length"
                   x-text="'Ratios calculés ignorés : ' + importPreview.derivedColumns.join(', ')"></span>
@@ -953,14 +953,14 @@
                         <td x-text="row.year"></td>
                         <td x-text="row.metric"></td>
                         <td x-text="fmt(row.value)"></td>
-                        <td><span x-text="row.override ? 'écrasement' : 'ajout'" style="font-size:11px;color:var(--text-soft)"></span></td>
+                        <td><span class="import-action" x-text="row.override ? 'écrasement' : 'ajout'"></span></td>
                       </tr>
                     </template>
                   </tbody>
                 </table>
               </div>
-              <div class="import-table-wrap" x-show="importPreview.rejected.length" style="margin-top:10px">
-                <p style="font-size:12px;color:var(--text-soft);margin:0 0 6px">
+              <div class="import-table-wrap import-table-wrap-rejected" x-show="importPreview.rejected.length">
+                <p class="import-note">
                   Valeurs écartées (elles ne seront PAS importées)<span
                     x-show="importPreview.rejectedTotal > importPreview.rejected.length"
                     x-text="' — ' + importPreview.rejected.length + ' sur ' + importPreview.rejectedTotal + ' affichées'"></span> :
@@ -980,8 +980,8 @@
                 </table>
               </div>
               <div class="modal-actions">
-                <button class="btn small ghost" @click="cancelImport()">Annuler</button>
-                <button class="btn small" @click="confirmImport()" :disabled="importing || !importPreview.entries.length">Confirmer l'import</button>
+                <button type="button" class="btn small ghost" @click="cancelImport()">Annuler</button>
+                <button type="button" class="btn small" @click="confirmImport()" :disabled="importing || !importPreview.entries.length">Confirmer l'import</button>
               </div>
             </div>
           </template>
@@ -1747,8 +1747,8 @@
         <h3>Paramètres</h3>
       </div>
 
-      <section class="idx-cat" x-show="hasGroup('technique')">
-        <div class="idx-cat-head"><b>Mesure technique</b></div>
+      <section class="idx-cat settings-card" x-show="hasGroup('technique')">
+        <h2 class="settings-card-title">Mesure technique</h2>
         <p class="idx-hint">Moyennes mobiles utilisées dans les graphiques et pour la tendance boursière (Haussière si MM courte &gt; MM longue).</p>
         <!-- Généré dynamiquement depuis settingDefs (extensible : ajouter un
              réglage dans config.SETTING_DEFS suffit, plus de HTML à éditer). -->
@@ -1765,8 +1765,8 @@
       <!-- Conviction (#27) : les deux seuils de l'indice 0-100. Les défauts et
            les bornes viennent de config.SETTING_DEFS via /api/settings : aucun
            seuil littéral ici. -->
-      <section class="idx-cat" x-show="hasGroup('conviction')" style="margin-top: 12px">
-        <div class="idx-cat-head"><b>Conviction</b></div>
+      <section class="idx-cat settings-card" x-show="hasGroup('conviction')">
+        <h2 class="settings-card-title">Conviction</h2>
         <p class="idx-hint">
           Seuils de l'indice de conviction (0-100, 50 = neutre) lus à l'ouverture du jeu.
           57/43 sont les milieux des ancres 1600/1500/1400 ; le Tier 1 doit rester
@@ -1788,16 +1788,16 @@
       <div class="settings-actions">
         <p class="idx-hint" x-show="settingsError" style="color:var(--bad)" x-text="settingsError"></p>
         <div class="idx-head-actions">
-          <button class="btn small" @click="saveSettings()" :disabled="settingsSaving">
+          <button type="button" class="btn" @click="saveSettings()" :disabled="settingsSaving">
             <span x-text="settingsSaving ? 'Enregistrement…' : 'Enregistrer'"></span>
           </button>
-          <button class="btn small ghost" @click="resetSettings()">Rétablir les défauts</button>
+          <button type="button" class="btn ghost" @click="resetSettings()">Rétablir les défauts</button>
         </div>
       </div>
 
       <!-- Données : sauvegarde / restauration + purge du cache technique -->
-      <section class="idx-cat" style="margin-top: 12px">
-        <div class="idx-cat-head"><b>Données</b></div>
+      <section class="idx-cat settings-card">
+        <h2 class="settings-card-title">Données</h2>
         <p class="idx-hint">
           Sauvegarde dans un fichier JSON lisible vos données saisies : comptes manuels,
           catégories et indices personnalisés, événements, thèses, points de contrôle et réglages.
@@ -1805,12 +1805,12 @@
           ne sont pas concernés, mais les comptes et paniers recalculés à partir d'elles le sont
           (ils seront rechargés au prochain affichage).
         </p>
-        <p class="idx-hint">
+        <p class="idx-hint settings-warn">
           <b>Images des thèses non incluses</b> : elles vivent dans <code>thesis_assets/</code>,
           à copier séparément en même temps que <code>cache.sqlite</code> (une archive restaurée
           laisserait leurs liens morts).
         </p>
-        <div class="idx-head-actions">
+        <div class="idx-head-actions settings-data-actions">
           <button class="btn small" @click="downloadBackup()" :disabled="backupBusy">
             <span x-text="backupBusy ? 'En cours…' : 'Sauvegarder'"></span>
           </button>
@@ -3325,17 +3325,17 @@
   </div>
   <!-- Modale Événements : annotations datées du graphe (ajout / édition / suppression) -->
   <div class="modal-overlay" x-show="eventsOpen" @click.self="closeEvents()">
-    <div class="modal">
+    <div class="modal modal-events">
       <div class="idx-head">
         <h3>Événements</h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closeEvents()">✕</button>
+          <button type="button" class="btn small ghost" @click="closeEvents()">✕</button>
         </div>
       </div>
       <p class="idx-hint">Annote des dates importantes : elles apparaissent comme des repères verticaux sur le graphe (dans la période affichée uniquement).</p>
 
       <!-- Formulaire : ajout (id null) ou édition (id renseigné) -->
-      <div class="idx-form">
+      <div class="idx-form event-form">
         <div class="event-form-row">
           <div class="event-form-field">
             <label>Date</label>
@@ -3354,8 +3354,8 @@
         </div>
         <p class="idx-hint" x-show="eventError" style="color:var(--bad)" x-text="eventError"></p>
         <div class="modal-actions">
-          <button class="btn small ghost" x-show="eventForm.id != null" @click="resetEventForm()">Annuler l'édition</button>
-          <button class="btn small" @click="saveEvent()" :disabled="eventSaving"
+          <button type="button" class="btn small ghost" x-show="eventForm.id != null" @click="resetEventForm()">Annuler l'édition</button>
+          <button type="button" class="btn small" @click="saveEvent()" :disabled="eventSaving"
                   x-text="eventForm.id != null ? 'Enregistrer' : '＋ Ajouter l’événement'"></button>
         </div>
       </div>
@@ -3370,13 +3370,23 @@
               <span class="event-desc" x-show="ev.description" x-text="ev.description" :title="ev.description"></span>
             </div>
             <div class="idx-actions">
-              <button class="btn small ghost" @click="startEditEvent(ev)" title="Modifier">✎</button>
-              <button class="btn small ghost" @click="deleteEvent(ev)" title="Supprimer">🗑</button>
+              <button type="button" class="idx-icon-btn" @click="startEditEvent(ev)" title="Modifier" aria-label="Modifier">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>
+                </svg>
+              </button>
+              <button type="button" class="idx-icon-btn idx-icon-danger" @click="deleteEvent(ev)" title="Supprimer" aria-label="Supprimer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/>
+                </svg>
+              </button>
             </div>
           </div>
         </template>
       </div>
-      <div class="idx-hint" x-show="!events().length" style="color:var(--text-soft)">
+      <div class="idx-hint" x-show="!events().length">
         Aucun événement pour l'instant. Ajoute ta première date importante ci-dessus.
       </div>
     </div>
