@@ -884,13 +884,19 @@
 
       <div class="section" x-show="data.fundamentals && activeSection === 'finance'">
         <h2>Données complémentaires</h2>
-        <div class="card mini" style="padding:16px 20px">
+        <div class="card mini manual-card">
           <div class="manual-bar">
-            <div>
+            <div class="manual-info">
               <template x-if="data.fundamentals?.manual_years?.length">
-                <span class="chip manual-chip">
-                  <span x-text="data.fundamentals.manual_years.length + ' an(s) saisi(s) : ' + data.fundamentals.manual_years.join(', ')"></span>
-                </span>
+                <div class="manual-years">
+                  <p class="manual-summary">
+                    <span x-text="data.fundamentals.manual_years.length + (data.fundamentals.manual_years.length > 1 ? ' années saisies' : ' année saisie')"></span><span x-text="' (' + Math.min(...data.fundamentals.manual_years) + '–' + Math.max(...data.fundamentals.manual_years) + ')'"></span>
+                  </p>
+                  <details class="manual-years-details">
+                    <summary>Voir la liste complète des années</summary>
+                    <span class="manual-years-list" x-text="data.fundamentals.manual_years.length + ' an(s) saisi(s) : ' + data.fundamentals.manual_years.join(', ')"></span>
+                  </details>
+                </div>
               </template>
               <template x-if="!data.fundamentals?.manual_years?.length">
                 <span class="chip" style="color:var(--text-soft)">Aucune donnée manuelle</span>
@@ -898,8 +904,8 @@
               <span class="manual-desc">Étends l'historique des comptes au-delà des ~4-5 ans de yfinance. Le CSV couvre toutes les métriques de la fiche : postes saisissables (éditables) et ratios calculés (recalculés automatiquement après import).</span>
             </div>
             <div class="manual-actions">
-              <a class="btn small" :href="'/api/manual/' + data.identity.ticker + '/template'" target="_blank">📥 Template CSV</a>
-              <button class="btn small ghost" @click="openImport()">📤 Importer CSV</button>
+              <a class="btn small ghost" :href="'/api/manual/' + data.identity.ticker + '/template'" target="_blank">Template CSV</a>
+              <button class="btn small" @click="openImport()">Importer CSV</button>
               <button class="btn small ghost" @click="openDrafts()" title="Imports proposés par l'IA (MCP) ou par collage, en attente de ta validation">
                 Imports à valider<span x-show="draftCount" x-text="' (' + draftCount + ')'"></span>
               </button>

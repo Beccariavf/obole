@@ -1052,11 +1052,34 @@ input:focus-visible, a:focus-visible {
 .error { text-align: center; color: var(--bad); padding: 40px 0; font-weight: 600; }
 
 /* --- Données manuelles (template & import CSV) ----------------------------- */
-.manual-bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-.manual-bar .manual-desc { display: block; font-size: 12px; color: var(--text-soft); margin-top: 6px; max-width: 480px; line-height: 1.4; }
-.manual-bar .manual-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+.manual-card { padding: var(--sp-5); }
+.manual-bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
+.manual-bar .manual-info { flex: 1 1 320px; min-width: 0; }
+.manual-years { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
+.manual-summary { margin: 0; font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.4; }
+.manual-years-details { font-size: 12px; color: var(--text-soft); }
+.manual-years-details summary {
+  width: max-content; max-width: 100%; cursor: pointer; color: var(--text-soft);
+  font-size: 12px; font-weight: 500;
+}
+.manual-years-details summary:hover { color: var(--accent); }
+.manual-years-list { display: block; margin-top: 6px; line-height: 1.5; color: var(--text-soft); }
+.manual-bar .manual-desc { display: block; font-size: 12px; color: var(--text-soft); margin-top: 8px; max-width: 560px; line-height: 1.45; }
+.manual-bar .manual-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex-shrink: 0; }
+.manual-bar .manual-actions .btn.small { height: 36px; padding: 0 16px; }
 .manual-chip { color: var(--text-soft); background: var(--bg-sunk); border-color: var(--border-strong); }
 .btn.small { height: 34px; padding: 0 14px; font-size: 13px; border-radius: var(--r-pill); }
+/* Tableaux dans la carte « Données complémentaires » : gabarit de la charte. */
+.manual-card .import-table { width: 100%; border-collapse: collapse; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.manual-card .import-table th {
+  height: 36px; padding: 0 12px; text-align: left; background: var(--bg-sunk);
+  color: var(--text-soft); font-size: 12px; font-weight: 500; border-bottom: 1px solid var(--border);
+}
+.manual-card .import-table td {
+  height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid var(--border);
+}
+.manual-card .import-table tbody tr:last-child td { border-bottom: none; }
+.manual-card .import-table tbody tr:hover { background: var(--row-hover); }
 
 /* --- Comparateur de métriques (bas du Quantitatif) ------------------------- */
 .card-hint {
@@ -1193,11 +1216,21 @@ input:focus-visible, a:focus-visible {
 .period-detail { padding: 0 2px 8px; }
 
 /* Badge de fiabilité de la section Dividende (manques de la source). */
-.div-warnings { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px 2px; }
+.div-warnings { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 var(--sp-4) 2px; }
 .reliability-badge {
   font-size: 12px; color: var(--text-soft); background: var(--bg);
   border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px;
 }
+/* Bannière d'information unique de la section Dividende : discrète, en tête de
+   section au-dessus du premier groupe. */
+.reliability-banner {
+  display: flex; align-items: flex-start; gap: 8px; max-width: 100%;
+  font-size: 13px; line-height: 1.45; color: var(--warn-ink);
+  background: var(--warn-bg); border: 1px solid var(--warn-border);
+  border-radius: var(--r-ctl); padding: 8px 12px;
+}
+.reliability-banner-icon { flex: 0 0 auto; font-size: 14px; line-height: 1.3; }
+.reliability-banner-text { min-width: 0; }
 
 /* --- Modale d'import CSV --------------------------------------------------- */
 .modal-overlay {
