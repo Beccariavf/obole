@@ -90,9 +90,10 @@
   --head-gap: 10px;
   /* Hauteur du rang d'onglets. Mesurée (12 px de padding vertical + libellé
      14 px/500) : elle ne suit pas le contenu, donc elle est à revérifier si
-     `.section-tab` change de padding ou passe sur deux rangs (`.section-tabs`
-     est en `flex-wrap`). Le e2e `entete.spec.js` compare la valeur calculée à
-     celle du CSS pour que la dérive se voie. */
+     `.section-tab` change de padding. Les onglets restent sur un seul rang
+     (icônes masquées puis défilement horizontal sous 900 px). Le e2e
+     `entete.spec.js` compare la valeur calculée à celle du CSS pour que la
+     dérive se voie. */
   --tabs-h: 41px;
   --head-h: calc(var(--head-top) + var(--search-h) + var(--head-gap) + var(--tabs-h));
   /* lot 2 · équipe A (coquille) */
@@ -236,16 +237,17 @@ body {
   position: sticky;
   top: calc(var(--head-top) + var(--search-h) + var(--head-gap));
   z-index: 14;
-  display: flex; flex-wrap: wrap; gap: 0 28px;
+  display: flex; flex-wrap: nowrap; gap: 0 28px;
   border-bottom: 1px solid var(--border);
   background: var(--glass);
   -webkit-backdrop-filter: saturate(180%) blur(12px);
   backdrop-filter: saturate(180%) blur(12px);
   margin: 0 0 24px;
+  scrollbar-width: none;
 }
 .section-tab {
   position: relative;
-  display: flex; align-items: center; gap: 7px;
+  display: flex; align-items: center; gap: 7px; flex: 0 0 auto;
   padding: 12px 0; margin-bottom: -1px;
   border: none; background: none;
   font-family: inherit; font-size: 14px; font-weight: 500;
@@ -269,19 +271,24 @@ body {
   width: 6px; height: 6px; border-radius: 50%;
   background: var(--accent); flex: 0 0 6px;
 }
-/* Huit onglets doivent tenir sur UN rang tant que la colonne le permet : sous
-   1280 px (rail en icônes), on resserre l'écart plutôt que de laisser
-   « Risque & dynamique » passer seul à la ligne (deux rangs d'onglets doubleraient
-   l'en-tête collant). */
+/* Huit onglets tiennent sur UN rang toujours : sous 1280 px (rail en icônes),
+   on resserre l'écart ; sous 1100 px, les icônes se retirent avant les
+   libellés (toujours visibles) ; sous 900 px, le rang défile horizontalement
+   sans barre ni défilement vertical. La hauteur des onglets ne change pas, donc
+   `--tabs-h` reste juste. */
 @media (max-width: 1279px) {
   .section-tabs { gap: 0 16px; }
   .section-tab { gap: 6px; }
 }
-@media (max-width: 720px) {
-  /* Les icônes se retirent avant les libellés : c'est le sens des onglets. */
-  .section-tabs { gap: 0 16px; }
+@media (max-width: 1099px) {
   .section-tab-ico { display: none; }
-  .section-tab { padding: 11px 0; font-size: 13px; }
+}
+@media (max-width: 899px) {
+  .section-tabs {
+    overflow-x: auto; overflow-y: hidden;
+    -ms-overflow-style: none;
+  }
+  .section-tabs::-webkit-scrollbar { display: none; }
 }
 
 /* Le « breakout » de la section Valorisation a disparu avec son motif : il
