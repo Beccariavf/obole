@@ -29,19 +29,23 @@ function bloc(selecteur) {
 }
 
 describe("rang de recherche — collant", () => {
-  it("le rang porte `position: sticky` et un `top` aligné sur le rail", () => {
+  it("le rang porte `position: sticky` à `--head-top`, le rail colle en haut", () => {
     const regles = bloc(".searchbar");
     expect(regles, "règle .searchbar introuvable").toBeTruthy();
     expect(regles).toMatch(/position:\s*sticky/);
     expect(regles).toMatch(/top:\s*var\(--head-top\)/);
-    // Même valeur que le rail : les deux colonnes commencent à la même hauteur.
-    expect(bloc(".app-rail")).toMatch(/top:\s*var\(--head-top\)/);
+    // Le rail est une colonne pleine hauteur collée au bord supérieur ; le rang
+    // de recherche garde son décalage `--head-top`.
+    expect(bloc(".app-rail")).toMatch(/top:\s*0/);
+    expect(bloc(".app-rail")).toMatch(/height:\s*100vh/);
     expect(css).toMatch(/--head-top:\s*16px/);
   });
 
-  it("il est opaque et au-dessus du contenu qui défile dessous", () => {
+  it("il est translucide (verre dépoli) et au-dessus du contenu qui défile dessous", () => {
     const regles = bloc(".searchbar");
-    expect(regles).toMatch(/background:\s*var\(--bg\)/);
+    expect(regles).toMatch(/background:\s*var\(--glass\)/);
+    expect(css).toMatch(/--glass:\s*rgba\(250,246,238,\.92\)/);
+    expect(regles).toMatch(/backdrop-filter:\s*saturate\(180%\)\s*blur\(12px\)/);
     expect(regles).toMatch(/z-index:\s*15/);
   });
 
@@ -54,7 +58,7 @@ describe("rang de recherche — collant", () => {
     expect(regles).toMatch(
       /top:\s*calc\(var\(--head-top\)\s*\+\s*var\(--search-h\)\s*\+\s*var\(--head-gap\)\)/,
     );
-    expect(bloc(".section-tabs")).toMatch(/background:\s*var\(--bg\)/);
+    expect(bloc(".section-tabs")).toMatch(/background:\s*var\(--glass\)/);
   });
 
   it("le collant du rang s'éteint à l'accueil (un héros collé n'en est plus un)", () => {

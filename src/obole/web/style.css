@@ -77,20 +77,26 @@
   --chevron-soft: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2355566E' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   /* Géométrie de l'en-tête collant de l'espace Analyse. Une seule vérité :
      TOUT ce qui doit passer sous l'en-tête se place à partir de ces valeurs,
-     jamais d'un nombre recopié. `--head-top` est aussi le `top` du rail.
+     jamais d'un nombre recopié. `--head-top` est le décalage de l'en-tête
+     collant (le rail, lui, colle à 0).
      `--head-h` est la hauteur TOTALE de l'en-tête à deux rangs : c'est elle que
      consomment le plan de thèse, la barre markdown, la poignée du plan et les
      ancres internes (`scroll-margin-top`). */
   --head-top: 16px;
-  --search-h: 40px;
+  --search-h: 44px;
   --head-gap: 10px;
-  /* Hauteur du rang d'onglets. Mesurée (10 px de padding vertical + 2 px de
-     soulignement + libellé) : elle ne suit pas le contenu, donc elle est à
-     revérifier si `.section-tab` change de padding ou passe sur deux rangs
-     (`.section-tabs` est en `flex-wrap`). Le e2e `entete.spec.js` compare la
-     valeur calculée à celle du CSS pour que la dérive se voie. */
-  --tabs-h: 39px;
+  /* Hauteur du rang d'onglets. Mesurée (12 px de padding vertical + libellé
+     14 px/500) : elle ne suit pas le contenu, donc elle est à revérifier si
+     `.section-tab` change de padding ou passe sur deux rangs (`.section-tabs`
+     est en `flex-wrap`). Le e2e `entete.spec.js` compare la valeur calculée à
+     celle du CSS pour que la dérive se voie. */
+  --tabs-h: 41px;
   --head-h: calc(var(--head-top) + var(--search-h) + var(--head-gap) + var(--tabs-h));
+  /* lot 2 · équipe A (coquille) */
+  --glass: rgba(250,246,238,.92);
+  --coq-rail-shadow: 0 1px 2px rgba(26,26,46,.06);
+  --coq-overlay: rgba(26,26,46,.32);
+  --coq-modal-shadow: 0 24px 64px rgba(26,26,46,.18);
 }
 
 * { box-sizing: border-box; }
@@ -115,7 +121,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.wrap { max-width: 1560px; margin: 0 auto; padding: 20px 24px 80px; }
+.wrap { max-width: none; margin: 0; padding: 0; }
 
 /* --- Coquille de navigation ------------------------------------------------
    Deux rangs de navigation, deux sens distincts :
@@ -131,55 +137,57 @@ body {
 .app-shell {
   display: grid;
   grid-template-columns: 176px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+  gap: 0;
+  align-items: stretch;
+  min-height: 100vh;
 }
-.app-main { min-width: 0; }
+.app-main {
+  min-width: 0; width: 100%; max-width: 1560px; margin: 0 auto;
+  padding: 20px 0 80px;
+}
 
 .app-rail {
-  /* `left: 0` en plus de `top` : un tableau large fait déborder la page en
-     LARGEUR (le wrapper ne défile pas, sinon l'en-tête de tableau ne collerait
-     plus), et un défilement horizontal emportait le rail hors de l'écran
-     (mesuré : x 24 → −41 px à 1024 px de fenêtre). L'accroche horizontale le
-     garde à portée de clic dans les deux axes. */
-  position: sticky; top: var(--head-top); left: 0;
+  /* Colonne pleine hauteur collée à gauche : ni carte flottante ni ombre, un
+     simple filet droit. `left: 0` l'empêche d'être emporté par le défilement
+     horizontal que peut ouvrir un tableau large. */
+  position: sticky; top: 0; left: 0;
   display: flex; flex-direction: column; align-items: stretch;
-  gap: 4px; padding: 10px 8px;
-  background: var(--bg-sunk); border: 1px solid var(--border);
-  border-radius: var(--radius); box-shadow: var(--shadow);
-  max-height: calc(100vh - 32px);
+  gap: 4px; padding: 20px 12px 24px;
+  height: 100vh; max-height: 100vh;
+  background: var(--bg-sunk); border: none; border-right: 1px solid var(--border);
+  border-radius: 0; box-shadow: none;
   /* Une fenêtre courte ne doit pas rogner le pied de rail (Paramètres) : le rail
-     défile sur lui-même plutôt que de laisser ses dernières entrées hors carte. */
+     défile sur lui-même plutôt que de laisser ses dernières entrées hors écran. */
   overflow-y: auto;
 }
 .app-brand {
-  border: none; background: none; cursor: pointer; padding: 4px 6px 10px;
-  font-weight: 700; font-size: 17px; letter-spacing: -.02em; color: var(--text);
-  text-align: center;
+  border: none; background: none; cursor: pointer; padding: 0 8px 20px;
+  font-family: var(--font-title); font-weight: 400; font-size: 26px; line-height: 1;
+  letter-spacing: -.01em; color: var(--text); text-align: left;
 }
-.app-brand-accent { color: var(--accent); }
+.app-brand-dot { color: var(--accent); }
 .app-brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 
-.app-rail-nav { display: flex; flex-direction: column; gap: 2px; }
+.app-rail-nav { display: flex; flex-direction: column; gap: 4px; }
 /* Pied de rail : Paramètres n'est pas un espace de consultation, il est séparé
-   du groupe par un filet et poussé en bas. */
+   du groupe par 24 px d'air (plus de filet) et poussé en bas. */
 .app-rail-foot {
-  display: flex; flex-direction: column; gap: 2px;
-  margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 4px;
+  margin-top: auto; padding-top: 24px; border-top: none;
 }
 .app-rail-btn {
   position: relative;
   display: flex; align-items: center; gap: 10px;
-  padding: 9px 10px; width: 100%;
+  height: 40px; padding: 0 10px; width: 100%;
   border: none; border-radius: 10px; cursor: pointer;
   background: transparent; color: var(--text-soft);
-  font-size: 13.5px; font-weight: 500; font-family: inherit; text-align: left;
+  font-size: 14px; font-weight: 500; font-family: inherit; text-align: left;
   transition: background .15s, color .15s;
 }
 .app-rail-btn:hover { background: var(--bg); color: var(--text); }
-.app-rail-btn.active { background: var(--card); color: var(--text); }
+.app-rail-btn.active { background: var(--card); color: var(--text); box-shadow: var(--coq-rail-shadow); }
 .app-rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.app-rail-ico { display: flex; flex: 0 0 21px; width: 21px; height: 21px; }
+.app-rail-ico { display: flex; flex: 0 0 18px; width: 18px; height: 18px; }
 .app-rail-ico svg { width: 100%; height: 100%; }
 .app-rail-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -187,9 +195,10 @@ body {
    l'infobulle (`title`) et l'intitulé accessible (`aria-label` porte le nom). */
 @media (max-width: 1279px) {
   .app-shell { grid-template-columns: 68px minmax(0, 1fr); }
-  .app-rail { padding: 10px 6px; align-items: center; }
-  .app-brand { padding: 4px 0 10px; font-size: 15px; }
-  .app-rail-btn { justify-content: center; padding: 10px 0; }
+  .app-rail { padding: 20px 6px 24px; align-items: center; }
+  .app-brand { padding: 0 0 20px; font-size: 15px; }
+  .app-brand-dot { display: none; }
+  .app-rail-btn { justify-content: center; padding: 0; }
   .app-rail-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
@@ -198,18 +207,20 @@ body {
 }
 @media (max-width: 899px) {
   /* Bandeau horizontal : le rail n'a plus la place d'être une colonne. */
-  .app-shell { display: flex; flex-direction: column; gap: 14px; }
+  .app-shell { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
   .app-rail {
     position: static; flex-direction: row; align-items: center; gap: 6px;
-    max-height: none; padding: 8px 10px; width: 100%;
+    height: auto; max-height: none; padding: 8px 10px; width: 100%;
+    border-right: none; border-bottom: 1px solid var(--border);
     overflow-x: auto;
   }
-  .app-brand { padding: 0 8px 0 2px; }
+  .app-brand { padding: 0 8px 0 2px; font-size: 20px; }
+  .app-brand-dot { display: inline; }
   .app-rail-nav, .app-rail-foot {
     flex-direction: row; gap: 4px; margin-top: 0; padding-top: 0;
     border-top: none; padding-left: 8px; border-left: 1px solid var(--border);
   }
-  .app-rail-btn { width: auto; }
+  .app-rail-btn { width: auto; padding: 0 10px; }
 }
 
 /* --- Onglets de section (dans la fiche) ------------------------------------
@@ -220,26 +231,33 @@ body {
   position: sticky;
   top: calc(var(--head-top) + var(--search-h) + var(--head-gap));
   z-index: 14;
-  display: flex; flex-wrap: wrap; gap: 2px;
+  display: flex; flex-wrap: wrap; gap: 0 28px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg);
-  margin: 4px 0 18px;
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  backdrop-filter: saturate(180%) blur(12px);
+  margin: 0 0 24px;
 }
 .section-tab {
   position: relative;
   display: flex; align-items: center; gap: 7px;
-  padding: 10px 12px; margin-bottom: -1px;
-  border: none; border-bottom: 2px solid transparent; background: none;
-  font-family: inherit; font-size: 13.5px; font-weight: 500;
+  padding: 12px 0; margin-bottom: -1px;
+  border: none; background: none;
+  font-family: inherit; font-size: 14px; font-weight: 500;
   color: var(--text-soft); cursor: pointer;
   transition: color .12s;
 }
+.section-tab::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
+  height: 2px; border-radius: 2px; background: transparent;
+}
 .section-tab:hover { color: var(--text); }
-.section-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+.section-tab.active { color: var(--text); }
+.section-tab.active::after { background: var(--accent); }
 .section-tab.disabled { opacity: .38; cursor: not-allowed; }
 .section-tab.disabled:hover { color: var(--text-soft); }
 .section-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.section-tab-ico { display: flex; width: 17px; height: 17px; }
+.section-tab-ico { display: flex; width: 16px; height: 16px; }
 .section-tab-ico svg { width: 100%; height: 100%; }
 .section-tab-label { white-space: nowrap; }
 .section-tab-dot {
@@ -247,16 +265,18 @@ body {
   background: var(--accent); flex: 0 0 6px;
 }
 /* Huit onglets doivent tenir sur UN rang tant que la colonne le permet : sous
-   1280 px (rail en icônes), on resserre le rembourrage plutôt que de laisser
+   1280 px (rail en icônes), on resserre l'écart plutôt que de laisser
    « Risque & dynamique » passer seul à la ligne (deux rangs d'onglets doubleraient
    l'en-tête collant). */
 @media (max-width: 1279px) {
-  .section-tab { padding: 10px 9px; gap: 6px; }
+  .section-tabs { gap: 0 16px; }
+  .section-tab { gap: 6px; }
 }
 @media (max-width: 720px) {
   /* Les icônes se retirent avant les libellés : c'est le sens des onglets. */
+  .section-tabs { gap: 0 16px; }
   .section-tab-ico { display: none; }
-  .section-tab { padding: 9px 10px; font-size: 13px; }
+  .section-tab { padding: 11px 0; font-size: 13px; }
 }
 
 /* Le « breakout » de la section Valorisation a disparu avec son motif : il
@@ -408,7 +428,7 @@ body {
 .pf-risk-controls { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* --- Bandeau de CONTEXTE unique du portefeuille -----------------------------
    Périmètre · Période · Benchmark : SEUL endroit où vivent ces contrôles.
-   Collant à la même hauteur que le rail (`--head-top`) pour rester lisible
+   Collant à `--head-top`, sous le bord haut de la fenêtre, pour rester lisible
    pendant le défilement d'un long tableau. Les groupes apparaissent selon les
    capacités de la section (`SECTIONS_CONTROLS`) : un contrôle sans objet n'est
    pas rendu. Trois hauteurs n'existaient avant (chips 26 px, selects 44 px,
@@ -686,15 +706,23 @@ select.pf-ctl {
      renvoyait un `H3`). Le `padding` garde le rang opaque jusqu'au rang suivant.
      La hauteur totale du rang reste `--search-h + --head-gap`, ce dont dépend le
      `top` des onglets. */
-  padding: 0 0 var(--head-gap); margin: 0;
-  background: var(--bg);
+  padding: 0 24px var(--head-gap); margin: 0 -24px;
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  backdrop-filter: saturate(180%) blur(12px);
 }
 /* `min-width: 260px` : un libellé de retour long écrasait le champ jusqu'à
    203 px (mesuré à 960 px), donc sous la largeur où le placeholder tient. Le
    plancher protège la saisie ; c'est l'argument inverse de celui du 420 px. */
 .search-wrap { position: relative; flex: 0 1 420px; min-width: 260px; }
+.search-ico {
+  position: absolute; left: 17px; top: 50%; transform: translateY(-50%);
+  display: flex; width: 18px; height: 18px; color: var(--text-soft);
+  pointer-events: none;
+}
+.search-ico svg { width: 100%; height: 100%; }
 .search-input {
-  width: 100%; height: var(--search-h);
+  width: 100%; height: 40px;
   padding: 0 16px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl);
   background: var(--field); color: var(--text);
   font-family: inherit; font-size: 14px; outline: none;
@@ -702,6 +730,11 @@ select.pf-ctl {
 }
 .search-input::placeholder { color: var(--text-faint); }
 .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+/* Dans le rang de recherche : pilule 44 px, loupe à gauche, fond blanc. */
+.searchbar .search-input {
+  height: var(--search-h); padding: 0 20px 0 46px;
+  border-radius: var(--r-pill); background: var(--card);
+}
 
 /* Actions du rang, calées à droite. Le groupe étant aligné sur le bord droit et
    l'action principale étant la DERNIÈRE, sa position ne dépend d'aucun voisin :
@@ -723,11 +756,29 @@ select.pf-ctl {
 .searchbar.is-hero {
   position: static;
   flex-direction: column; align-items: center; gap: 12px;
-  padding: 0; margin: 72px 0 0;
+  padding: 0 24px; margin: 32px -24px 0;
+  background: transparent;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .searchbar.is-hero .search-wrap { flex: 0 0 auto; width: 100%; max-width: 420px; min-width: 0; }
-.searchbar.is-hero .search-actions { margin-left: 0; }
+.searchbar.is-hero .search-input { height: 52px; font-size: 15px; }
+.searchbar.is-hero .search-actions { margin-left: 0; justify-content: center; }
 .searchbar.is-hero .search-actions .btn { min-width: 160px; justify-content: center; }
+
+/* Actions du rang : « Analyser » en pilule primaire 44 px, le rafraîchissement
+   en bouton icône rond 44 px secondaire, le retour en action discrète. */
+.searchbar .search-actions .btn { height: 44px; }
+.searchbar .search-actions .search-refresh {
+  width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  justify-content: center;
+}
+.searchbar .search-actions .search-back {
+  background: transparent; border-color: transparent; color: var(--text-soft);
+  padding: 0 12px;
+}
+.searchbar .search-actions .search-back:hover:not(:disabled) {
+  background: transparent; border-color: transparent; color: var(--accent);
+}
 
 /* Repli mobile — APRÈS les règles de base, sinon `position: static` perdrait à
    spécificité égale et le rang resterait collé sous 900 px. Deux rangs collants
@@ -778,20 +829,31 @@ input:focus-visible, a:focus-visible {
 .btn:disabled:active { transform: none; }
 
 /* --- Header valeur --- */
-.header { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
+.header { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-bottom: 24px; }
+.header-identity { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.header-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .header .name {
-  font-family: var(--font-title); font-size: 32px; font-weight: 400;
-  letter-spacing: -.01em; line-height: 1.1;
+  font-family: var(--font-title); font-size: 36px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1.05;
 }
 .header .price {
   font-family: var(--font-num); font-size: 34px; font-weight: 300;
-  letter-spacing: -.01em; line-height: 1;
+  letter-spacing: -.01em; line-height: 1; display: inline-flex; align-items: baseline;
 }
 .header .ccy {
   font-family: var(--font-text); font-weight: 400;
-  font-size: 15px; color: var(--text-soft); margin-left: 4px;
+  font-size: 14px; color: var(--text-soft); margin-left: 4px;
 }
-.meta { display: flex; gap: 8px; flex-wrap: wrap; }
+.meta {
+  display: flex; align-items: center; gap: 0 8px; flex-wrap: wrap;
+  font-size: 13px; line-height: 1.4; color: var(--text-soft);
+}
+.meta-item { display: inline-flex; align-items: center; gap: 8px; }
+.meta-item + .meta-item::before { content: "·"; }
+.meta-ticker::before, .meta-kind::before { content: none !important; }
+.meta-kind { color: var(--accent); font-weight: 500; }
+.meta-kind::after { content: "·"; color: var(--text-soft); font-weight: 400; }
+.meta .chip.warn { margin-left: 4px; height: 24px; }
 .chip {
   display: inline-flex; align-items: center; gap: 4px;
   height: 26px; padding: 0 10px; font-size: 12px; font-weight: 500;
@@ -1025,7 +1087,53 @@ input:focus-visible, a:focus-visible {
 .cagr-value.bad { color: var(--bad); }
 .cagr-value.neutral { color: var(--text); }
 
-.empty { text-align: center; color: var(--text-soft); padding: 80px 0; }
+/* Accueil (registre vitrine) : bande centrée, un seul axe avec la recherche. */
+.empty {
+  text-align: center; color: var(--text-soft);
+  /* 76 px + les 20 px de padding haut de `.app-main` = 96 px d'air au-dessus. */
+  padding: 76px 24px 0; margin: 0 auto; max-width: 760px;
+}
+.home-step {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 12px;
+  border-radius: var(--r-pill); background: var(--good-bg); color: var(--good-ink);
+  font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+}
+.home-title {
+  font-family: var(--font-title); font-size: 56px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1.05; color: var(--text);
+  margin: 18px auto 0; max-width: 720px;
+}
+.home-sub {
+  font-size: 18px; line-height: 1.5; color: var(--text-soft);
+  max-width: 560px; margin: 16px auto 0;
+}
+.home-methodes {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px; max-width: 960px; margin: 64px auto 0;
+}
+.home-methode {
+  padding: var(--sp-5); text-align: left;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r-card); box-shadow: var(--shadow);
+}
+.home-methode-trait {
+  display: block; width: 24px; height: 3px; border-radius: 2px; margin-bottom: 16px;
+}
+.home-methode-trait.mauve { background: var(--mauve-ink); }
+.home-methode-trait.electrique { background: var(--accent); }
+.home-methode-trait.peche { background: var(--peche-ink); }
+.home-methode h2 {
+  margin: 0 0 8px; font-family: var(--font-title); font-size: 22px;
+  font-weight: 400; letter-spacing: -.01em; color: var(--text);
+}
+.home-methode p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-soft); }
+.home-methode code {
+  font-size: 12px; background: var(--bg); padding: 1px 5px; border-radius: 4px;
+}
+@media (max-width: 760px) {
+  .home-methodes { grid-template-columns: 1fr; max-width: 520px; }
+  .home-title { font-size: 42px; }
+}
 .loading { text-align: center; color: var(--accent); padding: 80px 0; font-weight: 600; }
 .error { text-align: center; color: var(--bad); padding: 40px 0; font-weight: 600; }
 
@@ -1150,15 +1258,25 @@ input:focus-visible, a:focus-visible {
 /* --- Modale d'import CSV --------------------------------------------------- */
 .modal-overlay {
   position: fixed; inset: 0; z-index: 100;
-  background: var(--overlay); display: flex; align-items: center; justify-content: center;
+  background: var(--coq-overlay);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
   padding: 20px;
 }
 .modal {
-  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  background: var(--card); border-radius: 20px; box-shadow: var(--coq-modal-shadow);
   max-width: 600px; width: 100%; max-height: 80vh; overflow-y: auto;
   padding: 24px;
 }
-.modal h3 { font-size: 16px; margin: 0 0 8px; font-weight: 600; }
+.modal h3 {
+  font-family: var(--font-title); font-size: 24px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1.15; margin: 0 0 8px;
+}
+.modal .idx-head { margin-bottom: 12px; }
+.modal .modal-close {
+  width: 32px; height: 32px; padding: 0; border-radius: 50%;
+  justify-content: center; color: var(--text-soft);
+}
 .modal code { font-size: 12px; background: var(--bg); padding: 2px 6px; border-radius: 4px; }
 /* Mini-fenêtre de saisie (ex. ticker de benchmark libre) : plus étroite qu'une
    modale standard, centrée, pour une action unique. */
@@ -1219,15 +1337,22 @@ input:focus-visible, a:focus-visible {
    scrollbar interne). C'est le DOCUMENT qui défile, comme pour la fiche. Le
    titre d'une vue est donc un titre de page ordinaire : il défile. Ce qui doit
    rester lisible pendant le défilement (bandeau du portefeuille, en-tête de
-   tableau) s'accroche à `--head-top`, la même valeur que le rail — une seule
-   vérité plutôt qu'une cascade `top: 0` puis `--view-head-h`. */
-.app-view { min-width: 0; }
+   tableau) s'accroche à `--head-top` — une seule valeur pour tous les éléments
+   collants plutôt qu'une cascade `top: 0` puis `--view-head-h`. */
+.app-view { min-width: 0; padding: 0 24px; }
 .view-head {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 0 0 8px; margin: 0 0 12px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 0 0 10px; margin: 0 0 48px;
   border-bottom: 1px solid var(--border);
 }
-.view-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.view-head h3 {
+  margin: 0; font-family: var(--font-title); font-size: 32px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1.1;
+}
+.view-head .view-head-sub,
+.view-head p,
+.view-head .idx-hint { margin: 0; font-size: 14px; color: var(--text-soft); }
+.view-head + .idx-hint { font-size: 14px; color: var(--text-soft); }
 .view-head .idx-head-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .view-head .idx-head-actions .btn { white-space: nowrap; }
 /* Les graphes d'une vue se tracent dans un conteneur VISIBLE : ici tout est
@@ -2260,11 +2385,13 @@ input:focus-visible, a:focus-visible {
 
 /* --- Watchlist (#25) ------------------------------------------------------- */
 /* Étoile de la fiche : action, pas section. Le popover est ancré dessous. */
-.header-watch { position: relative; margin-left: auto; align-self: flex-end; }
+.header-watch { position: relative; margin-left: auto; align-self: center; }
 .watch-star {
-  font-size: 13px; font-weight: 600; color: var(--text-soft);
-  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-  padding: 8px 12px; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 40px; padding: 0 16px;
+  font-family: inherit; font-size: 13px; font-weight: 500; color: var(--text);
+  background: var(--card); border: 1px solid var(--border-strong);
+  border-radius: var(--r-pill); cursor: pointer; white-space: nowrap;
 }
 .watch-star:hover { border-color: var(--accent); color: var(--accent); }
 .watch-star.active { color: var(--accent); border-color: var(--accent); background: var(--good-bg); }

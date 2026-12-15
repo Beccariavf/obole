@@ -27,7 +27,7 @@
        deux sens. Le rail reste visible au défilement (sticky). -->
   <aside class="app-rail" aria-label="Espaces d'Obole">
     <button type="button" class="app-brand" @click="goHome()" title="Accueil — revenir à la recherche">
-      <span>Ob<span class="app-brand-accent">ole</span></span>
+      <span>Obole<span class="app-brand-dot">°</span></span>
     </button>
     <nav class="app-rail-nav">
       <template x-for="s in spaces" :key="s.id">
@@ -66,6 +66,13 @@
        reste donc visible ET cliquable d'un espace à l'autre. -->
   <div class="app-view view-analyse" x-show="activeSpace() === 'analyse'">
 
+  <!-- Accueil (aucune fiche) : bande vitrine au-dessus du héros de recherche. -->
+  <div class="empty" x-show="!data && !loading && !error">
+    <span class="home-step">Analyse</span>
+    <h1 class="home-title">Où en est le cours, face à sa propre tendance ?</h1>
+    <p class="home-sub">Tape un ticker pour afficher sa fiche : droite de régression, valorisation, potentiel.</p>
+  </div>
+
   <!-- En-tête de l'espace Analyse — deux rangs, collés ensemble.
        Rang 1 : la recherche et SES actions. Le champ garde 420 px (au-delà, le
        regard perd le curseur) ; les actions occupent la droite du rang, là où
@@ -75,6 +82,10 @@
        haut n'aurait plus rien d'un héros. -->
   <div class="searchbar" :class="{ 'is-hero': !data && !loading }">
     <div class="search-wrap">
+      <span class="search-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      </span>
       <input class="search-input" type="text" placeholder="Ticker ou nom (ex. Total, Pernod, AAPL)"
              x-model="query" @input="onSearchInput()" @keydown.enter="pickFirstOrLoad()"
              @keydown.escape="suggestions = []" autocomplete="off" />
@@ -92,15 +103,31 @@
               :title="'Revenir à « ' + (backTo?.name || '') + ' »'">
         <span x-text="'← Retour à « ' + (backTo?.name || '') + ' »'"></span>
       </button>
-      <button class="btn ghost" x-show="data" @click="refresh()" title="Rafraîchir les données">↻</button>
+      <button class="btn ghost search-refresh" x-show="data" @click="refresh()" title="Rafraîchir les données">↻</button>
       <button class="btn" @click="backTo = null; load()">Analyser</button>
     </div>
   </div>
 
-  <!-- États -->
-  <div class="empty" x-show="!data && !loading && !error">
-    Tape un ticker pour afficher sa fiche : droite de régression, valorisation, potentiel.
+  <!-- Accueil : les trois gestes de la méthode, statiques (aucun appel réseau). -->
+  <div class="home-methodes" x-show="!data && !loading && !error">
+    <article class="home-methode">
+      <span class="home-methode-trait mauve" aria-hidden="true"></span>
+      <h2>Droite d'Obole</h2>
+      <p>Régression OLS de <code>ln(prix)</code> sur le temps (années) : la pente annualisée est la performance de fond ; les résidus donnent σ.</p>
+    </article>
+    <article class="home-methode">
+      <span class="home-methode-trait electrique" aria-hidden="true"></span>
+      <h2>Distance σ</h2>
+      <p>Écart vertical du cours à la droite, en écarts-types de résidus → la valorisation. Négatif = sous sa tendance.</p>
+    </article>
+    <article class="home-methode">
+      <span class="home-methode-trait peche" aria-hidden="true"></span>
+      <h2>Potentiel 5 / 10 ans</h2>
+      <p>Rendement annualisé nécessaire pour rejoindre la droite sur l'horizon.</p>
+    </article>
   </div>
+
+  <!-- États -->
   <div class="loading" x-show="loading">Analyse en cours…</div>
   <div class="error" x-show="error" x-text="error"></div>
 
@@ -110,18 +137,22 @@
       <div class="fiche-main">
       <!-- Header -->
       <div class="header">
-        <div class="name" x-text="data.identity.name || data.identity.ticker"></div>
-        <div class="price">
-          <span x-text="fmt(data.identity.last_price)"></span><span class="ccy" x-text="data.identity.currency"></span>
-        </div>
-        <div class="meta">
-          <span class="chip" x-show="isRatio()" style="color:var(--accent);border-color:var(--accent)">Ratio</span>
-          <span class="chip" x-show="isBasket()" style="color:var(--accent);border-color:var(--accent)">Indice</span>
-          <span class="chip" x-text="data.identity.ticker"></span>
-          <span class="chip" x-show="data.identity.sector" x-text="data.identity.sector"></span>
-          <span class="chip" x-show="data.identity.country" x-text="data.identity.country"></span>
-          <span class="chip" x-show="data.identity.market_cap" x-text="'Capi ' + fmtCap(data.identity.market_cap)"></span>
-          <template x-for="w in data.warnings"><span class="chip warn" x-text="w"></span></template>
+        <div class="header-identity">
+          <div class="header-line">
+            <div class="name" x-text="data.identity.name || data.identity.ticker"></div>
+            <div class="price">
+              <span x-text="fmt(data.identity.last_price)"></span><span class="ccy" x-text="data.identity.currency"></span>
+            </div>
+          </div>
+          <div class="meta">
+            <span class="meta-item meta-kind" x-show="isRatio()">Ratio</span>
+            <span class="meta-item meta-kind" x-show="isBasket()">Indice</span>
+            <span class="meta-item meta-ticker" x-text="data.identity.ticker"></span>
+            <span class="meta-item" x-show="data.identity.sector" x-text="data.identity.sector"></span>
+            <span class="meta-item" x-show="data.identity.country" x-text="data.identity.country"></span>
+            <span class="meta-item" x-show="data.identity.market_cap" x-text="'Capi ' + fmtCap(data.identity.market_cap)"></span>
+            <template x-for="w in data.warnings"><span class="chip warn" x-text="w"></span></template>
+          </div>
         </div>
         <!-- Étoile watchlist (#25) : ajout/déplacement/retrait en un geste. Le
              rail reste du contenu ; l'action vit près de l'identité du titre. -->
@@ -914,7 +945,12 @@
       <!-- Modale d'import CSV -->
       <div class="modal-overlay" x-show="showImportModal" @click.self="showImportModal = false">
         <div class="modal">
-          <h3>Importer des données manuelles</h3>
+          <div class="idx-head">
+            <h3>Importer des données manuelles</h3>
+            <div class="idx-head-actions">
+              <button class="btn small ghost modal-close" @click="showImportModal = false" aria-label="Fermer">✕</button>
+            </div>
+          </div>
           <template x-if="!importPreview">
             <div>
               <p style="font-size:13px;color:var(--text-soft);margin:8px 0 14px">
@@ -953,7 +989,7 @@
                         <td x-text="row.year"></td>
                         <td x-text="row.metric"></td>
                         <td x-text="fmt(row.value)"></td>
-                        <td><span x-text="row.override ? 'écrasement' : 'ajout'" style="font-size:11px;color:var(--text-soft)"></span></td>
+                        <td><span x-text="row.override ? 'écrasement' : 'ajout'" style="font-size:12px;color:var(--text-soft)"></span></td>
                       </tr>
                     </template>
                   </tbody>
@@ -3198,7 +3234,7 @@
       <div class="idx-head">
         <h3 x-text="detailCard ? detailCard.title : ''"></h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closeChartDetail()" aria-label="Fermer">✕</button>
+          <button class="btn small ghost modal-close" @click="closeChartDetail()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <div class="detail-toolbar">
@@ -3247,7 +3283,7 @@
       <div class="idx-head">
         <h3>Export CSV</h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closeExport()">✕</button>
+          <button class="btn small ghost modal-close" @click="closeExport()" aria-label="Fermer">✕</button>
         </div>
       </div>
 
@@ -3309,7 +3345,7 @@
       <div class="idx-head">
         <h3>Événements</h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closeEvents()">✕</button>
+          <button class="btn small ghost modal-close" @click="closeEvents()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <p class="idx-hint">Annote des dates importantes : elles apparaissent comme des repères verticaux sur le graphe (dans la période affichée uniquement).</p>
@@ -3374,6 +3410,7 @@
           <h3>Tester mes convictions</h3>
           <div class="idx-head-actions">
             <button class="btn small ghost" @click="closeConviction()">← Watchlist</button>
+            <button class="btn small ghost modal-close" @click="closeConviction()" aria-label="Fermer">✕</button>
           </div>
         </div>
         <div class="cv-progress-row">
@@ -3435,6 +3472,7 @@
           <div class="idx-head-actions">
             <span class="cv-count"><span x-text="convictionResult?.comparisons || 0"></span> comparaisons</span>
             <button class="btn small ghost" @click="closeConviction()">← Watchlist</button>
+            <button class="btn small ghost modal-close" @click="closeConviction()" aria-label="Fermer">✕</button>
           </div>
         </div>
         <!-- Seuils ET échelle : l'indice affiché doit être lisible sans ouvrir
@@ -3517,7 +3555,7 @@
       <div class="idx-head">
         <h3 x-text="'Performance (TWR) — ' + pfBenchmarkLabel(pfBenchmark)"></h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closePfChartFull()" aria-label="Fermer">✕</button>
+          <button class="btn small ghost modal-close" @click="closePfChartFull()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <div class="mini-chart pf-detail-chart" id="pf-detail-plot"></div>
@@ -3544,7 +3582,7 @@
       <div class="idx-head">
         <h3 x-text="pfDetailTitle()"></h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closePerfDetail()" aria-label="Fermer">✕</button>
+          <button class="btn small ghost modal-close" @click="closePerfDetail()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <p class="idx-hint" x-show="pfDetailError" style="color:var(--bad)" x-text="pfDetailError"></p>
