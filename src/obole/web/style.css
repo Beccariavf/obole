@@ -1585,8 +1585,16 @@ input:focus-visible, a:focus-visible {
 }
 
 /* --- Section Valorisation : calculatrice de prix juste (#20) ---------------- */
-.val-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.val-head h2 { margin: 0; }
+.val-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.val-head-titles { min-width: 0; }
+.val-head h2 {
+  margin: 0; font-family: var(--font-title); font-size: 32px; font-weight: 400;
+  line-height: 1.1; letter-spacing: -.01em; color: var(--text);
+}
+.val-sub {
+  margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-soft);
+}
+.val-sub-sep { margin: 0 6px; color: var(--text-faint); }
 /* Segmented control Graphique / Matrice (capsule grise, onglet actif blanc). */
 .seg-control { display: inline-flex; background: var(--bg-sunk); border-radius: var(--r-pill); padding: 3px; gap: 2px; }
 .seg-btn {
@@ -1595,31 +1603,40 @@ input:focus-visible, a:focus-visible {
   color: var(--text-soft); border-radius: var(--r-pill); cursor: pointer;
 }
 .seg-btn:hover { color: var(--text); }
-.seg-btn.on { background: var(--card); color: var(--accent); border-color: var(--border); box-shadow: var(--shadow); }
+.seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg-btn.on { background: var(--card); color: var(--text); border-color: var(--border); box-shadow: var(--shadow); }
 
-.val-kpis { display: flex; gap: 34px; margin: 14px 0 4px; flex-wrap: wrap; }
-.val-kpi-label {
-  font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
-  color: var(--text-soft); margin-bottom: 3px;
+/* Trois blocs pleins : la couleur porte le jugement, la valeur en Oswald. */
+.val-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); margin: 20px 0 4px; }
+.val-kpi {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  border: none; border-radius: var(--r-card); padding: 20px 24px;
 }
-.val-kpi-value { font-size: 21px; font-weight: 700; color: var(--text); }
-.val-kpi-value.accent { color: var(--accent); }
-.val-kpi-value.good { color: var(--good); }
-.val-kpi-value.bad { color: var(--bad); }
+.val-kpi-fair { background: var(--peche); color: var(--peche-text); }
+.val-kpi-good { background: var(--good-bg); color: var(--good-ink); }
+.val-kpi-bad { background: var(--bad-bg); color: var(--bad-ink); }
+.val-kpi-neutral { background: var(--neutral-bg); color: var(--text); }
+.val-kpi-label {
+  font-size: 12px; font-weight: 500; line-height: 1.4; color: inherit;
+}
+.val-kpi-value {
+  font-family: var(--font-num); font-size: 40px; font-weight: 300; line-height: 1.05;
+  letter-spacing: -.01em; color: inherit; overflow-wrap: anywhere;
+}
 
-.val-layout { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-.val-view-head { display: flex; justify-content: flex-end; }
+.val-layout { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-4); }
 .val-main { min-width: 0; }
-.val-main .card { padding: 14px 16px; }
+.val-main .card { padding: var(--sp-5); }
 
-/* Barre Paramètres compacte (Option A) : une seule rangée dense de champs
-   (labels courts au-dessus), les actions à droite. Remplace l'ancien pavé
-   pleine largeur. Replie en 2 rangées < 1000px et en colonne < 720px. */
-.val-params { padding: 12px 14px; }
+/* Barre Paramètres compacte : champs 34 px, libellés 12 px au-dessus, actions
+   en icônes 34 px. Replie en 3 colonnes < 1000 px et en 2 colonnes < 720 px. */
+.val-params { padding: 14px 16px; }
 .val-bar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 14px; align-items: end; }
 .val-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.val-cell > span { font-size: 12px; color: var(--text-soft); font-weight: 600; letter-spacing: .01em; }
-.val-cell .search-input { padding: 7px 10px; font-size: 13px; }
+.val-cell > span { font-size: 12px; color: var(--text-soft); font-weight: 500; letter-spacing: .01em; }
+.val-cell .search-input {
+  height: 34px; padding: 0 10px; font-size: 13px; border-radius: var(--r-ctl);
+}
 .val-cell-check { justify-content: flex-end; }
 .val-check-inline { display: flex; align-items: center; gap: 7px; font-size: 13px; height: 34px; }
 .val-bar-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
@@ -1629,9 +1646,9 @@ input:focus-visible, a:focus-visible {
    `currentColor` : plein accent (Enregistrer) / ghost (Télécharger, Réinitialiser). */
 .btn-icon { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .btn-icon .ico { width: 18px; height: 18px; }
-.val-bar-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.val-bar-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
 .val-hints { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--text-soft); }
-.val-hints .val-forecast { color: var(--brown); font-weight: 600; }
+.val-hints .val-forecast { color: var(--peche-text); font-weight: 600; }
 .val-hints .val-median { color: var(--text); font-weight: 600; }
 .val-error { color: var(--bad); font-size: 12px; margin: 8px 0 0; }
 
@@ -1640,6 +1657,8 @@ input:focus-visible, a:focus-visible {
   .val-bar-actions { justify-content: flex-start; }
 }
 @media (max-width: 720px) {
+  .val-kpis { grid-template-columns: 1fr; }
+  .val-kpi-value { font-size: 32px; }
   .val-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
