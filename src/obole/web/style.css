@@ -758,7 +758,7 @@ select.pf-ctl {
 }
 .searchbar.is-hero .search-wrap { flex: 0 0 auto; width: 100%; max-width: 420px; min-width: 0; }
 .searchbar.is-hero .search-input { height: 52px; font-size: 15px; }
-.searchbar.is-hero .search-actions { margin-left: 0; }
+.searchbar.is-hero .search-actions { margin-left: 0; justify-content: center; }
 .searchbar.is-hero .search-actions .btn { min-width: 160px; justify-content: center; }
 
 /* Actions du rang : « Analyser » en pilule primaire 44 px, le rafraîchissement
@@ -1083,7 +1083,52 @@ input:focus-visible, a:focus-visible {
 .cagr-value.bad { color: var(--bad); }
 .cagr-value.neutral { color: var(--text); }
 
-.empty { text-align: center; color: var(--text-soft); padding: 80px 0; }
+/* Accueil (registre vitrine) : bande centrée, un seul axe avec la recherche. */
+.empty {
+  text-align: center; color: var(--text-soft);
+  padding: 96px 24px 0; margin: 0 auto; max-width: 760px;
+}
+.home-step {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 12px;
+  border-radius: var(--r-pill); background: var(--good-bg); color: var(--good-ink);
+  font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+}
+.home-title {
+  font-family: var(--font-title); font-size: 56px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1.05; color: var(--text);
+  margin: 18px auto 0; max-width: 720px;
+}
+.home-sub {
+  font-size: 18px; line-height: 1.5; color: var(--text-soft);
+  max-width: 560px; margin: 16px auto 0;
+}
+.home-methodes {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px; max-width: 960px; margin: 64px auto 0;
+}
+.home-methode {
+  padding: var(--sp-5); text-align: left;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r-card); box-shadow: var(--shadow);
+}
+.home-methode-trait {
+  display: block; width: 24px; height: 3px; border-radius: 2px; margin-bottom: 16px;
+}
+.home-methode-trait.mauve { background: var(--mauve-ink); }
+.home-methode-trait.electrique { background: var(--accent); }
+.home-methode-trait.peche { background: var(--peche-ink); }
+.home-methode h2 {
+  margin: 0 0 8px; font-family: var(--font-title); font-size: 22px;
+  font-weight: 400; letter-spacing: -.01em; color: var(--text);
+}
+.home-methode p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-soft); }
+.home-methode code {
+  font-size: 12px; background: var(--bg); padding: 1px 5px; border-radius: 4px;
+}
+@media (max-width: 760px) {
+  .home-methodes { grid-template-columns: 1fr; max-width: 520px; }
+  .home-title { font-size: 42px; }
+}
 .loading { text-align: center; color: var(--accent); padding: 80px 0; font-weight: 600; }
 .error { text-align: center; color: var(--bad); padding: 40px 0; font-weight: 600; }
 

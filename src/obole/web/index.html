@@ -66,6 +66,13 @@
        reste donc visible ET cliquable d'un espace à l'autre. -->
   <div class="app-view view-analyse" x-show="activeSpace() === 'analyse'">
 
+  <!-- Accueil (aucune fiche) : bande vitrine au-dessus du héros de recherche. -->
+  <div class="empty" x-show="!data && !loading && !error">
+    <span class="home-step">Analyse</span>
+    <h1 class="home-title">Où en est le cours, face à sa propre tendance ?</h1>
+    <p class="home-sub">Tape un ticker pour afficher sa fiche : droite de régression, valorisation, potentiel.</p>
+  </div>
+
   <!-- En-tête de l'espace Analyse — deux rangs, collés ensemble.
        Rang 1 : la recherche et SES actions. Le champ garde 420 px (au-delà, le
        regard perd le curseur) ; les actions occupent la droite du rang, là où
@@ -101,10 +108,26 @@
     </div>
   </div>
 
-  <!-- États -->
-  <div class="empty" x-show="!data && !loading && !error">
-    Tape un ticker pour afficher sa fiche : droite de régression, valorisation, potentiel.
+  <!-- Accueil : les trois gestes de la méthode, statiques (aucun appel réseau). -->
+  <div class="home-methodes" x-show="!data && !loading && !error">
+    <article class="home-methode">
+      <span class="home-methode-trait mauve" aria-hidden="true"></span>
+      <h2>Droite d'Obole</h2>
+      <p>Régression OLS de <code>ln(prix)</code> sur le temps (années) : la pente annualisée est la performance de fond ; les résidus donnent σ.</p>
+    </article>
+    <article class="home-methode">
+      <span class="home-methode-trait electrique" aria-hidden="true"></span>
+      <h2>Distance σ</h2>
+      <p>Écart vertical du cours à la droite, en écarts-types de résidus → la valorisation. Négatif = sous sa tendance.</p>
+    </article>
+    <article class="home-methode">
+      <span class="home-methode-trait peche" aria-hidden="true"></span>
+      <h2>Potentiel 5 / 10 ans</h2>
+      <p>Rendement annualisé nécessaire pour rejoindre la droite sur l'horizon.</p>
+    </article>
   </div>
+
+  <!-- États -->
   <div class="loading" x-show="loading">Analyse en cours…</div>
   <div class="error" x-show="error" x-text="error"></div>
 
