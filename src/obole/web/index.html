@@ -225,14 +225,11 @@
       </div>
 
       <!-- Graphe héro (section Résumé uniquement) -->
-      <div class="card hero section" style="margin-top:6px" x-show="activeSection === 'resume'">
-        <div class="chart-stack"><div id="chart"></div></div>
-
-        <!-- Slider de période à deux poignées (style référence) -->
-        <div class="period" tabindex="0" @keydown="onPeriodKey($event)"
-           @focus="periodFocused = true" @blur="periodFocused = false">
-          <div class="period-label">
-            <span>Période : <span x-text="rangeLabel()"></span></span>
+      <div class="card hero section" x-show="activeSection === 'resume'">
+        <div class="hero-head">
+          <h3 class="hero-title">Cours et droite d'Obole</h3>
+          <div class="period-label hero-period">
+            <span class="hero-period-range" x-text="rangeLabel()"></span>
             <span class="period-hint" x-show="winLocked && periodFocused" title="Utilise les flèches du clavier pour déplacer la fenêtre de régression dans le temps">· ← → pour déplacer</span>
             <!-- Fenêtre de confiance (#25) : la droite que la watchlist et le
                  « Prix juste » du Résumé utilisent. Prix bruts, jusqu'au dernier cours. -->
@@ -269,6 +266,30 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <div class="hero-chart-row">
+          <div class="chart-stack"><div id="chart"></div></div>
+          <!-- Règle des zones (fiche 4.13) : libellés et bornes serveur. -->
+          <aside class="hero-zones" aria-label="Zones de distance à la droite d'Obole">
+            <template x-for="zone in heroZoneList()" :key="zone.label">
+              <div class="hero-zone"
+                   :class="'z-' + (zone.good === true ? 'good' : zone.good === false ? 'bad' : 'neutral') + (zone.current ? ' is-current' : '')"
+                   :aria-current="zone.current ? 'true' : null"
+                   :data-zone="zone.label">
+                <span class="hero-zone-tri" x-show="zone.current" aria-hidden="true">◀</span>
+                <span class="hero-zone-text">
+                  <span class="hero-zone-label" x-text="zone.label"></span>
+                  <span class="hero-zone-bound" x-text="zone.bound"></span>
+                </span>
+              </div>
+            </template>
+          </aside>
+        </div>
+
+        <!-- Slider de période à deux poignées (style référence) -->
+        <div class="period" tabindex="0" @keydown="onPeriodKey($event)"
+           @focus="periodFocused = true" @blur="periodFocused = false">
           <div class="dual-slider">
             <div class="ds-track"></div>
             <div class="ds-fill" :style="`left:${pctStart()}%; right:${100 - pctEnd()}%`"></div>

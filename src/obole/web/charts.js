@@ -2,11 +2,12 @@
 import { C } from "./theme.js";
 import {
   olsLog, betaLive, corrLive, scored, ratioGood,
-  REG_YEARS_DEFAULT, REG_YEARS_FINANCIAL, RATIO_THRESHOLDS, POTENTIAL_HORIZONS,
+  LABELS, REG_YEARS_DEFAULT, REG_YEARS_FINANCIAL, RATIO_THRESHOLDS, POTENTIAL_HORIZONS,
   QUANT_GROUPS, METRIC_UNITS, CHART_HEIGHTS,
 } from "./thresholds.js";
 import { slug } from "./util.js";
 import { CURSOR_MARGIN_R } from "./cursor.js";
+import { heroZones as buildHeroZones, zoneIndex, zoneFill } from "./hero-zones.js";
 
 // Types de cartes SANS graphe (bandeaux de chiffres : CAGR, KPI dividende).
 // SOURCE UNIQUE côté front : consommée par `chartsMixin.isChartCard` ET par
@@ -43,6 +44,33 @@ export const chartsMixin = {
     return sv.value < 0
       ? "Le cours est sous sa tendance de fond."
       : "Le cours est au-dessus de sa tendance de fond.";
+  },
+
+  // Zones σ affichées par la règle des zones : libellés/bornes serveur,
+  // polarité lue via `scored`, zone courante via `zoneIndex` (données live).
+  heroZoneList() {
+    const labels = LABELS.distance;
+    const zones = buildHeroZones(labels);
+    const current = zoneIndex(this.ind("distance_sigma")?.value, labels);
+    return zones.map((zone, i) => {
+      const good = zone.probe == null ? null : scored(zone.probe, "distance", 2).good;
+      const bound = this._zoneBoundLabel(zone);
+      return { ...zone, good, current: i === current, bound };
+    });
+  },
+
+  // Borne σ lisible d'une zone (signe moins typographique, virgule française).
+  _zoneBoundLabel(zone) {
+    const f = (v) => {
+      if (v == null) return "";
+      const abs = Math.abs(v).toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+      const sign = v > 0 ? "+" : v < 0 ? "\u2212" : "";
+      return sign + abs + "σ";
+    };
+    if (zone.lower == null && zone.upper != null) return "< " + f(zone.upper);
+    if (zone.upper == null && zone.lower != null) return "≥ " + f(zone.lower);
+    if (zone.lower != null && zone.upper != null) return f(zone.lower) + " → " + f(zone.upper);
+    return "";
   },
 
   // Nombre d'années de la fenêtre fixe (mode figé) selon le type d'entreprise.
@@ -421,10 +449,63 @@ export const chartsMixin = {
     }
     const ys = series.slice(i0, i1 + 1);
 
-    const band = (yLow, yHigh, color) => [
+    // Échelle Y : ajustée à la plage visible (évite l'aplatissement).
+    let yMin = Infinity, yMax = -Infinity;
+    for (let i = 0; i < ys.length; i++) {
+      if (ys[i] == null) continue;
+      yMin = Math.min(yMin, ys[i], lo2[i]); yMax = Math.max(yMax, ys[i], up2[i]);
+    }
+    const yRange = this.logScale
+      ? [Math.log10(yMin * 0.97), Math.log10(yMax * 1.03)]
+      : [yMin * 0.97, yMax * 1.03];
+
+    // --- Bandes de zones σ : bornes et libellés lus du serveur (aucun seuil
+    // littéral). La zone du dernier cours (computeLive) est allumée et sa
+    // borne tracée en plein ; les autres restent pâles.
+    const labels = LABELS.distance;
+    const zones = buildHeroZones(labels);
+    const activeZone = zoneIndex(this.ind("distance_sigma")?.value, labels);
+    const yAxisTop = this.logScale ? Math.pow(10, yRange[1]) : yRange[1];
+    const yAxisBottom = this.logScale ? Math.pow(10, yRange[0]) : yRange[0];
+    const boundCurves = new Map();
+    for (const [upper] of labels) {
+      if (upper == null || boundCurves.has(upper)) continue;
+      const curve = [];
+      for (let i = i0; i <= i1; i++) {
+        const t = (new Date(allDates[i]) - t0) / (365.25 * 864e5);
+        curve.push(Math.exp(a + b * t + upper * sigma));
+      }
+      boundCurves.set(upper, curve);
+    }
+    const zoneBand = (yLow, yHigh, color) => [
       { x: xs, y: yHigh, line: { width: 0 }, hoverinfo: "skip", showlegend: false, mode: "lines" },
       { x: xs, y: yLow, fill: "tonexty", fillcolor: color, line: { width: 0 }, hoverinfo: "skip", showlegend: false, mode: "lines" },
     ];
+    const flat = (v) => xs.map(() => v);
+    const normalBands = [];
+    let activeBand = [];
+    zones.forEach((zone, i) => {
+      const good = zone.probe == null ? null : scored(zone.probe, "distance", 2).good;
+      const yLow = zone.lower == null ? flat(yAxisBottom) : boundCurves.get(zone.lower);
+      const yHigh = zone.upper == null ? flat(yAxisTop) : boundCurves.get(zone.upper);
+      if (!yLow || !yHigh) return;
+      const pair = zoneBand(yLow, yHigh, zoneFill(good, i === activeZone, C));
+      if (i === activeZone) activeBand = pair;
+      else normalBands.push(...pair);
+    });
+    const activeBounds = new Set();
+    if (activeZone >= 0 && zones[activeZone]) {
+      if (zones[activeZone].lower != null) activeBounds.add(zones[activeZone].lower);
+      if (zones[activeZone].upper != null) activeBounds.add(zones[activeZone].upper);
+    }
+    const zoneLines = [];
+    for (const [k, curve] of boundCurves.entries()) {
+      zoneLines.push({
+        x: xs, y: curve, mode: "lines", hoverinfo: "skip", showlegend: false,
+        line: { color: C.mauveInk, width: 0.75, opacity: activeBounds.has(k) ? 1 : 0.4 },
+      });
+    }
+
     // --- Marqueurs de transactions (#17.4) : triangles achat/vente du
     // PORTEFEUILLE (jamais la table events). Couche d'annotation PURE : ils
     // n'entrent NI dans la régression NI dans les bandes (droite calculée plus
@@ -456,11 +537,10 @@ export const chartsMixin = {
     }
 
     const traces = [
-      ...band(line, up2, C.badFill),
-      ...band(line, up1, C.badFill),
-      ...band(lo1, line, C.goodFill),
-      ...band(lo2, line, C.goodFill),
-      { x: xs, y: line, name: "droite d'Obole", mode: "lines", line: { color: C.neutral, width: 1.5, dash: "dash" } },
+      ...normalBands,
+      ...activeBand,
+      ...zoneLines,
+      { x: xs, y: line, name: "droite d'Obole", mode: "lines", line: { color: C.mauveInk, width: 1.5, dash: "dash" } },
       { x: xs, y: ys, name: "Cours", mode: "lines", line: { color: C.accent, width: 2 } },
       ...txTraces,
     ];
@@ -479,16 +559,6 @@ export const chartsMixin = {
     // curseur marque déjà le dernier cours (et suit la souris), en évitant un
     // double point superposé au repos. `lastX` ne sert plus qu'au bornage de l'axe.
     const lastX = xs[xs.length - 1];
-
-    // Échelle Y : ajustée à la plage visible (évite l'aplatissement).
-    let yMin = Infinity, yMax = -Infinity;
-    for (let i = 0; i < ys.length; i++) {
-      if (ys[i] == null) continue;
-      yMin = Math.min(yMin, ys[i], lo2[i]); yMax = Math.max(yMax, ys[i], up2[i]);
-    }
-    const yRange = this.logScale
-      ? [Math.log10(yMin * 0.97), Math.log10(yMax * 1.03)]
-      : [yMin * 0.97, yMax * 1.03];
 
     // --- Annotations d'événements : design minimaliste (case « Événements »).
     // Segment vertical PÂLE (gris de la droite, pointillé fin) partant du
@@ -523,26 +593,53 @@ export const chartsMixin = {
           y: yConv(yTop),
           text: ev.label, showarrow: false,
           xanchor: "center", yanchor: "bottom",
-          font: { size: 10, color: C.text },
+          font: { size: 12, color: C.text },
           hovertext: ev.description ? `${ev.label} — ${ev.date.slice(0, 4)}<br>${ev.description}` : ev.label,
         });
       }
     }
 
+    // --- Étiquette σ ancrée sur le dernier point de la courbe (valeur live de
+    // computeLive, déjà calculée). Fond blanc, contour de la polarité serveur.
+    const heroAnnotations = [...evAnnotations];
+    const dist = this.ind("distance_sigma");
+    if (dist && dist.value != null && ys.length) {
+      const lastY = ys[ys.length - 1] ?? line[line.length - 1];
+      if (lastY != null) {
+        const col = dist.good === true ? C.accent : dist.good === false ? C.bad : C.neutral;
+        const zAbs = Math.abs(dist.value).toFixed(2).replace(".", ",");
+        const zTxt = (dist.value > 0 ? "+" : dist.value < 0 ? "\u2212" : "") + zAbs + " σ";
+        heroAnnotations.push({
+          x: xs[xs.length - 1],
+          y: this.logScale ? Math.log10(lastY) : lastY, xref: "x", yref: "y",
+          text: zTxt, showarrow: false,
+          xanchor: "right", yanchor: "bottom", xshift: -10, yshift: 14,
+          bgcolor: C.surface, bordercolor: col, borderwidth: 1.5, borderpad: 4,
+          font: { family: C.fontText, size: 12, color: C.text },
+        });
+      }
+    }
+
     const layout = {
-      margin: { l: 52, r: CURSOR_MARGIN_R, t: 16, b: 28 },
+      margin: { l: 52, r: CURSOR_MARGIN_R, t: 48, b: 28 },
       height: CHART_HEIGHTS.hero, paper_bgcolor: "transparent", plot_bgcolor: "transparent",
       font: { family: C.fontText, size: 12, color: C.text },
       // `showspikes:false` : on supprime la ligne verticale native de Plotly,
       // remplacée par celle, discrète, de l'overlay du curseur.
-      xaxis: { gridcolor: C.grid, showline: false, range: [xs[0], lastX], showspikes: false },
-      yaxis: { type: this.logScale ? "log" : "linear", gridcolor: C.grid, showline: false, range: yRange },
-      showlegend: this.showMA, legend: { orientation: "h", y: 1.1, font: { size: 11 } },
+      xaxis: {
+        gridcolor: C.grid, showline: false, range: [xs[0], lastX], showspikes: false,
+        tickfont: { family: C.fontText, size: 12, color: C.text },
+      },
+      yaxis: {
+        type: this.logScale ? "log" : "linear", gridcolor: C.grid, showline: false, range: yRange,
+        tickfont: { family: C.fontText, size: 12, color: C.text },
+      },
+      showlegend: this.showMA, legend: { orientation: "h", y: 1.1, font: { size: 12 } },
       // Hover NATIF désactivé : l'overlay du curseur est la source unique du
       // readout prix·σ/date. Le tooltip unifié se superposait à l'overlay
       // (double lecture) — `hovermode:false` le supprime.
       hovermode: false,
-      annotations: evAnnotations,
+      annotations: heroAnnotations,
       shapes: evShapes,
     };
     Plotly.react("chart", traces, layout, { displayModeBar: false, responsive: true }).then(() => {
