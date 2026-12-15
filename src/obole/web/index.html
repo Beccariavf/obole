@@ -399,34 +399,58 @@
       </div>
 
       <!-- Sections analytiques : blocs de la section ACTIVE uniquement -->
-      <!-- Badge de fiabilité de la section Dividende : rendu UNE fois au niveau
-           de la section (hors de la boucle des groupes, sinon répété). -->
+      <!-- Bannière d'information de la section Dividende : rendue UNE fois au
+           niveau de la section (hors de la boucle des groupes, sinon répétée). -->
       <div class="div-warnings" x-show="activeSection === 'dividende' && dividendWarnings().length">
-        <template x-for="w in dividendWarnings()" :key="w">
-          <span class="reliability-badge" x-text="w"></span>
-        </template>
+        <div class="reliability-banner" role="status">
+          <span class="reliability-banner-icon" aria-hidden="true">ⓘ</span>
+          <span class="reliability-banner-text">
+            <template x-for="(w, i) in dividendWarnings()" :key="w">
+              <span x-text="(i ? ' · ' : '') + w"></span>
+            </template>
+          </span>
+        </div>
       </div>
       <template x-for="grp in sectionGroups()" :key="grp.title">
         <div class="section" x-show="grp.cards.length">
           <h2 x-text="grp.title"></h2>
           <div class="charts-grid">
             <template x-for="c in grp.cards" :key="c.id">
-              <div class="card mini" :class="{ wide: isWideCard(c) }">
+              <div class="card mini" :class="{ wide: isWideCard(c), 'kpi-card': c.type === 'kpi' }">
                 <h3>
-                  <span x-text="c.title"></span>
+                  <span class="card-title" x-text="c.title"></span>
                   <!-- Puce de couverture : dit la VÉRITÉ sur l'axe (une série de
                        4 ans ne doit pas se lire comme 17 ans). Masquée sur les
                        cartes sans axe temporel (CAGR, KPI). -->
                   <span class="card-span" x-show="cardSpanOf(c) > 1"
                         x-text="cardSpanOf(c) + ' ans'"
                         :title="'Données disponibles : ' + cardSpanOf(c) + ' exercice(s)'"></span>
-                  <span class="info-btn" @click.stop="toggleInfo(c.id)" x-text="showInfo[c.id] ? '✕' : 'ⓘ'"></span>
+                  <button type="button" class="info-btn" @click.stop="toggleInfo(c.id)"
+                          :aria-expanded="showInfo[c.id] ? 'true' : 'false'"
+                          :aria-label="'Plus d’informations sur ' + c.title"
+                          x-text="showInfo[c.id] ? '✕' : 'ⓘ'"></button>
                   <!-- Zoom plein écran : les cartes à graphe seulement (une carte
                        KPI n'a rien à agrandir). -->
                   <button type="button" class="expand-btn" x-show="isChartCard(c)"
                           @click.stop="openChartDetail(c)"
-                          title="Agrandir" aria-label="Agrandir le graphique">⤢</button>
+                          title="Agrandir" aria-label="Agrandir le graphique">↗</button>
                 </h3>
+
+                <!-- Dernière valeur en tête de carte : lecture « où en est-on ».
+                     Le chiffre est en Oswald, l'unité en encre douce ; la
+                     polarité ne sert plus qu'au point de 6 px. -->
+                <div class="card-lead" x-show="cardLeadOf(c).length">
+                  <template x-for="p in cardLeadOf(c)" :key="p.label">
+                    <div class="lead-item">
+                      <span class="lead-label" x-show="cardLeadOf(c).length > 1" x-text="p.label"></span>
+                      <span class="lead-figure">
+                        <span class="judge-dot" :class="polarity(p.good)" aria-hidden="true"></span>
+                        <span class="lead-value" x-text="pillValue(p)"></span>
+                        <span class="lead-unit" x-show="pillUnit(p)" x-text="pillUnit(p)"></span>
+                      </span>
+                    </div>
+                  </template>
+                </div>
 
                 <!-- Info-bulle cliquable -->
                 <div class="info-panel" x-show="showInfo[c.id]" x-text="infoText(c.id)"></div>
@@ -437,19 +461,25 @@
                     <template x-for="g in cagrItems()" :key="g.label">
                       <div class="cagr-item">
                         <div class="cagr-label" x-text="g.label"></div>
-                        <div class="cagr-value" :class="polarity(g.good)" x-text="g.display"></div>
+                        <div class="cagr-value">
+                          <span class="judge-dot" :class="polarity(g.good)" aria-hidden="true"></span>
+                          <span x-text="g.display"></span>
+                        </div>
                       </div>
                     </template>
                   </div>
                 </template>
 
-                <!-- Dividende : Métriques clés (bandeau de chiffres) -->
+                <!-- Dividende : Métriques clés (rangée de tuiles calmes) -->
                 <template x-if="c.type === 'kpi'">
                   <div class="cagr-row">
                     <template x-for="k in dividendKeyMetrics()" :key="k.title">
                       <div class="cagr-item">
                         <div class="cagr-label" x-text="k.title"></div>
-                        <div class="cagr-value" :class="polarity(k.good)" x-text="k.display"></div>
+                        <div class="cagr-value">
+                          <span class="judge-dot" :class="polarity(k.good)" aria-hidden="true"></span>
+                          <span x-text="k.display"></span>
+                        </div>
                       </div>
                     </template>
                   </div>
@@ -466,10 +496,11 @@
                 <p class="na" x-show="isChartCard(c) && cardEmptyOf(c)">
                   Pas assez de données pour tracer ce graphique (2 ans minimum).
                 </p>
-                <!-- Pastilles de dernière valeur (lecture rapide sous le graphe). -->
-                <div class="card-pills" x-show="cardPillsOf(c).length">
-                  <template x-for="p in cardPillsOf(c)" :key="p.label">
-                    <span class="pill" :class="polarity(p.good)">
+                <!-- Pastilles secondaires (High/Médiane/Low, Perf/CAGR) sous le graphe. -->
+                <div class="card-pills" x-show="cardSecondaryPillsOf(c).length">
+                  <template x-for="p in cardSecondaryPillsOf(c)" :key="p.label">
+                    <span class="pill">
+                      <span class="judge-dot" :class="polarity(p.good)" aria-hidden="true"></span>
                       <b x-text="p.label + ' : '"></b><span x-text="p.display"></span>
                     </span>
                   </template>

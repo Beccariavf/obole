@@ -783,6 +783,50 @@ export const chartsMixin = {
     return this.cardPills(c);
   },
 
+  // Dernière valeur promue en tête de carte : les pastilles de métriques
+  // (Quantitatif, Payout, Retour à l'actionnaire) quittent le pied de carte
+  // pour la lecture « où en est-on ». Les stats de fenêtre (High/Médiane/Low,
+  // Perf/CAGR) restent, elles, des pastilles secondaires sous le graphe.
+  cardLeadOf(c) {
+    if (this.isValuationCard(c)) return [];
+    if (typeof this.dividendSeriesPills === "function" && this.isDividendCard(c)) {
+      if (c.type === "lines" || c.type === "stacked") return this.dividendSeriesPills(c);
+      return [];
+    }
+    if (c.type === "line" || c.type === "bars" || c.type === "shares") return this.cardPills(c);
+    return [];
+  },
+
+  cardSecondaryPillsOf(c) {
+    if (this.isValuationCard(c) && typeof this.valuationPills === "function") {
+      return this.valuationPills(c);
+    }
+    if (typeof this.dividendSeriesPills === "function" && this.isDividendCard(c)) {
+      if (c.type === "yield") return this.yieldPills(c);
+      if (c.type === "divbars") return this.dividendPerfPills();
+      return [];
+    }
+    return [];
+  },
+
+  // Sépare le nombre de son unité pour la hiérarchie typographique de la dernière
+  // valeur (Oswald 300 28 px + unité 13 px encre douce). Aucun calcul : on ne
+  // coupe qu'un affichage déjà formaté (« 10 % », « 8,2× », « 1,2 Md€ »).
+  splitPillDisplay(display) {
+    const s = String(display ?? "");
+    const m = s.match(/^([+\-−]?[\d\s\u00a0\u202f.,]+)\s*(.*)$/);
+    if (!m || !m[2]) return { value: s, unit: "" };
+    return { value: m[1].trim(), unit: m[2].trim() };
+  },
+
+  pillValue(p) {
+    return this.splitPillDisplay(p?.display).value;
+  },
+
+  pillUnit(p) {
+    return this.splitPillDisplay(p?.display).unit;
+  },
+
   // --- Rendu des cartes : route selon le type --------------------------
 
   drawMinis() {

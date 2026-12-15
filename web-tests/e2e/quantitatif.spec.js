@@ -4,19 +4,20 @@ import { expect, test } from "@playwright/test";
 // On vérifie le rendu RÉEL (pas seulement les titres) : pastilles de dernière
 // valeur, échelle temporelle honnête, et comparateur multi-métriques.
 
-test("section Quantitatif : pastilles de dernière valeur sous les graphes", async ({ page }) => {
+test("section Quantitatif : dernière valeur en tête des graphes", async ({ page }) => {
   await page.goto("/#RI.PA/quantitatif");
   await expect(page.locator(".header")).toBeVisible();
 
-  // Une pastille par métrique tracée, avec un libellé « nom : valeur ».
-  const pills = page.locator(".card-pills .pill");
-  await expect(pills.first()).toBeVisible();
-  expect(await pills.count()).toBeGreaterThan(5);
+  // Une valeur de tête par métrique tracée : le chiffre Oswald 300 et son
+  // unité en encre douce, avec la polarité portée par le point de 6 px.
+  const leads = page.locator(".card-lead .lead-item");
+  await expect(leads.first()).toBeVisible();
+  expect(await leads.count()).toBeGreaterThan(5);
   // Métriques de BILAN seulement : Yahoo ne fournit pas toujours le compte de
   // résultat d'un titre (RI.PA, décembre 2026 : CA, marges et EBITDA absents
   // par intermittence). Le test vérifie le rendu, pas la disponibilité de la source.
-  await expect(pills.filter({ hasText: "ROE" }).first()).toBeVisible();
-  await expect(pills.filter({ hasText: "ROIC" }).first()).toBeVisible();
+  await expect(leads.filter({ hasText: "ROE" }).first()).toBeVisible();
+  await expect(leads.filter({ hasText: "ROIC" }).first()).toBeVisible();
 
   // La puce de couverture dit la vérité sur l'axe (une série courte = peu d'années).
   await expect(page.locator(".card-span").filter({ hasText: "ans" }).first()).toBeVisible();

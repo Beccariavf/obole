@@ -977,6 +977,10 @@ input:focus-visible, a:focus-visible {
      au-delà, la liste défile — elle ne grandit jamais au-delà du graphe. */
   --pf-entry-menu-h: 260px;
 }
+/* Rythme des sections analytiques (#48) : 48 px au-dessus de chaque groupe,
+   16 px sous le titre de groupe (socle Inter 600 12 px capitales). */
+.section { margin-top: var(--sp-7); }
+.section > h2 { margin: 0 0 var(--sp-4) 2px; }
 /* Grille des cartes : FLEX en retour à la ligne, pas GRID.
    Grid est incapable d'étirer une rangée incomplète : une carte seule sur trois
    colonnes laissait 807 px de vide (mesuré), et un `repeat(3)` forcé produisait
@@ -989,21 +993,31 @@ input:focus-visible, a:focus-visible {
    Le plancher reste 380 px, mais `flex-shrink: 1` + `min-width: 0` le laissent
    rétrécir sous 380 px de conteneur — sinon la grille imposait cette largeur à
    la colonne et débordait à 390 px de fenêtre. */
-.charts-grid { display: flex; flex-wrap: wrap; gap: 14px; }
+.charts-grid { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
 .charts-grid > .card.mini { flex: 1 1 380px; min-width: 0; }
 .charts-grid > .card.mini.wide { flex-basis: 100%; }
-.mini { padding: 14px 16px; }
-.mini h3 { font-size: 13px; margin: 0 0 8px; font-weight: 600; }
-.mini h3 .info-btn {
-  display: inline-block; cursor: pointer; font-size: 14px; color: var(--text-soft);
-  margin-left: 6px; user-select: none; vertical-align: middle;
+.mini { padding: var(--sp-5); }
+/* En-tête de carte de graphe : titre serif 20 px à gauche, puce de couverture,
+   puis les boutons icône ronds 28 px à droite (encre douce, survol --bg-sunk). */
+.mini h3 {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px;
+  font-family: var(--font-title); font-size: 20px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1.2; margin: 0 0 8px;
 }
-.mini h3 .info-btn:hover { color: var(--accent); }
-.mini h3 .expand-btn {
-  float: right; cursor: pointer; font-size: 15px; color: var(--text-soft);
-  background: none; border: none; padding: 0 2px; line-height: 1; user-select: none;
+.mini h3 .card-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.mini h3 .info-btn, .mini h3 .expand-btn {
+  width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%;
+  background: none; color: var(--text-soft); font-family: var(--font-text);
+  font-size: 14px; line-height: 1; display: inline-flex; align-items: center;
+  justify-content: center; cursor: pointer; user-select: none;
 }
-.mini h3 .expand-btn:hover { color: var(--accent); }
+.mini h3 .info-btn { margin-left: auto; }
+.mini h3 .info-btn:hover, .mini h3 .expand-btn:hover {
+  color: var(--text); background: var(--bg-sunk);
+}
+.mini h3 .info-btn:focus-visible, .mini h3 .expand-btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
 .info-panel {
   font-size: 12px; color: var(--text-soft); line-height: 1.5;
   background: var(--bg); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px;
@@ -1016,14 +1030,22 @@ input:focus-visible, a:focus-visible {
 .mini .pf-corr-test-chart { height: var(--chart-h-pf-corr-test); }
 .mini .na { color: var(--text-soft); font-size: 13px; padding: 30px 0; text-align: center; }
 
-/* Bandeau CAGR / KPI dividende : chiffres alignés sans graphe */
-.cagr-row { display: flex; gap: 18px; flex-wrap: wrap; padding: 14px 0 6px; }
+/* Bandeau CAGR / KPI dividende : chiffres alignés sans graphe. */
+.cagr-row { display: flex; gap: 18px; flex-wrap: wrap; padding: 4px 0 2px; }
 .cagr-item { flex: 1; min-width: 90px; }
-.cagr-label { font-size: 12px; color: var(--text-soft); margin-bottom: 4px; }
-.cagr-value { font-size: 20px; font-weight: 600; }
-.cagr-value.good { color: var(--good); }
-.cagr-value.bad { color: var(--bad); }
-.cagr-value.neutral { color: var(--text); }
+.cagr-label { font-size: 12px; color: var(--text-soft); margin-bottom: 4px; line-height: 1.35; }
+.cagr-value {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--font-num); font-size: 28px; font-weight: 300;
+  letter-spacing: -.01em; line-height: 1.05; color: var(--text);
+}
+/* « Métriques clés » (wide) devient une rangée de tuiles calmes : le libellé
+   reste à 12 px encre douce, la valeur en Oswald 300 28 px, la polarité n'est
+   plus qu'un point de 6 px. */
+.mini.kpi-card .cagr-row { gap: 12px; padding: 2px 0 0; }
+.mini.kpi-card .cagr-item {
+  background: var(--bg); border-radius: var(--r-ctl); padding: 8px 12px;
+}
 
 .empty { text-align: center; color: var(--text-soft); padding: 80px 0; }
 .loading { text-align: center; color: var(--accent); padding: 80px 0; font-weight: 600; }
@@ -1037,34 +1059,64 @@ input:focus-visible, a:focus-visible {
 .btn.small { height: 34px; padding: 0 14px; font-size: 13px; border-radius: var(--r-pill); }
 
 /* --- Comparateur de métriques (bas du Quantitatif) ------------------------- */
-.card-hint { font-size: 12px; color: var(--text-soft); font-weight: 400; margin-left: 8px; }
-.compare-picker { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
+.card-hint {
+  font-family: var(--font-text); font-size: 12px; color: var(--text-soft);
+  font-weight: 400; margin-left: 8px;
+}
+.compare-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
 .compare-chip {
-  font-size: 12px; color: var(--text-soft); background: var(--bg);
-  border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; cursor: pointer;
+  display: inline-flex; align-items: center; min-height: 28px;
+  font-family: inherit; font-size: 12px; font-weight: 500; color: var(--text-soft);
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--r-pill);
+  padding: 0 12px; cursor: pointer;
 }
 .compare-chip:hover { border-color: var(--accent); color: var(--accent); }
-.compare-chip.active { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.compare-chip.active {
+  color: var(--good-ink); background: var(--good-bg); border-color: transparent;
+}
+.compare-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .compare-chip:disabled { opacity: .4; cursor: not-allowed; }
 .compare-chip:disabled:hover { border-color: var(--border); color: var(--text-soft); }
 
 /* Puce de couverture d'une carte (« N ans ») : dit la vérité sur l'axe. */
 .card-span {
-  font-size: 12px; color: var(--text-soft); background: var(--bg);
-  border: 1px solid var(--border); border-radius: 999px;
-  padding: 1px 7px; margin-left: 8px; font-weight: 500; vertical-align: middle;
+  display: inline-flex; align-items: center; height: 24px; white-space: nowrap;
+  font-family: var(--font-text); font-size: 12px; color: var(--text-soft);
+  background: var(--bg-sunk); border: none; border-radius: var(--r-pill);
+  padding: 0 9px; font-weight: 500;
 }
 
-/* Pastilles de dernière valeur (sous le graphe) : lecture « où en est-on ».
-   Fond neutre + texte coloré par polarité (bleu=bon / rouge=mauvais). */
-.card-pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 4px; }
-.card-pills .pill {
-  font-size: 12px; color: var(--text); background: var(--bg);
-  border-radius: 999px; padding: 4px 11px; white-space: nowrap;
+/* Dernière valeur promue en tête de carte : chiffre Oswald 300 28 px + unité
+   13 px encre douce, polarité portée par un point de 6 px. */
+.card-lead { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: flex-end; margin: 0 0 8px; }
+.card-lead .lead-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.card-lead .lead-label { font-size: 12px; color: var(--text-soft); line-height: 1.3; }
+.card-lead .lead-figure { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
+.card-lead .lead-value {
+  font-family: var(--font-num); font-size: 28px; font-weight: 300;
+  letter-spacing: -.01em; line-height: 1.05; color: var(--text);
 }
-.card-pills .pill b { font-weight: 600; }
-.card-pills .pill.good { color: var(--good-ink); background: var(--good-bg); }
-.card-pills .pill.bad { color: var(--bad-ink); background: var(--bad-bg); }
+.card-lead .lead-unit {
+  font-family: var(--font-text); font-size: 13px; color: var(--text-soft);
+}
+
+/* Pastilles secondaires (High/Médiane/Low, Perf/CAGR) sous le graphe : 12 px,
+   fond neutre, la couleur de jugement n'est qu'un point de 6 px. */
+.card-pills { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 0; }
+.card-pills .pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--text); background: var(--bg);
+  border-radius: var(--r-pill); padding: 4px 10px; white-space: nowrap;
+}
+.card-pills .pill b { font-weight: 500; color: var(--text-soft); }
+
+.judge-dot {
+  width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%;
+  display: inline-block; background: var(--neutral); align-self: center;
+}
+.judge-dot.good { background: var(--accent); }
+.judge-dot.bad { background: var(--bad); }
+.judge-dot.neutral { background: var(--neutral); }
 
 /* --- Zoom plein écran d'un mini-chart ------------------------------------- */
 .detail-toolbar {
