@@ -30,7 +30,7 @@ export const chartsMixin = {
   scored,
   fmt(v) { return v == null ? "—" : Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 }); },
 
-  // Format d'affichage du z du verdict : virgule française et signe moins
+  // Format d'affichage du z de la distance à la droite : virgule française et signe moins
   // typographique (la valeur liée reste celle de `ind('distance_sigma')`).
   fmtVerdictZ(v) {
     if (v == null || Number.isNaN(Number(v))) return "—";

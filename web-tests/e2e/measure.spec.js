@@ -25,8 +25,8 @@ async function plotGeometry(page) {
 
 // Clic droit maintenu de (fx1, fy1) à (fx2, fy2) dans la zone de tracé.
 async function rightDrag(page, fx1, fy1, fx2, fy2) {
-  // La bande verdict pousse le graphe sous le pli du viewport e2e : on l'amène
-  // dans la zone visible avant de viser ses coordonnées.
+  // La mise en page du héro pousse le graphe sous le pli du viewport e2e : on
+  // l'amène dans la zone visible avant de viser ses coordonnées.
   await page.locator("#chart").scrollIntoViewIfNeeded();
   const geo = await plotGeometry(page);
   const at = (fx, fy) => ({

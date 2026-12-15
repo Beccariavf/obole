@@ -77,6 +77,11 @@ test("colonne de lecture : la bascule « dessous » place la colonne sous le gra
   const sideAside = await aside.boundingBox();
   const sideChart = await chart.boundingBox();
   expect(sideAside.x).toBeGreaterThan(sideChart.x + sideChart.width - 1);
+  const plotWidth = () => page.evaluate(() => {
+    const gd = document.getElementById("chart");
+    return gd?._fullLayout?.width || gd?.querySelector(".main-svg")?.getBoundingClientRect().width || 0;
+  });
+  const sidePlotWidth = await plotWidth();
 
   await page.locator("[data-kpi-layout='below']").click();
   await expect(page.locator("[data-kpi-layout='below']")).toHaveAttribute("aria-pressed", "true");
@@ -84,8 +89,10 @@ test("colonne de lecture : la bascule « dessous » place la colonne sous le gra
   const belowAside = await aside.boundingBox();
   const belowChart = await chart.boundingBox();
   expect(belowAside.y).toBeGreaterThan(belowChart.y + belowChart.height - 1);
-  // Le graphe est redimensionné sur la largeur pleine de la carte.
+  // Le graphe est redimensionné sur la largeur pleine de la carte, et Plotly a
+  // réellement reflowé (pas seulement le conteneur CSS).
   await expect.poll(async () => (await chart.boundingBox()).width).toBeGreaterThan(sideChart.width + 10);
+  await expect.poll(plotWidth).toBeGreaterThan(sidePlotWidth + 10);
   // La liste occupe la largeur de la rangée sous les quatre cartes.
   const list = await page.locator(".hero-read-list").boundingBox();
   expect(list.width).toBeGreaterThan(belowAside.width - 2);
