@@ -1121,7 +1121,7 @@ input:focus-visible, a:focus-visible {
 /* Sous 640 px, la table défile DANS sa carte (le conteneur porte l'overflow) au
    lieu d'imposer sa largeur max-content à toute la page. */
 @media (max-width: 640px) {
-  .mkw-card { width: calc(100vw - 32px); max-width: 100%; }
+  .mkw-card { width: 100%; max-width: 100%; }
   .mkw-table { min-width: 560px; }
 }
 
@@ -1650,7 +1650,7 @@ input:focus-visible, a:focus-visible {
 /* Barre Paramètres compacte : champs 34 px, libellés 12 px au-dessus, actions
    en icônes 34 px. Replie en 3 colonnes < 1000 px et en 2 colonnes < 720 px. */
 .val-params { padding: 14px 16px; }
-.val-bar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 14px; align-items: end; }
+.val-bar { display: grid; grid-template-columns: minmax(170px, 1.5fr) repeat(5, minmax(0, 1fr)); gap: 8px 14px; align-items: end; }
 .val-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .val-cell > span { font-size: 12px; color: var(--text-soft); font-weight: 500; letter-spacing: .01em; }
 .val-cell .search-input {
@@ -1670,6 +1670,13 @@ input:focus-visible, a:focus-visible {
 .val-hints .val-forecast { color: var(--peche-text); font-weight: 600; }
 .val-hints .val-median { color: var(--text); font-weight: 600; }
 .val-error { color: var(--bad); font-size: 12px; margin: 8px 0 0; }
+
+/* Sous 900 px l'en-tête d'analyse n'est plus collant et le shell passe en
+   colonne : les sections D doivent garder la largeur du conteneur (jamais
+   celle de leur contenu, sinon une table large élargit toute la page). */
+@media (max-width: 899px) {
+  .val-section, #these-section, #resultats-section { width: calc(100vw - 48px); max-width: 100%; min-width: 0; }
+}
 
 @media (max-width: 1000px) {
   .val-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1699,7 +1706,8 @@ input:focus-visible, a:focus-visible {
 .val-layer {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
   border-radius: var(--r-pill); border: 1px solid transparent;
-  font-size: 12px; color: var(--text-soft); white-space: nowrap;
+  font-size: 12px; color: var(--text-soft); white-space: normal;
+  max-width: 100%; min-width: 0;
 }
 .val-layer .val-sw { width: 14px; height: 10px; border-radius: 2px; flex: none; }
 .val-layer .val-sw-price { height: 2px; background: var(--accent); }
@@ -1709,7 +1717,7 @@ input:focus-visible, a:focus-visible {
 .val-layer .val-sw-dividend { background: var(--teal); }
 .val-toggle {
   background: var(--card); border-color: var(--border-strong); color: var(--text);
-  cursor: pointer; font-family: inherit;
+  cursor: pointer; font-family: inherit; white-space: nowrap;
 }
 .val-toggle:hover { border-color: var(--accent); }
 .val-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1782,45 +1790,51 @@ input:focus-visible, a:focus-visible {
    Aucune couleur nouvelle : uniquement les tokens de :root. */
 
 /* --- Profil société --------------------------------------------------- */
-.profile-card { padding: 16px 20px; }
-/* Grille UNIQUE fluide (#21.4) : les lignes se répartissent sur toute la largeur
-   disponible. `minmax(min(420px, 100%), 1fr)` donne DEUX colonnes sur une fiche
-   pleine largeur (une troisième ne laissait pas assez de place aux valeurs
-   longues : l'URL du site et « · dans 43 j » se coupaient), et retombe à UNE
-   colonne en dessous — un `minmax(420px, …)` nu débordait sa carte de 360 à
-   580 px, le track ne descendant jamais sous 420 px. Libellé à largeur FIXE
-   partagée pour que toutes les valeurs s'alignent au même x. */
+.profile-card { padding: 22px 24px; }
+.profile-card-title,
+.thesis-card-title {
+  font-family: var(--font-title); font-size: 22px; font-weight: 400;
+  line-height: 1.15; letter-spacing: -.01em; color: var(--text); margin: 0;
+}
+.profile-card-title { margin-bottom: 16px; }
+/* Grille de définition : libellé 12 px encre douce au-dessus, valeur 14 px encre.
+   Trois colonnes sur large, deux sous 1000 px, une sous 680 px. */
 .profile-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
-  gap: 0 24px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 24px;
 }
 .profile-grid > .idx-hint { grid-column: 1 / -1; }
 .profile-row {
-  display: flex; align-items: baseline; gap: 10px;
-  padding: 7px 0; border-bottom: 1px solid var(--border); min-width: 0;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 0 0 12px; border-bottom: 1px solid var(--border); min-width: 0;
 }
-.profile-label { flex: 0 0 112px; font-size: 12px; color: var(--text-soft); }
+.profile-label { font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--text-soft); }
 .profile-value {
-  font-size: 13.5px; color: var(--text); font-weight: 500;
-  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0;
+  font-size: 14px; font-weight: 500; line-height: 1.45; color: var(--text);
+  display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; min-width: 0;
+  overflow-wrap: anywhere;
 }
 .profile-value a { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
 .profile-value a:hover { text-decoration: underline; }
 .profile-note { font-size: 12px; color: var(--text-soft); font-weight: 400; }
 .agenda-rel { font-size: 12px; color: var(--text-soft); white-space: nowrap; }
-.profile-summary { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.profile-summary { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
 .profile-toggle {
   background: none; border: none; cursor: pointer; padding: 0;
-  font-size: 12.5px; color: var(--text-soft); font-weight: 600;
+  font-size: 13px; color: var(--text-soft); font-weight: 500;
   display: flex; align-items: center; gap: 6px;
 }
 .profile-toggle:hover { color: var(--text); }
-/* La description occupe la largeur restante : le pavé vertical d'une seule
-   colonne étroite laissait un grand blanc à droite (#21.4). Deux colonnes
-   au-delà de 720 px, une seule en dessous. */
+.profile-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 .profile-summary-text {
-  font-size: 13px; line-height: 1.6; color: var(--text-soft);
-  margin: 8px 0 0; columns: 2 340px; column-gap: 28px;
+  font-size: 14px; line-height: 1.6; color: var(--text-soft);
+  margin: 10px 0 0; max-width: 720px;
+}
+@media (max-width: 1000px) {
+  .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .profile-grid { grid-template-columns: 1fr; }
 }
 
 /* --- En-tête de la carte thèse ---------------------------------------- */
@@ -1829,16 +1843,12 @@ input:focus-visible, a:focus-visible {
    n'est plus une étiquette flottante posée sur le fond de page. */
 .thesis-card {
   --thesis-pad-x: 22px;        /* source unique : rembourrage carte ET bande de bord */
-  padding: 18px var(--thesis-pad-x); margin-top: 22px;
+  padding: 18px var(--thesis-pad-x); margin-top: 16px;
 }
 .thesis-card-head {
   display: flex; align-items: center; gap: 10px;
   margin: 0 0 14px; padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
-}
-.thesis-card-title {
-  font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
-  color: var(--text-soft); font-weight: 600;
 }
 .thesis-card-head .spacer { flex: 1; }
 
@@ -1917,7 +1927,7 @@ input:focus-visible, a:focus-visible {
 .save-status.error { color: var(--bad); }
 
 /* --- Bande « Suivi » : échéance + points de contrôle ------------------- */
-.suivi-card { padding: 18px 22px; }
+.suivi-card { padding: 20px 24px; }
 .suivi-label { font-size: 12px; color: var(--text-soft); }
 /* Ligne de tête unique (#21.4) : échéance à gauche, compteur à droite. Le
    compteur est poussé par `margin-left: auto` (pas de `.spacer` global : il
@@ -1931,7 +1941,7 @@ input:focus-visible, a:focus-visible {
 }
 .suivi-earnings-value {
   display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
-  font-size: 13.5px; font-weight: 500; color: var(--text);
+  font-size: 14px; font-weight: 500; color: var(--text);
 }
 .suivi-rel { font-size: 12px; color: var(--text-soft); font-weight: 400; }
 /* Compteur des points de contrôle. Neutre tant que rien n'est coché : un « 0/1 »
@@ -1954,17 +1964,23 @@ input:focus-visible, a:focus-visible {
 
 .suivi-cp-list { list-style: none; margin: 0; padding: 0; }
 .suivi-cp {
-  display: flex; align-items: center; gap: 9px;
-  padding: 6px 0; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 0; border-bottom: 1px solid var(--border);
 }
 .suivi-cp:last-child { border-bottom: none; }
-.suivi-cp label { flex: 1; font-size: 13.5px; line-height: 1.5; cursor: pointer; }
+.suivi-cp label { flex: 1; font-size: 14px; line-height: 1.5; cursor: pointer; min-width: 0; }
 .suivi-cp input[type="checkbox"] {
-  width: 17px; height: 17px; accent-color: var(--accent);
-  cursor: pointer; flex: 0 0 auto;
+  width: 18px; height: 18px; accent-color: var(--accent);
+  cursor: pointer; flex: 0 0 auto; margin: 0;
 }
 /* Un point coché reste lisible mais s'efface : c'est du travail fait. */
 .suivi-cp.done label { color: var(--text-soft); text-decoration: line-through; }
+.suivi-cp-pill {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 10px;
+  border-radius: var(--r-pill); font-size: 12px; font-weight: 500;
+  color: var(--text-soft); background: var(--neutral-bg); white-space: nowrap;
+}
+.suivi-cp-pill.done { color: var(--good-ink); background: var(--good-bg); }
 .suivi-cp-remove {
   background: none; border: none; cursor: pointer; padding: 2px;
   color: var(--text-soft); display: flex; align-items: center;
@@ -1974,22 +1990,23 @@ input:focus-visible, a:focus-visible {
 .suivi-cp:hover .suivi-cp-remove, .suivi-cp-remove:focus-visible { opacity: 1; }
 .suivi-cp-remove:hover { color: var(--bad); }
 
-.suivi-add { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
-.suivi-add .search-input { flex: 1; padding: 7px 10px; font-size: 13px; }
-.suivi-error { font-size: 12.5px; color: var(--bad); margin: 8px 0 0; }
+.suivi-add { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+.suivi-add .search-input { flex: 1; padding: 0 12px; font-size: 13px; }
+.suivi-add .btn { height: 40px; padding: 0 16px; font-size: 14px; }
+.suivi-error { font-size: 12px; color: var(--bad); margin: 8px 0 0; }
 
 /* --- Onglet « Résultats » : suivi, fiches, sources (#46) ---------------- */
 /* Trois cartes au MÊME gabarit (rembourrage de la carte profil), chacune sous
    un h2 de section : le titre vit hors de la carte, la carte porte le contenu. */
-#resultats-section > h2:not(:first-child) { margin-top: 26px; }
-.res-card { padding: 18px 22px; }
+#resultats-section > h2:not(:first-child) { margin-top: 32px; }
+.res-card { padding: 20px 24px; }
 .res-card-head {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  margin: 0 0 14px; padding-bottom: 12px;
+  margin: 0 0 16px; padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
 }
 .res-card-head .spacer { flex: 1; }
-.res-hint { font-size: 13px; color: var(--text-soft); margin: 0 0 14px; line-height: 1.5; }
+.res-hint { font-size: 14px; color: var(--text-soft); margin: 0 0 16px; line-height: 1.5; }
 .earnings-badge {
   font-size: 12px; font-weight: 600; text-transform: uppercase;
   letter-spacing: .05em; color: var(--text-soft);
@@ -2001,20 +2018,20 @@ input:focus-visible, a:focus-visible {
 /* État vide : les trois gestes numérotés, au lieu d'une phrase dense. */
 .earnings-steps {
   margin: 0; padding: 0; list-style: none; counter-reset: step;
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;
 }
 .earnings-steps li {
   counter-increment: step; position: relative;
-  font-size: 13px; line-height: 1.5; color: var(--text-soft);
-  background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
-  padding: 12px 14px 12px 44px;
+  font-size: 14px; line-height: 1.5; color: var(--text-soft);
+  background: var(--bg); border: none; border-radius: 12px;
+  padding: 16px 16px 16px 56px;
 }
 .earnings-steps li::before {
-  content: counter(step); position: absolute; left: 14px; top: 12px;
-  width: 20px; height: 20px; border-radius: 999px;
+  content: counter(step); position: absolute; left: 16px; top: 16px;
+  width: 28px; height: 28px; border-radius: var(--r-pill);
   display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 600; color: var(--accent);
-  background: var(--card); border: 1px solid var(--border);
+  font-family: var(--font-num); font-size: 14px; font-weight: 500;
+  color: var(--good-ink); background: var(--good-bg);
 }
 .earnings-steps b { color: var(--text); font-weight: 600; }
 
@@ -2030,13 +2047,13 @@ input:focus-visible, a:focus-visible {
   font-size: 12px; font-weight: 500; color: var(--text-soft);
 }
 .earnings-field .search-input {
-  width: 100%; height: 36px; padding: 0 10px; font-size: 13px; box-sizing: border-box;
+  width: 100%; height: 40px; padding: 0 12px; font-size: 13px; box-sizing: border-box;
 }
 .field-isin .search-input, .field-lei .search-input {
   font-variant-numeric: tabular-nums; letter-spacing: .02em;
 }
-.earnings-save { height: 36px; }
-.earnings-msg { font-size: 12.5px; color: var(--text-soft); margin: 10px 0 0; }
+.earnings-save { height: 40px; }
+.earnings-msg { font-size: 12px; color: var(--text-soft); margin: 10px 0 0; }
 @media (max-width: 900px) {
   .earnings-form { grid-template-columns: 1fr 1fr; }
   .field-url { grid-column: 1 / -1; }
@@ -2083,23 +2100,34 @@ input:focus-visible, a:focus-visible {
   border-radius: 12px;
   padding: 18px 20px; min-height: 220px; position: relative;
 }
+.thesis-body.is-empty { background: transparent; border: none; border-radius: 0; padding: 0; min-height: 0; }
 .thesis-body.drag-over { outline: 2px dashed var(--accent); outline-offset: -6px; }
-.thesis-loading, .thesis-notice { font-size: 12.5px; color: var(--text-soft); margin: 0; }
+.thesis-loading, .thesis-notice { font-size: 12px; color: var(--text-soft); margin: 0; }
 .thesis-notice { margin-top: 10px; color: var(--accent); }
 
-.thesis-empty { max-width: 62ch; margin: 12px auto; text-align: center; }
-.thesis-empty h3 { font-size: 17px; margin: 0 0 6px; color: var(--text); }
-.thesis-empty p { font-size: 13.5px; color: var(--text-soft); line-height: 1.6; margin: 0 0 16px; }
+.thesis-empty { max-width: 560px; margin: 0 auto; padding: 32px 16px 24px; text-align: center; }
+.thesis-empty-icon {
+  width: 56px; height: 56px; margin: 0 auto 16px; border-radius: var(--r-pill);
+  display: flex; align-items: center; justify-content: center;
+  background: var(--good-bg); color: var(--accent);
+}
+.thesis-empty-icon svg { width: 26px; height: 26px; }
+.thesis-empty h3 {
+  font-family: var(--font-title); font-size: 24px; font-weight: 400;
+  line-height: 1.1; letter-spacing: -.01em; margin: 0 0 10px; color: var(--text);
+}
+.thesis-empty p { font-size: 14px; color: var(--text-soft); line-height: 1.6; margin: 0 auto 20px; max-width: 480px; }
+.thesis-empty-lead b { color: var(--text); font-weight: 600; }
 .thesis-empty-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 /* Même règle que le pied de carte : un libellé ne se coupe jamais en deux. */
 .thesis-empty-actions .btn { white-space: nowrap; }
 .thesis-mcp {
-  margin-top: 18px; padding: 12px 14px; border-radius: 10px;
-  background: var(--good-bg); border: 1px solid var(--border);
+  max-width: 480px; margin: 24px auto 0; padding: 14px 16px; border-radius: var(--r-ctl);
+  background: var(--bg); border: 1px solid var(--border);
   text-align: left; display: flex; flex-direction: column; gap: 4px;
 }
-.thesis-mcp b { font-size: 12.5px; color: var(--accent); }
-.thesis-mcp span { font-size: 12.5px; color: var(--text-soft); line-height: 1.5; }
+.thesis-mcp b { font-size: 12px; color: var(--accent); }
+.thesis-mcp span { font-size: 12px; color: var(--text-soft); line-height: 1.5; }
 
 /* Champ fichier stylé en bouton (aucun JS de décoration). */
 .thesis-file { position: relative; overflow: hidden; }
@@ -2148,7 +2176,7 @@ input:focus-visible, a:focus-visible {
 }
 
 /* --- Sommaire intégré (dérivé, jamais persisté) ------------------------ */
-.md-toc { border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px; }
+.md-toc { max-width: 720px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px; }
 .md-toc-head {
   font-size: 12px; text-transform: uppercase; letter-spacing: .08em;
   color: var(--text-soft); font-weight: 600; margin-bottom: 8px;
@@ -2163,14 +2191,20 @@ input:focus-visible, a:focus-visible {
 .md-toc-num { color: var(--accent); font-size: 12px; min-width: 18px; }
 
 /* --- Corps markdown rendu --------------------------------------------- */
-.md-body { max-width: 72ch; }
-.md-body h1 { font-size: 22px; font-weight: 700; margin: 22px 0 10px; letter-spacing: -.01em; }
-.md-body h2 { font-size: 17px; font-weight: 600; margin: 20px 0 8px; }
-.md-body h3 { font-size: 15px; font-weight: 600; margin: 16px 0 6px; }
+.md-body { max-width: 720px; }
+.md-body h1 {
+  font-family: var(--font-title); font-size: 28px; font-weight: 400;
+  line-height: 1.15; margin: 24px 0 12px; letter-spacing: -.01em;
+}
+.md-body h2 {
+  font-family: var(--font-title); font-size: 22px; font-weight: 400;
+  line-height: 1.2; margin: 22px 0 10px;
+}
+.md-body h3 { font-size: 16px; font-weight: 600; margin: 18px 0 6px; }
 .md-body h1:first-child, .md-body h2:first-child { margin-top: 0; }
-.md-body p { font-size: 15px; line-height: 1.7; margin: 0 0 12px; }
+.md-body p { font-size: 15px; line-height: 1.6; margin: 0 0 12px; }
 .md-body ul, .md-body ol { padding-left: 22px; margin: 0 0 12px; }
-.md-body li { font-size: 15px; line-height: 1.7; }
+.md-body li { font-size: 15px; line-height: 1.6; }
 .md-body blockquote {
   margin: 12px 0; padding: 2px 0 2px 14px;
   border-left: 3px solid var(--accent); color: var(--text-soft);
