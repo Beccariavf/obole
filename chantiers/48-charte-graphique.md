@@ -1,6 +1,6 @@
 # #48 — Nouvelle charte graphique (crème, bleu électrique, mauve, pêche)
 
-> **Statut :** en cours · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
 > **Branche proposée :** `feat/charte-graphique` · **Taille :** 7 jalons (~5-6 sessions)
 
 > **Convention de traçabilité.** La branche est un **repère de travail**, pas une preuve : elle
@@ -206,8 +206,8 @@ Vérifié sur la branche intégrée : lint, format, mypy, pytest hors réseau, `
 perdue : seules la jauge, remplacée par la règle des zones, et des libellés reformulés ont
 changé).
 
-Prochaine action : **revue de l'utilisateur**, puis fusion `--no-ff` dans `main` et statut
-« fait ».
+**Fusionné dans `main`** après revue de l'utilisateur ; le tag `avant-charte-48` reste le
+point de retour à l'état antérieur.
 
 Constat hors périmètre (préexistant, non corrigé) : un changement de hash interne vers
 `#<ticker>/these` sans clic d'onglet ne déclenche pas le chargement de la thèse (l'onglet,
