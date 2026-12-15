@@ -69,6 +69,9 @@
   --font-text: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-num: "Oswald", "Inter", sans-serif;
   --font-title: "Instrument Serif", Georgia, serif;
+  /* lot 2 · équipe F */
+  --pf-glass: color-mix(in srgb, var(--bg) 92%, transparent);
+  --pf-teal-12: color-mix(in srgb, var(--teal) 12%, var(--card));
   /* Texte posé SUR un aplat `--accent` (chips actives, boutons pleins) : un
      token, pour qu'aucune surface ne code sa couleur en dur. */
   /* Chevron des selects (`appearance: none`) : une image de fond ne peut pas
@@ -298,16 +301,18 @@ body {
    disputeraient la même hauteur. */
 .pf-main { flex: 1; min-width: 0; }
 
-/* Onglets horizontaux : remplacent le rail vertical (libellés lisibles). */
-.pf-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; flex-shrink: 0; }
+/* Onglets horizontaux : même langage que les onglets de section de la fiche
+   (texte + trait électrique, jamais de fond coloré). */
+.pf-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 16px; flex-shrink: 0; }
 .pf-tab {
   display: flex; align-items: center; gap: 6px;
-  padding: 9px 16px; font-size: 13.5px; font-weight: 500;
+  padding: 10px 12px; font-family: inherit; font-size: 14px; font-weight: 500;
   color: var(--text-soft); background: none; border: none; cursor: pointer;
   border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: color .12s;
 }
 .pf-tab:hover { color: var(--text); }
-.pf-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.pf-tab.active { color: var(--text); border-bottom-color: var(--accent); }
 .pf-tab.disabled { opacity: .38; cursor: not-allowed; }
 .pf-tab.disabled:hover { color: var(--text-soft); }
 .pf-tab-soon { font-size: 12px; color: var(--neutral); }
@@ -323,14 +328,68 @@ body {
 .pf-edit-hint { font-size: 12px; color: var(--accent); margin: 0 0 10px; font-weight: 500; }
 .pf-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .pf-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.pf-field label { font-size: 12px; color: var(--text-soft); font-weight: 600; }
+.pf-field label { font-size: 12px; color: var(--text-soft); font-weight: 500; }
 .pf-field .search-input { max-width: none; }
+.view-portfolio .pf-field .search-input,
+.view-portfolio .pf-field select,
+.view-portfolio .pf-account-row .search-input {
+  height: 40px; padding: 0 12px; font-family: inherit; font-size: 13px;
+  border: 1px solid var(--border-strong); border-radius: var(--r-ctl);
+  background: var(--field); color: var(--text);
+}
+.view-portfolio .pf-field .search-input:focus,
+.view-portfolio .pf-field select:focus,
+.view-portfolio .pf-account-row .search-input:focus {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus);
+}
 .pf-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+/* Cartes du portefeuille : gabarit de carte de la charte (rayon 16, air 24). */
+.view-portfolio .idx-cat {
+  border: 1px solid var(--border); border-radius: var(--r-card);
+  padding: var(--sp-5); margin-bottom: var(--sp-4);
+}
+.view-portfolio .idx-cat:last-child { margin-bottom: 0; }
+.view-portfolio .idx-cat-head b { font-size: 14px; font-weight: 600; }
+/* Tableaux du portefeuille : en-tête 36 px, rangées 40 px, chiffres à droite. */
+.pf-positions-table, .pf-tx-table, .pf-div-table {
+  width: 100%; border-collapse: collapse; font-size: 13px;
+}
+.pf-positions-table thead th, .pf-tx-table thead th, .pf-div-table thead th {
+  height: 36px; padding: 0 12px; text-align: right; vertical-align: middle;
+  font-size: 12px; font-weight: 500; color: var(--text-soft);
+  background: var(--bg-sunk); border-bottom: 1px solid var(--border);
+}
+.pf-positions-table tbody td, .pf-tx-table tbody td, .pf-div-table tbody td {
+  height: 40px; padding: 0 12px; vertical-align: middle;
+  text-align: right; border-bottom: 1px solid var(--border);
+}
+.pf-positions-table th:first-child, .pf-positions-table td:first-child,
+.pf-tx-table th:first-child, .pf-tx-table td:first-child,
+.pf-div-table th:first-child, .pf-div-table td:first-child { text-align: left; }
+.pf-positions-table td.pf-tag-cell { text-align: left; }
+.pf-positions-table tbody tr:last-child td,
+.pf-tx-table tbody tr:last-child td,
+.pf-div-table tbody tr:last-child td { border-bottom: none; }
+.pf-positions-table tbody tr:hover td,
+.pf-tx-table tbody tr:hover td,
+.pf-div-table tbody tr:hover td { background: var(--row-hover); }
+.pf-num { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.pf-pastille {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px;
+  padding: 0 10px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  background: var(--neutral-bg); color: var(--text-soft);
+}
+.pf-pastille::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor; flex: 0 0 6px;
+}
+.pf-pastille.good { background: var(--good-bg); color: var(--good-ink); }
+.pf-pastille.bad { background: var(--bad-bg); color: var(--bad-ink); }
 
-/* Carte vedette « Positions » : le résultat mis en avant. */
-/* Spécificité `.idx-cat.pf-feature` (0,2,0) : la surface blanche commune de
-   `.idx-cat` est déclarée plus bas ; sans ce poids, elle écraserait le dégradé. */
-.idx-cat.pf-feature { border-color: var(--accent-light); background: linear-gradient(180deg, var(--good-bg), var(--card)); }
+/* Carte vedette « Positions » : carte blanche comme les autres (la hiérarchie
+   vient de la taille et de l'espace, pas d'un dégradé). */
+.idx-cat.pf-feature { border-color: var(--border); background: var(--card); }
 
 .pf-account-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .pf-account-row .search-input { max-width: 260px; }
@@ -364,16 +423,33 @@ body {
 @media (max-width: 720px) {
   .pf-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 899px) {
+  /* La coquille en colonne ne contraint pas la largeur de `.app-main` : on
+     borne la vue à la colonne utile pour qu'aucun en-tête ni bandeau ne
+     déborde à 390 px (les tableaux larges gèrent leur propre défilement). */
+  .view-portfolio { width: calc(100vw - 48px); max-width: 100%; min-width: 0; }
+}
 
 /* --- Risque du portefeuille (#17.3) ----------------------------------------
    Drawdown (aire rouge + référence ambre) puis matrice de corrélation
    divergente bleu↔rouge (bleu = décorrélé = bien). Palette projet : rouge = mal. */
-.pf-risk-card { margin-bottom: 14px; }
+.pf-risk-card { margin-bottom: 16px; }
 .pf-risk-card h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pf-risk-card h3 .k-label { margin-left: auto; }
-.pf-risk-metrics { margin-bottom: 14px; }
-.pf-risk-table { width: 100%; }
-.pf-risk-table td, .pf-risk-table th { padding: 6px 10px; }
+.pf-risk-metrics { margin-bottom: 16px; }
+.pf-risk-table { width: 100%; border-collapse: collapse; }
+.pf-risk-table th {
+  height: 36px; padding: 0 12px; text-align: right;
+  font-size: 12px; font-weight: 500; color: var(--text-soft);
+  background: var(--bg-sunk); border-bottom: 1px solid var(--border);
+}
+.pf-risk-table td {
+  height: 40px; padding: 0 12px; text-align: right;
+  font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--border);
+}
+.pf-risk-table th:first-child, .pf-risk-table td:first-child { text-align: left; }
+.pf-risk-table tbody tr:last-child td { border-bottom: none; }
 .pf-risk-muted { color: var(--text-soft); }
 /* Corrélation moyenne du périmètre (à droite du titre de la matrice). */
 .pf-corr-avg {
@@ -418,8 +494,54 @@ body {
 /* --- Résumé du portefeuille (#17.1) ----------------------------------------
    Grille de lecture rapide : 3 KPI, courbe TWR (vedette) + donut, Top/Flop,
    bandeau compte. Tokens CSS uniquement (aucune couleur en dur). */
-.pf-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.pf-kpis { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); margin-bottom: var(--sp-4); align-items: stretch; }
 .pf-kpi-sub { font-size: 12px; color: var(--text-soft); margin-top: 6px; }
+/* Chiffre-héro : la valeur totale en Oswald 200 56 px, non pleine, puis les
+   deux blocs pleins (Total Return + Dividendes) — jamais plus de trois surfaces
+   de valeurs à l'écran. */
+.pf-hero-kpi {
+  display: flex; flex-direction: column; justify-content: center;
+  padding: var(--sp-5) var(--sp-6); border-radius: var(--r-card);
+}
+.pf-hero-kpi .k-title { font-size: 12px; font-weight: 500; color: var(--text-soft); margin-bottom: 10px; }
+.pf-hero-value {
+  font-family: var(--font-num); font-size: 56px; font-weight: 200;
+  line-height: 1; letter-spacing: -.01em; color: var(--text);
+}
+.pf-hero-sub { font-size: 14px; line-height: 1.4; color: var(--text-soft); margin-top: 10px; }
+.pf-hero-badge {
+  display: inline-flex; align-self: flex-start; margin-top: 14px;
+  padding: 4px 12px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 600; line-height: 1.4;
+}
+.pf-hero-badge.good { color: var(--good-ink); background: var(--good-bg); }
+.pf-hero-badge.bad { color: var(--bad-ink); background: var(--bad-bg); }
+.pf-hero-badge.neutral { color: var(--text-soft); background: var(--neutral-bg); }
+/* Bloc plein (spec §2) : fond pastel, ni filet ni ombre, rayon 16. */
+.pf-block-fill {
+  display: flex; flex-direction: column; justify-content: center;
+  border: none; box-shadow: none; border-radius: var(--r-card);
+  padding: var(--sp-5); background: var(--neutral-bg); color: var(--text);
+}
+.pf-block-fill .k-title {
+  font-size: 12px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; margin-bottom: 10px;
+}
+.pf-block-value { font-family: var(--font-num); font-size: 32px; font-weight: 300; line-height: 1.05; }
+.pf-block-fill .pf-kpi-sub { margin-top: 8px; font-size: 12px; color: var(--text-soft); }
+.pf-block-fill .pf-block-note {
+  display: inline-block; align-self: flex-start; margin-top: 8px;
+  padding: 0; border-radius: 0; background: transparent;
+  font-size: 12px; font-weight: 600; color: var(--text-soft);
+}
+.pf-block-fill.good { background: var(--good-bg); color: var(--good-ink); }
+.pf-block-fill.good .pf-kpi-sub, .pf-block-fill.good .pf-block-note { color: var(--good-ink); }
+.pf-block-fill.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.pf-block-fill.bad .pf-kpi-sub, .pf-block-fill.bad .pf-block-note { color: var(--bad-ink); }
+.pf-block-fill.neutral { background: var(--neutral-bg); color: var(--text); }
+.pf-block-fill.neutral .pf-kpi-sub, .pf-block-fill.neutral .pf-block-note { color: var(--text-soft); }
+.pf-block-div { background: var(--pf-teal-12); color: var(--teal); }
+.pf-block-div .pf-kpi-sub, .pf-block-div .pf-block-note { color: var(--teal); }
 
 /* --- Performance du portefeuille (#17.4) -----------------------------------
    Donut « Répartition des titres » + panneau de stats pondérées, ratios ajustés
@@ -436,21 +558,23 @@ body {
 .pf-context {
   position: sticky; top: var(--head-top); z-index: 6;
   display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap;
-  padding: 10px 16px; margin-bottom: 14px;
-  background: var(--card); border: 1px solid var(--border);
-  border-radius: 12px; box-shadow: var(--shadow);
+  padding: 12px 16px; margin-bottom: 16px;
+  background: var(--pf-glass);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card); box-shadow: var(--shadow);
 }
 .pf-context.busy { opacity: .72; transition: opacity .12s; }
-.pf-context-group { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pf-context-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pf-context-group--bench { margin-left: auto; }
 .pf-context-label {
-  font-size: 12px; font-weight: 700; letter-spacing: .06em;
+  font-size: 12px; font-weight: 600; letter-spacing: .08em;
   text-transform: uppercase; color: var(--text-soft);
 }
 .pf-context-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-/* Contrôle de contexte : hauteur UNIQUE 34 px, rayon 9 px, mêmes bordures pour
-   selects, boutons et chips. Le chevron SVG remplace celui du navigateur
-   (`appearance: none`) pour que les trois familles de contrôles s'alignent. */
+/* Contrôle de contexte : hauteur UNIQUE 34 px, rayon 10 px (spec), mêmes
+   bordures pour selects, boutons et chips. Le chevron SVG remplace celui du
+   navigateur (`appearance: none`) pour que les familles s'alignent. */
 .pf-ctl {
   box-sizing: border-box; height: 34px; min-height: 34px;
   padding: 0 11px; font-size: 13px; line-height: 32px;
@@ -465,20 +589,31 @@ select.pf-ctl {
 }
 .pf-ctl:hover { border-color: var(--accent); color: var(--accent); }
 .pf-ctl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* Bouton du bandeau (« Autre… ») : même gabarit que les selects — inline-flex
-   pour centrer le libellé, sans le line-height de champ. */
+/* Bouton du bandeau (« Autre… ») : bouton secondaire (fond blanc, contour). */
 .pf-ctl-btn {
   display: inline-flex; align-items: center; justify-content: center;
   padding: 0 13px; line-height: 1; font-weight: 500; white-space: nowrap;
-  color: var(--text-soft);
+  color: var(--text); background: var(--card); border-color: var(--border-strong);
 }
+.pf-ctl-btn:hover { border-color: var(--accent); color: var(--accent); }
 .pf-context .pf-presets { margin-left: 0; }
+/* Horizon en segmented control : capsule `--bg-sunk`, onglet actif blanc avec
+   l'ombre légère de la charte. */
+.pf-seg-ctl {
+  display: inline-flex; align-items: center; gap: 2px; padding: 0 2px;
+  height: 34px; background: var(--bg-sunk); border-radius: var(--r-ctl);
+}
 .pf-context .period-chip {
   box-sizing: border-box; height: 34px; min-height: 34px;
-  padding: 0 14px; font-size: 12.5px; line-height: 32px;
-  border-radius: var(--r-ctl); background: var(--card);
+  padding: 0 12px; font-family: inherit; font-size: 13px; font-weight: 500;
+  line-height: 1; border: 1px solid transparent;
+  border-radius: var(--r-ctl); background: transparent; color: var(--text-soft);
 }
-.pf-context .period-chip.active { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.pf-context .period-chip:hover { color: var(--text); border-color: transparent; }
+.pf-context .period-chip.active {
+  color: var(--text); background: var(--card);
+  border-color: var(--border); box-shadow: var(--shadow);
+}
 /* Popover « ticker libre » : ancré SOUS le bouton « Autre… » (aucune modale
    empilée, donc un seul niveau de focus). */
 .pf-bench-free-anchor { position: relative; display: inline-flex; }
@@ -489,8 +624,10 @@ select.pf-ctl {
   padding: 10px; box-shadow: var(--shadow); min-width: 280px;
 }
 .pf-bench-free-pop .search-input { flex: 1 1 auto; min-width: 0; height: 34px; }
-.pf-perf-top { display: grid; grid-template-columns: 1fr 1.4fr; gap: 14px; align-items: start; }
+.pf-perf-top { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; align-items: start; }
 .pf-perf-top .mini-chart { height: 240px; }
+.pf-perf-top > * { min-width: 0; }
+@media (max-width: 900px) { .pf-perf-top { grid-template-columns: minmax(0, 1fr); } }
 .pf-stat-panel { max-height: 420px; overflow-y: auto; }
 .pf-stat-group { margin-top: 12px; }
 .pf-stat-group:first-of-type { margin-top: 4px; }
@@ -508,6 +645,7 @@ select.pf-ctl {
 .pf-stat-value.bad { color: var(--bad); }
 .pf-stat-value.neutral { color: var(--text); }
 .pf-perf-ra, .pf-perf-monthly, .pf-perf-contrib { margin-top: 14px; }
+.pf-perf-table { overflow-x: auto; }
 .pf-perf-ra h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pf-perf-ra .pf-presets { margin-left: auto; }
 /* Carte pleine largeur : sans ça, la 1re colonne (label) ne fait pas « ressort » et
@@ -518,6 +656,12 @@ select.pf-ctl {
 .pf-perf-ra .pf-table td:first-child { width: 100%; }
 .pf-perf-ra .pf-table th,
 .pf-perf-ra .pf-table td { white-space: nowrap; }
+/* À 390 px, les en-têtes de colonnes (benchmark long) passent à la ligne au
+   lieu d'élargir la fiche au-delà de la fenêtre. */
+@media (max-width: 600px) {
+  .pf-perf-ra .pf-table th, .pf-perf-ra .pf-table td { white-space: normal; }
+  .pf-perf-ra .pf-table th, .pf-perf-ra .pf-table td { padding-left: 6px; padding-right: 6px; }
+}
 .pf-perf-monthly h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pf-perf-monthly .pf-presets { margin-left: auto; }
 .pf-perf-contrib h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -526,13 +670,22 @@ select.pf-ctl {
 .pf-contrib-total.good strong { color: var(--accent); }
 .pf-contrib-total.bad strong { color: var(--bad); }
 .pf-table { width: 100%; border-collapse: collapse; }
-.pf-table th { text-align: right; font-size: 12px; color: var(--text-soft); font-weight: 500; padding: 5px 7px; }
+.pf-table th {
+  height: 36px; padding: 0 12px; text-align: right;
+  font-size: 12px; color: var(--text-soft); font-weight: 500;
+  background: var(--bg-sunk); border-bottom: 1px solid var(--border);
+}
 .pf-table th:first-child, .pf-table td:first-child { text-align: left; }
-.pf-table td { padding: 5px 7px; font-size: 13px; font-variant-numeric: tabular-nums; }
-.pf-table td.good { color: var(--accent); }
-.pf-table td.bad { color: var(--bad); }
+.pf-table td {
+  height: 40px; padding: 0 12px; text-align: right;
+  font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--border);
+}
+.pf-table tbody tr:last-child td { border-bottom: none; }
+.pf-table td.good { color: var(--good-ink); }
+.pf-table td.bad { color: var(--bad-ink); }
 .pf-clickable tbody tr { cursor: pointer; }
-.pf-clickable tbody tr:hover { background: var(--bg); }
+.pf-clickable tbody tr:hover { background: var(--row-hover); }
 /* Points d'entrée/sortie : titre cliquable (ligne benchmark) + menu flottant
    ouvert EN SURIMPRESSION au-dessus du graphe. Calqué sur `pf-breakdown-pick` :
    le panneau ne décale jamais le graphe, il le survole. */
@@ -561,8 +714,11 @@ select.pf-ctl {
 .pf-entry-btn.good b { color: var(--accent); }
 .pf-entry-btn.bad b { color: var(--bad); }
 
-.pf-summary-grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 14px; align-items: start; }
-.pf-perf-card { padding: 14px 16px; }
+/* Cartes graphiques du portefeuille : rembourrage 24 px et rayon 16 de la
+   charte (registre outil aéré, une idée par carte). */
+.view-portfolio .card.mini { padding: var(--sp-5); border-radius: var(--r-card); }
+.pf-summary-grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; align-items: start; }
+.pf-perf-card { padding: var(--sp-5); }
 .pf-perf-card h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pf-presets { display: inline-flex; gap: 4px; margin-left: auto; }
 
@@ -630,8 +786,8 @@ select.pf-ctl {
    sélecteurs e2e du zoom de fiche (le portefeuille a son propre état). */
 .pf-detail-chart { width: 100%; height: var(--chart-h-detail); }
 
-.pf-topflop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
-.pf-rank { padding: 14px 16px; }
+.pf-topflop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.pf-rank { padding: var(--sp-5); }
 .pf-rank h3 { display: flex; align-items: center; gap: 8px; }
 .pf-rank-ic { font-size: 16px; font-weight: 700; }
 .pf-rank-ic.good { color: var(--good); }
@@ -663,7 +819,7 @@ select.pf-ctl {
 .pf-rank-perf.neutral, .pf-rank-gain.neutral { color: var(--text-soft); }
 
 .pf-account-banner {
-  display: flex; align-items: center; gap: 24px; margin-top: 16px; padding: 14px 18px;
+  display: flex; align-items: center; gap: 24px; margin-top: 16px; padding: var(--sp-5);
   flex-wrap: wrap;
 }
 .pf-acc-head { display: flex; align-items: center; gap: 12px; }
@@ -674,8 +830,11 @@ select.pf-ctl {
 .pf-acc-kpi-value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 900px) {
-  .pf-summary-grid { grid-template-columns: 1fr; }
+  .pf-summary-grid { grid-template-columns: minmax(0, 1fr); }
+  .pf-summary-grid > * { min-width: 0; }
   .pf-kpis { grid-template-columns: 1fr; }
+  .pf-hero-kpi { padding: var(--sp-5); }
+  .view-portfolio .idx-cat { padding: var(--sp-4); }
   .pf-topflop { grid-template-columns: 1fr; }
   .pf-acc-kpis { margin-left: 0; }
   .pf-acc-kpi { border-left: none; padding-left: 0; }
@@ -2477,7 +2636,7 @@ input:focus-visible, a:focus-visible {
 .pf-kpis--4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
 @media (max-width: 900px) { .pf-kpis--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .pf-kpis--4 { grid-template-columns: 1fr; } }
-.pf-kpis--4 .k-value { font-size: 24px; font-variant-numeric: tabular-nums; }
+.pf-kpis--4 .k-value { font-size: 28px; font-variant-numeric: tabular-nums; }
 .pf-div-hero { margin-bottom: 14px; }
 .pf-div-hero h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 /* Période du héros dividende : une chip « TTM » + un sélecteur d'année, alignés
@@ -2502,7 +2661,7 @@ input:focus-visible, a:focus-visible {
 /* Hauteur MINIMALE seulement : le tracé pose la hauteur réelle (une barre par
    payeur). Une hauteur figée faisait déborder le graphe sur la carte suivante. */
 .pf-div-conc-chart { width: 100%; min-height: var(--chart-h-pf-div-conc); }
-.pf-div-table-card { margin-bottom: 14px; }
+.pf-div-table-card { margin-bottom: 14px; overflow-x: auto; }
 .pf-div-table-card .pf-table td:first-child { font-weight: 600; }
 /* Micro-barre divergente de la colonne Écart : lecture du SIGNE sans lire le
    chiffre. Bleu = la ligne pèse plus en revenu qu'en capital (elle travaille
@@ -2582,61 +2741,101 @@ input:focus-visible, a:focus-visible {
   font-size: 12px; color: var(--text-soft); display: flex; gap: 6px;
 }
 
-/* Modale : barre de tiers + tableau dense (même langage que le screener). */
-.wl-tiers { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 2px; }
+/* Barre de tiers (segmented control + compteurs) et bascule de vue. */
+.wl-tiers { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 16px; }
+.wl-tier-seg {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  max-width: 100%; overflow-x: auto;
+  background: var(--bg-sunk); border-radius: var(--r-pill);
+}
 .wl-tier-btn {
-  font-size: 12.5px; color: var(--text-soft); background: var(--card);
-  border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 500; color: var(--text-soft);
+  background: transparent; border: 1px solid transparent; border-radius: var(--r-pill);
+  padding: 6px 12px; cursor: pointer; white-space: nowrap; flex: 0 0 auto;
   display: inline-flex; align-items: center; gap: 6px;
+  transition: background .15s, color .15s;
 }
-.wl-tier-btn:hover { border-color: var(--accent); color: var(--accent); }
-.wl-tier-btn.active { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.wl-tier-btn:hover { color: var(--text); }
+.wl-tier-btn.active { color: var(--text); background: var(--card); border-color: var(--border); box-shadow: var(--shadow); }
 .wl-count {
-  font-size: 12px; font-weight: 700; min-width: 16px; text-align: center;
-  border-radius: 999px; padding: 1px 5px; background: var(--bg); color: var(--text-soft);
+  font-size: 12px; font-weight: 600; min-width: 18px; text-align: center;
+  border-radius: var(--r-pill); padding: 1px 6px;
+  background: var(--neutral-bg); color: var(--text-soft);
 }
-.wl-tier-btn.active .wl-count { background: var(--on-accent-soft); color: var(--on-accent); }
+.wl-tier-btn.active .wl-count { background: var(--good-bg); color: var(--good-ink); }
 .wl-coverage {
   margin-left: auto; display: flex; align-items: center; gap: 12px;
   font-size: 12px; color: var(--text-soft);
 }
 .wl-hide-fallback { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .wl-generated { white-space: nowrap; }
-.wl-table td { vertical-align: middle; }
+/* Tableau de la spec : en-tête 36 px, rangées 40 px, chiffres à droite,
+   première colonne gelée conservée (`.screen-col-anchor`). */
+.view-watchlist .idx-list { overflow-x: auto; max-width: 100%; }
+.view-watchlist .screen-table-wrap {
+  margin: 0 0 16px; background: var(--card);
+  border: 1px solid var(--border); border-radius: var(--r-card);
+}
+.wl-table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 13px; }
+.wl-table thead th {
+  height: 36px; padding: 0 12px; text-align: right; vertical-align: middle;
+  font-size: 12px; font-weight: 500; color: var(--text-soft);
+  background: var(--bg-sunk); border-bottom: 1px solid var(--border);
+}
+.wl-table thead th:first-child { text-align: left; }
+.wl-table tbody td {
+  height: 40px; padding: 0 12px; text-align: right; vertical-align: middle;
+  font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--border);
+}
+.wl-table tbody td:first-child { text-align: left; font-weight: 400; }
+.wl-table tbody tr:last-child td { border-bottom: none; }
+.wl-table tbody tr:hover td { background: var(--row-hover); }
+.wl-table .screen-col-anchor { background: var(--card); box-shadow: 1px 0 0 var(--border); }
+.wl-table tbody tr:hover .screen-col-anchor { background: var(--row-hover); }
+.wl-table td.idx-actions { white-space: nowrap; }
 .wl-cell-stack { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
 .wl-hint { font-size: 12px; color: var(--text-soft); }
+/* Source du prix juste / du Pot. 5A : badge NEUTRE, jamais un jugement. */
 .wl-src {
-  align-self: flex-start; font-size: 12px; font-weight: 700; letter-spacing: .03em;
-  text-transform: uppercase; border-radius: 5px; padding: 0 4px; line-height: 14px;
+  align-self: flex-start; font-size: 12px; font-weight: 600; letter-spacing: .02em;
+  text-transform: uppercase; border-radius: var(--r-pill); padding: 1px 7px;
+  line-height: 16px; background: var(--neutral-bg); color: var(--text-soft);
+  border: 1px solid var(--border);
 }
-.wl-src-saved { color: var(--accent); background: var(--good-bg); }
-.wl-src-regression, .wl-src-none { color: var(--text-soft); background: var(--bg); }
-.wl-src-valuation { color: var(--accent); background: var(--good-bg); }
+.wl-src-saved, .wl-src-regression, .wl-src-none, .wl-src-valuation {
+  color: var(--text-soft); background: var(--neutral-bg);
+}
 .wl-view-toggle {
-  display: inline-flex; border: 1px solid var(--border); border-radius: 8px;
-  overflow: hidden; background: var(--card);
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  border: none; border-radius: var(--r-pill); background: var(--bg-sunk);
 }
 .wl-view-toggle .btn {
-  border: 0; border-radius: 0; background: transparent; color: var(--text);
-  height: 28px; padding: 3px 10px; font-size: 12px;
+  border: 1px solid transparent; border-radius: var(--r-pill);
+  background: transparent; color: var(--text-soft);
+  height: 32px; padding: 0 14px; font-family: inherit; font-size: 13px; font-weight: 500;
 }
-.wl-view-toggle .btn.active { background: var(--accent); color: var(--on-accent); }
+.wl-view-toggle .btn:hover:not(:disabled) { background: transparent; color: var(--text); }
+.wl-view-toggle .btn.active {
+  background: var(--card); color: var(--text); border-color: var(--border);
+  box-shadow: var(--shadow);
+}
+.wl-view-toggle .btn.active:hover:not(:disabled) { background: var(--card); color: var(--text); }
 .wl-view-toggle .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* Vue cadrans (#26) : trois colonnes de tier, un demi-cercle de marge par tier
-   et par carte. La grille se replie en 2 puis 1 colonne ; la carte reste
-   lisible sans dépendre d'un graphique externe. */
+/* Vue cadrans (#26) : trois colonnes de tier aérées. La carte respire
+   (16 px de rembourrage, 12 px entre cartes) et la marge reste l'unique
+   jugement de la carte. */
 .wl-board {
-  margin: 12px 0;
+  margin: 16px 0;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px; align-content: start;
+  gap: var(--sp-4); align-content: start;
 }
 .wl-board.wl-board-single { grid-template-columns: 1fr; }
 .wl-tier-col {
-  border: 1px solid var(--border); border-radius: 12px; padding: 10px;
-  display: flex; flex-direction: column; gap: 8px; min-width: 0;
-  background: var(--card);
-  background: color-mix(in srgb, var(--card) 65%, var(--bg));
+  border: none; border-radius: var(--r-card); padding: var(--sp-4);
+  display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0;
+  background: color-mix(in srgb, var(--bg) 55%, var(--card));
 }
 .wl-dial { width: 100%; max-width: 116px; height: auto; display: block; margin: 0 auto; }
 .wl-dial-card { max-width: 92px; }
@@ -2650,74 +2849,97 @@ input:focus-visible, a:focus-visible {
 .wl-dial-label { display: block; font-size: 12px; color: var(--text-soft); margin-top: -2px; }
 
 .wl-tier-head {
-  display: flex; justify-content: space-between; gap: 8px;
+  display: flex; justify-content: space-between; gap: var(--sp-3);
   align-items: center; border-bottom: 1px solid var(--border);
-  padding-bottom: 6px;
+  padding-bottom: var(--sp-3);
 }
-.wl-tier-name { margin: 0; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.wl-tier-heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wl-tier-name {
+  margin: 0; font-family: var(--font-title); font-size: 22px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1.1; color: var(--text);
+}
 .wl-tier-hint { font-size: 12px; color: var(--text-soft); }
-.wl-tier-dial { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; text-align: left; }
-.wl-tier-dial .wl-dial { width: 58px; flex: 0 0 58px; max-width: 58px; }
-.wl-tier-dial-texts { display: flex; flex-direction: column; gap: 1px; min-width: 0; white-space: nowrap; }
-.wl-tier-dial .wl-dial-text { font-size: 15px; line-height: 1.1; white-space: nowrap; }
+.wl-tier-dial { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; text-align: left; }
+.wl-tier-dial .wl-dial { width: 72px; flex: 0 0 72px; max-width: 72px; margin: 0; }
+.wl-tier-dial-texts { display: flex; flex-direction: column; gap: 2px; min-width: 0; white-space: nowrap; }
+.wl-tier-dial .wl-dial-text {
+  font-family: var(--font-num); font-size: 28px; font-weight: 300;
+  line-height: 1; color: var(--text); fill: var(--text); white-space: nowrap;
+}
 .wl-tier-dial .wl-dial-label { margin-top: 0; font-size: 12px; white-space: nowrap; }
 
-/* Carte compacte (#26.1) : le mini-cadran est décoratif, la marge est du texte. */
+/* Carte aérée : ligne 1 = titre + marge (Oswald 24), ligne 2 = trois
+   mini-stats, pied = sélecteur de tier + « Voir » discret. */
 .wl-card {
-  border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
-  display: flex; flex-direction: column; gap: 6px; background: var(--card);
+  position: relative;
+  border: 1px solid var(--border); border-radius: var(--r-card); padding: var(--sp-4);
+  display: flex; flex-direction: column; gap: var(--sp-3); background: var(--card);
+  transition: border-color .15s;
 }
+.wl-card:hover, .wl-card:focus-within { border-color: var(--border-strong); }
 .wl-card.row-error { opacity: .7; }
 .wl-card-head {
-  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 24px;
-  align-items: center; gap: 8px; min-height: 28px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 24px;
+  align-items: start; gap: 10px;
 }
-.wl-dial-mini { width: 44px; height: 26px; }
 .wl-card-title {
-  display: flex; flex-direction: column; gap: 1px; align-items: flex-start;
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
   min-width: 0; color: var(--text);
 }
-.wl-card-title .screen-ticker { line-height: 1.15; }
+.wl-card-title .screen-ticker { font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--text); }
 .wl-card-title .screen-name {
-  font-size: 12px; line-height: 1.2; max-width: 100%;
+  font-size: 12px; line-height: 1.3; max-width: 100%; color: var(--text-soft);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .wl-card-margin { display: flex; flex-direction: column; align-items: flex-end; gap: 0; white-space: nowrap; }
-.wl-card-margin > span { font-size: 12px; font-weight: 700; line-height: 1.15; }
+.wl-card-margin > span {
+  font-family: var(--font-num); font-size: 24px; font-weight: 300;
+  line-height: 1; font-variant-numeric: tabular-nums;
+}
 .wl-card-margin .good { color: var(--good); }
 .wl-card-margin .bad { color: var(--bad); }
 .wl-card-margin .neutral { color: var(--text); }
-.wl-card-margin small { font-size: 12px; font-weight: 400; line-height: 1.1; color: var(--text-soft); }
+.wl-card-margin small { font-size: 12px; font-weight: 400; line-height: 1.2; color: var(--text-soft); margin-top: 2px; }
 .wl-card .wl-card-x {
   width: 24px; height: 24px; padding: 0; display: inline-flex;
   align-items: center; justify-content: center; font-size: 12px;
+  border-radius: 50%; border: 1px solid transparent; background: transparent;
+  color: var(--text-soft); opacity: 0;
+  transition: opacity .15s, background .15s, color .15s;
 }
+.wl-card:hover .wl-card-x, .wl-card:focus-within .wl-card-x, .wl-card-x:focus-visible { opacity: 1; }
+.wl-card .wl-card-x:hover { background: var(--bad-bg); color: var(--bad-ink); border-color: transparent; }
+@media (hover: none) { .wl-card .wl-card-x { opacity: 1; } }
 .wl-card-metrics {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px 10px; font-size: 12px; line-height: 1.35;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px; font-size: 12px; line-height: 1.35;
 }
-.wl-card-metric { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.wl-card-metric:nth-child(3) { grid-column: 1 / -1; }
-.wl-card .wl-card-k { min-width: 54px; }
-.wl-card .wl-src { font-size: 12px; line-height: 12px; }
-.wl-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.wl-card .wl-tier-select { height: 24px; font-size: 12px; }
-.wl-card-foot .btn.small { height: 24px; padding: 2px 10px; font-size: 12px; }
+.wl-card-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.wl-card .wl-card-k { font-size: 12px; color: var(--text-soft); min-width: 0; }
+.wl-card-metric > span:not(.wl-card-k):not(.wl-src) {
+  font-size: 13px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums;
+}
+.wl-card .wl-src { font-size: 12px; line-height: 16px; }
+.wl-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wl-card .wl-tier-select { height: 32px; padding: 0 26px 0 10px; font-size: 12px; }
+.wl-card-foot .btn.small {
+  height: 32px; padding: 0 10px; font-size: 13px; font-weight: 500;
+  border: none; background: transparent; color: var(--accent);
+}
+.wl-card-foot .btn.small:hover:not(:disabled) { background: var(--good-bg); color: var(--accent); }
 .wl-card .wl-tier-select:focus-visible,
 .wl-card-foot .btn:focus-visible,
 .wl-card-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wl-tier-empty {
   color: var(--text-soft); font-size: 12px; text-align: center; padding: 14px 0;
-  border: 1px dashed var(--border); border-radius: 8px;
+  border: 1px dashed var(--border); border-radius: var(--r-card);
 }
-
 @media (max-width: 520px) {
-  .wl-card-metrics { grid-template-columns: 1fr; }
-  .wl-card-metric:nth-child(3) { grid-column: auto; }
-}
-.wl-tier-empty {
-  color: var(--text-soft); font-size: 12px; text-align: center; padding: 14px 0;
-  border: 1px dashed var(--border); border-radius: 8px;
+  .wl-card-metrics { gap: 8px; }
+  .wl-tier-btn { padding: 6px 10px; }
+  .wl-coverage { gap: 6px 10px; }
+  .wl-hide-fallback { flex-wrap: wrap; max-width: 100%; }
+  .wl-generated { white-space: normal; }
 }
 @media (max-width: 1100px) {
   .wl-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2726,10 +2948,18 @@ input:focus-visible, a:focus-visible {
 @media (max-width: 900px) {
   .wl-board { grid-template-columns: 1fr; }
 }
-.wl-tier-select {
-  font-size: 12px; color: var(--text); background: var(--field);
-  border: 1px solid var(--border-strong); border-radius: var(--r-ctl); padding: 3px 4px; cursor: pointer;
+@media (max-width: 899px) {
+  .view-watchlist { width: calc(100vw - 48px); max-width: 100%; min-width: 0; }
 }
+.wl-tier-select {
+  font-size: 12px; color: var(--text); background-color: var(--field);
+  background-image: var(--chevron-soft);
+  background-repeat: no-repeat; background-position: right 9px center;
+  appearance: none; -webkit-appearance: none;
+  border: 1px solid var(--border-strong); border-radius: var(--r-ctl);
+  padding: 0 26px 0 10px; cursor: pointer; font-family: inherit;
+}
+.wl-tier-select:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
 .wl-empty { padding: 26px 8px; text-align: center; color: var(--text-soft); }
 .wl-empty p { margin: 4px 0; }
 .wl-legend {
@@ -2741,34 +2971,72 @@ input:focus-visible, a:focus-visible {
 }
 
 /* --- Jeu de convictions (#26) --------------------------------------------- */
+/* Duel plein écran au registre vitrine : deux cartes, VS en Oswald 200 48 px,
+   progression en barre fine électrique ; le résultat garde son tableau, son
+   indice 0-100 et ses badges. */
+.modal.modal-conviction { background: var(--bg); }
+.modal-conviction .idx-head h3 {
+  font-family: var(--font-title); font-size: 32px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1.1;
+}
 .cv-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
 .cv-progress-row { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--text-soft); }
-.cv-progress { flex: 1; height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; }
+.cv-progress { flex: 1; height: 4px; background: var(--bg-sunk); border-radius: var(--r-pill); overflow: hidden; }
 .cv-progress-bar { height: 100%; background: var(--accent); transition: width .2s; }
-.cv-prompt { text-align: center; font-size: 16px; color: var(--text-soft); margin: 8px 0; }
+.cv-prompt { text-align: center; font-size: 17px; color: var(--text-soft); margin: 8px 0; }
 .cv-duel {
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 14px; align-items: center; align-content: center; margin: 8px 0;
+  gap: var(--sp-5); align-items: stretch; align-content: center; margin: 8px 0;
   flex: 1; min-height: 0;
 }
-.cv-side { min-width: 0; }
+.cv-side { min-width: 0; display: flex; }
 .cv-side:first-of-type { grid-column: 1; }
 .cv-side:last-of-type { grid-column: 3; }
-.cv-vs { grid-column: 2; grid-row: 1; font-size: 13px; font-weight: 800; color: var(--text-soft); }
+.cv-vs {
+  grid-column: 2; grid-row: 1; align-self: center;
+  font-family: var(--font-num); font-size: 48px; font-weight: 200;
+  line-height: 1; letter-spacing: -.01em; color: var(--text-soft);
+}
 .cv-card {
-  display: flex; flex-direction: column; gap: 10px; align-items: stretch;
-  width: 100%; padding: 16px; background: var(--card); color: var(--text);
-  border: 1px solid var(--border); border-radius: 14px; cursor: pointer;
-  text-align: left; transition: border-color .15s, transform .15s, background .15s;
+  display: flex; flex-direction: column; gap: var(--sp-4); align-items: stretch;
+  width: 100%; padding: var(--sp-6); background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--r-card); cursor: pointer;
+  text-align: left; box-shadow: var(--shadow);
+  transition: border-color .15s, transform .15s, background .15s;
 }
 .cv-card:hover { border-color: var(--accent); transform: translateY(-1px); }
 .cv-card.picked { border-color: var(--good); background: var(--good-bg); }
 .cv-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.cv-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.cv-card-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px; align-items: start;
+}
+.cv-card-head .screen-ticker {
+  grid-column: 1; grid-row: 1;
+  font-family: var(--font-title); font-size: 40px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1; color: var(--text);
+}
+.cv-card-head .screen-name {
+  grid-column: 1; grid-row: 2; font-size: 14px; color: var(--text-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cv-card-head .chip { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
 .cv-card-dial { display: block; text-align: center; }
-.cv-card-metrics { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
-.cv-metric { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.cv-choice { align-self: flex-start; font-weight: 700; color: var(--accent); font-size: 13px; }
+.cv-card-dial .wl-dial { max-width: 200px; }
+.cv-card-dial .wl-dial-text {
+  font-family: var(--font-num); font-size: 15px; font-weight: 300;
+}
+.cv-card-metrics {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3); font-size: 12px;
+}
+.cv-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.cv-card-metrics .wl-card-k { font-size: 12px; color: var(--text-soft); }
+.cv-metric > span:not(.wl-card-k):not(.wl-src) {
+  font-family: var(--font-num); font-size: 20px; font-weight: 300;
+  line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums;
+}
+.cv-choice { align-self: flex-start; font-weight: 600; color: var(--accent); font-size: 13px; }
 .cv-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; flex-wrap: wrap; }
 .cv-result-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 /* Ligne des seuils (#27) : rappelle la règle appliquée au-dessus du tableau. */
@@ -2777,10 +3045,25 @@ input:focus-visible, a:focus-visible {
   font-feature-settings: "tnum" 1;
 }
 .cv-count { font-size: 12px; color: var(--text-soft); }
-.cv-result { flex: 1; min-height: 0; overflow: auto; }
-.cv-result-table td { vertical-align: middle; }
-.cv-score { width: 86px; }
-.cv-score .wl-dial { max-width: 82px; }
+.cv-result {
+  flex: 1; min-height: 0; overflow: auto;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--r-card);
+}
+.cv-result-table { width: 100%; border-collapse: collapse; }
+.cv-result-table th {
+  height: 36px; padding: 0 12px; text-align: left; vertical-align: middle;
+  font-size: 12px; font-weight: 500; color: var(--text-soft); white-space: normal;
+  background: var(--bg-sunk); border-bottom: 1px solid var(--border);
+}
+.cv-result-table td {
+  height: 64px; padding: 0 12px; vertical-align: middle;
+  border-bottom: 1px solid var(--border); text-align: left;
+}
+.cv-result-table tbody tr:last-child td { border-bottom: none; }
+.cv-result-table tbody tr:hover td { background: var(--row-hover); }
+.cv-score { width: 110px; text-align: center; }
+.cv-score .wl-dial { max-width: 92px; margin: 0 auto; }
+.cv-score .wl-dial-text { font-family: var(--font-num); font-size: 24px; font-weight: 300; }
 .cv-dial-value { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; }
 /* Couverture sous le cadran : nombre de duels réellement joués. */
 .cv-duels { display: block; font-size: 12px; color: var(--text-soft); font-feature-settings: "tnum" 1; }
@@ -2789,18 +3072,27 @@ input:focus-visible, a:focus-visible {
 /* Δ + badges « conservé » (couverture insuffisante) et « limite » (bruit). */
 .cv-delta { white-space: nowrap; }
 .cv-badge {
-  display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
-  font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em;
-  background: var(--border); color: var(--text-soft);
+  display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 600; letter-spacing: .01em;
+  background: var(--neutral-bg); color: var(--text-soft);
 }
-.cv-badge-limit { background: var(--good-bg); color: var(--accent); }
+.cv-badge-limit { background: var(--good-bg); color: var(--good-ink); }
 .cv-tier-summary { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
 .cv-tier-summary b { color: var(--text); font-feature-settings: "tnum" 1; }
 .cv-sep { color: var(--text-soft); }
 @media (max-width: 800px) {
-  .cv-duel { grid-template-columns: 1fr; }
-  .cv-side:first-of-type, .cv-side:last-of-type { grid-column: 1; }
-  .cv-vs { display: none; }
+  .modal.modal-conviction { padding: var(--sp-4); }
+  .modal-conviction .idx-head h3 { font-size: 26px; }
+  .cv-duel { grid-template-columns: 1fr; gap: 12px; flex: 0 0 auto; min-height: auto; }
+  .cv-side:first-of-type { grid-column: 1; grid-row: 1; }
+  .cv-side:last-of-type { grid-column: 1; grid-row: 3; }
+  .cv-vs {
+    grid-column: 1; grid-row: 2; justify-self: center;
+    font-size: 28px; display: block;
+  }
+  .cv-card { padding: var(--sp-4); }
+  .cv-card-dial .wl-dial { max-width: 170px; }
+  .cv-foot { margin-top: 4px; }
   /* Résultat lisible à 390 px : le nom long disparaît (le ticker suffit), la
      colonne Rang s'efface (l'ordre du tableau la donne déjà) et le cadran se
      resserre ; la table reste dans la largeur, sans coupe. */
@@ -2808,10 +3100,13 @@ input:focus-visible, a:focus-visible {
   .cv-result-table th:first-child,
   .cv-result-table td:first-child { display: none; }
   .cv-result-table .screen-name { display: none; }
-  .cv-result-table th, .cv-result-table td { padding-left: 3px; padding-right: 3px; }
-  .cv-score { width: 56px; }
-  .cv-score .wl-dial { max-width: 54px; }
-  .cv-badge { margin-left: 3px; padding: 1px 4px; }
+  .cv-result-table th, .cv-result-table td { padding-left: 4px; padding-right: 4px; }
+  .cv-result-table td { height: 56px; }
+  .cv-score { width: 52px; }
+  .cv-score .wl-dial { max-width: 50px; }
+  .cv-score .wl-dial-text { font-size: 17px; }
+  .cv-delta { white-space: normal; }
+  .cv-badge { margin-left: 2px; padding: 1px 5px; }
   .cv-duels { font-size: 12px; }
   /* Le compteur du header est déjà répété dans le pied ; à 390 px il se coupe
      et s'intercale dans le titre. On le masque, le pied garde l'information. */
