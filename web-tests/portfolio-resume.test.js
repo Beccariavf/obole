@@ -10,6 +10,7 @@ import {
 } from "./helpers/load-app.js";
 import { portfolioMixin } from "../src/obole/web/portfolio.js";
 import { api } from "../src/obole/web/api.js";
+import { C } from "../src/obole/web/theme.js";
 
 // #17.1 : la source unique des benchmarks/périodes est `config.py`, servie par
 // `/api/portfolio/benchmarks`. Le front ne doit contenir AUCUN ticker ni période
@@ -75,6 +76,14 @@ describe("parité des benchmarks du portefeuille (config.py -> front)", () => {
     expect(css).toMatch(/\.pf-rank-perf\.bad[^{]*{\s*color:\s*var\(--bad\)/);
     // La puce de période ACTIVE est bien stylée (bleu accent, texte blanc).
     expect(css).toMatch(/\.period-chip\.active\s*{[^}]*var\(--accent\)/);
+  });
+
+  it("le CSS du chiffre-héros et des blocs pleins suit la charte (#48)", () => {
+    const css = readStyleSource();
+    expect(css).toMatch(/\.pf-kpis\s*{[^}]*minmax\(0,\s*1\.6fr\)/);
+    expect(css).toMatch(/\.pf-kpis \.pf-hero-kpi \.pf-hero-value\s*{[^}]*font-size:\s*56px;[^}]*font-weight:\s*200/);
+    expect(css).toMatch(/\.pf-block-fill \.k-title\s*{[^}]*text-transform:\s*none/);
+    expect(css).toMatch(/\.pf-block-fill\.pf-block-div\s*{[^}]*background:\s*var\(--teal-bg\)/);
   });
 
   it("le bandeau de contexte n'a AUCUNE couleur en dur (tokens seulement)", () => {
@@ -416,9 +425,29 @@ describe("mixin Résumé — donut centré (layout explicite + resize)", () => {
     expect(seen.traces[0].textposition).toBe("outside");
     expect(seen.traces[0].automargin).toBe(true);
     expect(seen.traces[0].textfont.size).toBe(12);
-    // Total au centre, en Oswald.
+    // Total au centre, en Oswald ; légende 12 px qui dit ce que somme le donut.
     expect(seen.layout.annotations[0].text).toContain("€");
     expect(seen.layout.annotations[0].font.family).toContain("Oswald");
+    expect(seen.layout.annotations[1].text).toBe("en titres");
+    expect(seen.layout.annotations[1].font.size).toBe(12);
+    spy.mockRestore();
+  });
+
+  it("le benchmark TWR est un trait plein 1.25 px à 55 % d'opacité", () => {
+    globalThis.Plotly = { react: (id, traces) => { globalThis.__pfTraces = traces; } };
+    const spy = vi.spyOn(document, "getElementById").mockReturnValue({ id: "pf-summary-plot" });
+    const c = comp({
+      pfSummary: {
+        dates: ["2024-01-01", "2024-02-01"],
+        portfolio: [0, 5], benchmark_curve: [0, 3],
+        kpis: {},
+      },
+    });
+    c.drawPortfolioChart("pf-summary-plot");
+    const bench = globalThis.__pfTraces[1];
+    expect(bench.line.dash).toBeUndefined();
+    expect(bench.line.width).toBe(1.25);
+    expect(bench.line.color).toBe(C.benchmarkLine);
     spy.mockRestore();
   });
 

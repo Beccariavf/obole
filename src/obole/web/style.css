@@ -496,7 +496,7 @@ body {
 /* --- Résumé du portefeuille (#17.1) ----------------------------------------
    Grille de lecture rapide : 3 KPI, courbe TWR (vedette) + donut, Top/Flop,
    bandeau compte. Tokens CSS uniquement (aucune couleur en dur). */
-.pf-kpis { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); margin-bottom: var(--sp-4); align-items: stretch; }
+.pf-kpis { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); margin-bottom: var(--sp-4); align-items: stretch; }
 .pf-kpi-sub { font-size: 12px; color: var(--text-soft); margin-top: 6px; }
 /* Chiffre-héro : la valeur totale en Oswald 200 56 px, non pleine, puis les
    deux blocs pleins (Total Return + Dividendes) — jamais plus de trois surfaces
@@ -505,8 +505,8 @@ body {
   display: flex; flex-direction: column; justify-content: center;
   padding: var(--sp-5) var(--sp-6); border-radius: var(--r-card);
 }
-.pf-hero-kpi .k-title { font-size: 12px; font-weight: 500; color: var(--text-soft); margin-bottom: 10px; }
-.pf-hero-value {
+.pf-hero-kpi .k-title { font-size: 12px; font-weight: 500; letter-spacing: normal; text-transform: none; color: var(--text-soft); margin-bottom: 10px; }
+.pf-kpis .pf-hero-kpi .pf-hero-value {
   font-family: var(--font-num); font-size: 56px; font-weight: 200;
   line-height: 1; letter-spacing: -.01em; color: var(--text);
 }
@@ -526,12 +526,14 @@ body {
   padding: var(--sp-5); background: var(--neutral-bg); color: var(--text);
 }
 .pf-block-fill .k-title {
-  font-size: 12px; font-weight: 600; letter-spacing: .04em;
-  text-transform: uppercase; margin-bottom: 10px;
+  font-size: 12px; font-weight: 500; letter-spacing: normal;
+  text-transform: none; color: var(--text-soft); margin-bottom: 10px;
 }
-.pf-block-value { font-family: var(--font-num); font-size: 32px; font-weight: 300; line-height: 1.05; }
+.pf-kpis .pf-block-fill .pf-block-value {
+  font-family: var(--font-num); font-size: 32px; font-weight: 300; line-height: 1.05;
+}
 .pf-block-fill .pf-kpi-sub { margin-top: 8px; font-size: 12px; color: var(--text-soft); }
-.pf-block-fill .pf-block-note {
+.card.pf-block-fill .pf-block-note {
   display: inline-block; align-self: flex-start; margin-top: 8px;
   padding: 0; border-radius: 0; background: transparent;
   font-size: 12px; font-weight: 600; color: var(--text-soft);
@@ -542,8 +544,8 @@ body {
 .pf-block-fill.bad .pf-kpi-sub, .pf-block-fill.bad .pf-block-note { color: var(--bad-ink); }
 .pf-block-fill.neutral { background: var(--neutral-bg); color: var(--text); }
 .pf-block-fill.neutral .pf-kpi-sub, .pf-block-fill.neutral .pf-block-note { color: var(--text-soft); }
-.pf-block-div { background: var(--pf-teal-12); color: var(--teal); }
-.pf-block-div .pf-kpi-sub, .pf-block-div .pf-block-note { color: var(--teal); }
+.pf-block-fill.pf-block-div { background: var(--teal-bg); color: var(--text); }
+.pf-block-fill.pf-block-div .pf-kpi-sub, .pf-block-fill.pf-block-div .pf-block-note { color: var(--text-soft); }
 
 /* --- Performance du portefeuille (#17.4) -----------------------------------
    Donut « Répartition des titres » + panneau de stats pondérées, ratios ajustés

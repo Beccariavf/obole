@@ -59,6 +59,8 @@ export const C = {
   goodHalf: "rgba(45,75,255,.5)",
   badHalf: "rgba(200,30,69,.5)",
   neutralHalf: "rgba(95,96,116,.5)",
+  // lot 3 · CF : courbe benchmark du TWR (trait plein 1.25 px, encre à 55 %).
+  benchmarkLine: "rgba(85,86,110,.55)",
 };
 
 // Échelle SÉQUENTIELLE monochrome de la matrice de corrélation (section Risque

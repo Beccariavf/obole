@@ -581,6 +581,7 @@ export const portfolioMixin = {
       margin: { l: 48, r: 16, t: 12, b: 28 }, height,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
       font: { family: C.fontText, size: 12, color: C.text },
+      separators: ", ",
       xaxis: {
         gridcolor: C.grid, showline: false,
         tickfont: { family: C.fontText, size: 12, color: C.text },
@@ -617,7 +618,7 @@ export const portfolioMixin = {
       },
       {
         x: dates, y: s.benchmark_curve.slice(from), name: this.pfBenchmarkTraceName(),
-        mode: "lines", line: { color: C.ma1, width: 1.5, dash: "dash" },
+        mode: "lines", line: { color: C.benchmarkLine, width: 1.25 },
       },
     ];
     const height = detail ? CHART_HEIGHTS.detail : CHART_HEIGHTS.portfolio_resume;
@@ -721,6 +722,10 @@ export const portfolioMixin = {
     // pourcentage seul, le nom restant lisible au survol et dans le tableau
     // « Lignes du portefeuille » voisin.
     const dense = labels.length > 6;
+    // Sur une carte étroite (mobile), le total au centre doit rester dans le
+    // trou du donut : on réduit sa taille plutôt que de laisser le texte
+    // chevaucher l'anneau.
+    const totalSize = width < 300 ? (width < 220 ? 16 : 20) : 28;
     Plotly.react(el, [{
       type: "pie", hole: 0.72, labels, values,
       textinfo: dense ? "percent" : "label+percent", textposition: "outside",
@@ -738,11 +743,21 @@ export const portfolioMixin = {
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
       font: { family: C.fontText, size: 12, color: C.text },
       showlegend: false,
-      annotations: totalText ? [{
-        text: totalText, x: 0.5, y: 0.5, xref: "paper", yref: "paper",
-        showarrow: false,
-        font: { family: C.fontNum, size: 28, color: C.text },
-      }] : [],
+      annotations: totalText ? [
+        {
+          text: totalText, x: 0.5, y: 0.53, xref: "paper", yref: "paper",
+          showarrow: false,
+          font: { family: C.fontNum, size: totalSize, color: C.text },
+        },
+        {
+          // Le donut ne somme que la valeur de marché des titres (positions),
+          // jamais la trésorerie/les dividendes non réinvestis : la légende le
+          // dit sous le total, qui peut donc différer de la « Valeur totale ».
+          text: "en titres", x: 0.5, y: 0.45, xref: "paper", yref: "paper",
+          showarrow: false,
+          font: { family: C.fontText, size: 12, color: C.text },
+        },
+      ] : [],
     }, { displayModeBar: false, responsive: false });
     this._pfDonutW = { ...(this._pfDonutW || {}), [el]: width };
     // Traceur mémorisé : `_pfRedrawDonut` le rejoue au redimensionnement sans

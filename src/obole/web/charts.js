@@ -23,9 +23,47 @@ export const chartsMixin = {
 
   fmtCap(v) {
     if (v == null) return "—";
-    if (v >= 1e9) return (v / 1e9).toFixed(1) + " Md";
+    if (v >= 1e9) return (v / 1e9).toFixed(1).replace(".", ",") + " Md";
     if (v >= 1e6) return (v / 1e6).toFixed(0) + " M";
     return this.fmt(v);
+  },
+
+  // Format français des montants sur les axes de mini-graphes : virgule
+  // décimale et abréviations k / M / Md (le « B » anglo-saxon de Plotly est
+  // remplacé au moment de l'affichage, sans toucher aux données).
+  _frAmountText(v, unit = "") {
+    if (v === 0) return "0";
+    const scaled = unit === " Md" ? v / 1e9 : unit === " M" ? v / 1e6 : unit === " k" ? v / 1e3 : v;
+    return scaled.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + unit;
+  },
+
+  _frAmountAxis(values) {
+    const clean = (values || [])
+      .filter((v) => v != null && Number.isFinite(Number(v)))
+      .map(Number);
+    if (!clean.length) return null;
+    const maxAbs = Math.max(...clean.map((v) => Math.abs(v)));
+    if (maxAbs < 1e3) return null;
+    const unit = maxAbs >= 1e9 ? " Md" : maxAbs >= 1e6 ? " M" : " k";
+    const hi = Math.max(0, ...clean);
+    const lo = Math.min(0, ...clean);
+    if (hi === lo) return null;
+    const rawStep = (hi - lo) / 4;
+    const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const norm = rawStep / magnitude;
+    const mult = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+    const step = mult * magnitude;
+    const start = Math.ceil(lo / step - 1e-9) * step;
+    const ticks = [];
+    for (let v = start; v <= hi + step * 1e-9 && ticks.length < 7; v += step) {
+      ticks.push(Number(v.toPrecision(12)));
+    }
+    if (!ticks.length) return null;
+    return {
+      tickmode: "array",
+      tickvals: ticks,
+      ticktext: ticks.map((v) => this._frAmountText(v, unit)),
+    };
   },
 
   polarity(good) { return good === true ? "good" : good === false ? "bad" : "neutral"; },
@@ -817,7 +855,7 @@ export const chartsMixin = {
       const span = v5 != null ? "5a" : "3a";
       return {
         label: `${label} (${span})`,
-        display: v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(1) + " %",
+        display: v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(1).replace(".", ",") + " %",
         good: v == null ? null : v >= 0,
       };
     });
@@ -1004,6 +1042,7 @@ export const chartsMixin = {
       font: { family: C.fontText, size: 12, color: C.text },
       xaxis: { ...baseX, ...(xExtra || {}) },
       yaxis: { ...baseY, ...(yExtra || {}) },
+      separators: ", ",
       showlegend: false,
       legend: { orientation: "h", y: -0.28, xanchor: "center", x: 0.5, font: { size: 12, color: C.text } },
       ...rest,
@@ -1159,10 +1198,18 @@ export const chartsMixin = {
     // s'applique à quelle courbe.
     const single = metrics.length === 1;
     const shapes = single ? this.thresholdShapes(metrics) : [];
-    const suffix = metrics.every((m) => this.metricUnit(m) === "pct") ? " %" : "";
+    const units = metrics.map((m) => this.metricUnit(m));
+    const allPct = units.every((u) => u === "pct");
+    const allMoney = units.every((u) => u === "money");
+    const amountTicks = allMoney
+      ? this._frAmountAxis(traces.flatMap((t) => t.y || []))
+      : null;
     Plotly.react(el, traces, this.miniLayout({
       xRange: this.yearRange(card), shapes, height, showlegend: traces.length > 1,
-      yaxis: { ticksuffix: suffix },
+      yaxis: {
+        ...(allPct ? { ticksuffix: " %" } : {}),
+        ...(amountTicks || {}),
+      },
     }), { displayModeBar: false, responsive: true });
   },
 
@@ -1175,21 +1222,27 @@ export const chartsMixin = {
     const palette = [C.accent, C.teal, C.mauveInk, C.pecheInk];
     const first = this.metricSeries(card, card.metrics[0]);
     const useLines = first.values.length <= 6;
+    const showlegend = card.metrics.length > 1;
     const traces = card.metrics.map((m, i) => {
       const { years, values } = this.metricSeries(card, m);
       const color = palette[i % palette.length];
       if (useLines) {
-        return { ...this._lineTrace(years, values, m, color, values.length <= 6, card.metrics.length === 1), showlegend: true };
+        return { ...this._lineTrace(years, values, m, color, values.length <= 6, card.metrics.length === 1), showlegend };
       }
       return {
         x: years, y: values, type: "bar", name: m,
         marker: { color: values.map((_, idx) => this._barColor(color, idx === values.length - 1)) },
-        showlegend: true,
+        showlegend,
       };
     });
+    const allMoney = card.metrics.every((m) => this.metricUnit(m) === "money");
+    const amountTicks = allMoney
+      ? this._frAmountAxis(traces.flatMap((t) => t.y || []))
+      : null;
     Plotly.react(el, traces, this.miniLayout({
       xRange: this.yearRange(card), height, bargap: 0.4,
-      ...(useLines ? { showlegend: true } : { barmode: "group", showlegend: true }),
+      ...(useLines ? { showlegend } : { barmode: "group", showlegend }),
+      ...(amountTicks ? { yaxis: amountTicks } : {}),
     }), { displayModeBar: false, responsive: true });
   },
 
@@ -1202,19 +1255,21 @@ export const chartsMixin = {
     const first = values[0], last = values[values.length - 1];
     const change = (first > 0 && values.length > 1)
       ? (Math.pow(last / first, 1 / (values.length - 1)) - 1) * 100 : null;
-    const note = change == null ? "" : (change >= 0 ? "+" : "") + change.toFixed(2) + " %/an";
+    const note = change == null ? "" : (change >= 0 ? "+" : "") + change.toFixed(2).replace(".", ",") + " %/an";
     const trace = values.length <= 6
       ? { ...this._lineTrace(years, values, card.metrics[0], C.accent, true, true) }
       : {
           x: years, y: values, type: "bar",
           marker: { color: values.map((_, idx) => this._barColor(C.accent, idx === values.length - 1)) },
         };
+    const amountTicks = this._frAmountAxis(values);
     Plotly.react(el, [trace],
       this.miniLayout({
         xRange: this.yearRange(card), height, bargap: 0.4,
         // Marge haute élargie : l'annotation vit AU-DESSUS des barres (jamais
         // par-dessus le tracé, qui remplit la zone sur des valeurs proches).
         margin: { l: 46, r: 10, t: 26, b: 30 },
+        ...(amountTicks ? { yaxis: amountTicks } : {}),
         annotations: note ? [{ xref: "paper", yref: "paper", x: 0.99, y: 1.14, text: note,
           showarrow: false, xanchor: "right", yanchor: "top", font: { size: 12, color: C.text } }] : [],
       }), { displayModeBar: false, responsive: true });
@@ -1292,7 +1347,7 @@ export const chartsMixin = {
     const years = keys.flatMap((k) => this.cardYears({ metrics: [k] }));
     const xRange = years.length ? [Math.min(...years) - 0.5, Math.max(...years) + 0.5] : null;
     Plotly.react(el, traces, this.miniLayout({
-      xRange, height: CHART_HEIGHTS.mini, showlegend: true,
+      xRange, height: CHART_HEIGHTS.mini, showlegend: traces.length > 1,
       // Pas de suffixe « % » : les séries sont rebasées à un INDICE base 100
       // (150 = +50 % depuis la 1re année), pas des pourcentages.
       yaxis: { title: { text: "Base 100", font: { size: 12, color: C.text } } },

@@ -533,7 +533,7 @@
                     <div class="lead-item">
                       <span class="lead-label" x-show="cardLeadOf(c).length > 1" x-text="p.label"></span>
                       <span class="lead-figure">
-                        <span class="judge-dot" :class="polarity(p.good)" aria-hidden="true"></span>
+                        <span class="judge-dot" :class="polarity(p.good)" x-show="p.good != null" aria-hidden="true"></span>
                         <span class="lead-value" x-text="pillValue(p)"></span>
                         <span class="lead-unit" x-show="pillUnit(p)" x-text="pillUnit(p)"></span>
                       </span>
@@ -551,7 +551,7 @@
                       <div class="cagr-item">
                         <div class="cagr-label" x-text="g.label"></div>
                         <div class="cagr-value">
-                          <span class="judge-dot" :class="polarity(g.good)" aria-hidden="true"></span>
+                          <span class="judge-dot" :class="polarity(g.good)" x-show="g.good != null" aria-hidden="true"></span>
                           <span class="cagr-num" :class="{ 'is-text': !pillIsNumeric(g) }" x-text="pillValue(g)"></span>
                           <span class="cagr-unit" x-show="pillUnit(g)" x-text="pillUnit(g)"></span>
                         </div>
@@ -567,7 +567,7 @@
                       <div class="cagr-item">
                         <div class="cagr-label" x-text="k.title"></div>
                         <div class="cagr-value">
-                          <span class="judge-dot" :class="polarity(k.good)" aria-hidden="true"></span>
+                          <span class="judge-dot" :class="polarity(k.good)" x-show="k.good != null" aria-hidden="true"></span>
                           <span class="cagr-num" :class="{ 'is-text': !pillIsNumeric(k) }" x-text="pillValue(k)"></span>
                           <span class="cagr-unit" x-show="pillUnit(k)" x-text="pillUnit(k)"></span>
                         </div>
@@ -591,7 +591,7 @@
                 <div class="card-pills" x-show="cardSecondaryPillsOf(c).length">
                   <template x-for="p in cardSecondaryPillsOf(c)" :key="p.label">
                     <span class="pill">
-                      <span class="judge-dot" :class="polarity(p.good)" aria-hidden="true"></span>
+                      <span class="judge-dot" :class="polarity(p.good)" x-show="p.good != null" aria-hidden="true"></span>
                       <b x-text="p.label + ' : '"></b><span x-text="p.display"></span>
                     </span>
                   </template>
