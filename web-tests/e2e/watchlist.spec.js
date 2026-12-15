@@ -273,12 +273,35 @@ test("watchlist : vue cadrans par tier et bascule tableau", async ({ page }) => 
   );
   await expect(page.locator(".wl-tier-col").nth(1).locator(".wl-card select")).toHaveValue("2");
 
-  // Carte compacte : hauteur, sémantique de tier et nom accessible du ✕.
+  // Carte aérée de la charte : rembourrage 16 px, tête de tier en serif 22 px,
+  // cadran de 72 px, marge en Oswald 24 px, nom accessible du ✕.
   const firstCard = page.locator(".wl-card").first();
-  expect(await firstCard.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(130);
-  expect(
-    await page.locator(".wl-tier-head").first().evaluate((el) => el.getBoundingClientRect().height),
-  ).toBeLessThanOrEqual(50);
+  const cardStyle = await firstCard.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { paddingTop: s.paddingTop, paddingLeft: s.paddingLeft, radius: s.borderTopLeftRadius };
+  });
+  expect(cardStyle.paddingTop).toBe("16px");
+  expect(cardStyle.paddingLeft).toBe("16px");
+  expect(cardStyle.radius).toBe("16px");
+  const tierStyle = await page.locator(".wl-tier-head").first().evaluate((el) => {
+    const h = el.querySelector(".wl-tier-name");
+    const dial = el.querySelector(".wl-dial");
+    const hs = getComputedStyle(h);
+    return {
+      titleFamily: hs.fontFamily,
+      titleSize: hs.fontSize,
+      dialWidth: Math.round(dial.getBoundingClientRect().width),
+    };
+  });
+  expect(tierStyle.titleFamily).toContain("Instrument Serif");
+  expect(tierStyle.titleSize).toBe("22px");
+  expect(tierStyle.dialWidth).toBe(72);
+  const marginStyle = await firstCard.locator(".wl-card-margin > span").evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { family: s.fontFamily, size: s.fontSize };
+  });
+  expect(marginStyle.family).toContain("Oswald");
+  expect(marginStyle.size).toBe("24px");
   await expect(page.locator(".wl-tier-col").first().locator("h4")).toHaveText("Tier 1");
   await expect(firstCard.locator(".wl-card-x")).toHaveAttribute("aria-label", /Retirer RI\.PA/);
 
@@ -312,9 +335,13 @@ test("watchlist : vue cadrans par tier et bascule tableau", async ({ page }) => 
   await expect(tableButton).toBeVisible();
   const tableBox = await tableButton.boundingBox();
   expect(tableBox.x + tableBox.width).toBeLessThanOrEqual(390);
+  // La carte reste dans la largeur du téléphone et garde son rembourrage aéré.
+  const mobileCard = page.locator(".wl-card").first();
+  const mobileBox = await mobileCard.boundingBox();
+  expect(mobileBox.x + mobileBox.width).toBeLessThanOrEqual(390);
   expect(
-    await page.locator(".wl-card").first().evaluate((el) => el.getBoundingClientRect().height),
-  ).toBeLessThanOrEqual(150);
+    await mobileCard.evaluate((el) => getComputedStyle(el).paddingTop),
+  ).toBe("16px");
 });
 
 test("watchlist : état vide", async ({ page }) => {

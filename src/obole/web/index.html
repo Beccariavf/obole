@@ -1828,17 +1828,19 @@
       </div>
 
       <nav class="wl-tiers" aria-label="Tiers de la watchlist">
-        <button type="button" class="wl-tier-btn" :class="{ active: watchTierFilter === null }"
-                @click="setWatchTierFilter(null)">
-          Tous <span class="wl-count" x-text="watchCounts().all"></span>
-        </button>
-        <template x-for="t in watchTierList()" :key="t.id">
-          <button type="button" class="wl-tier-btn" :class="{ active: watchTierFilter === t.id }"
-                  @click="setWatchTierFilter(t.id)" :title="t.hint">
-            <span x-text="t.label"></span>
-            <span class="wl-count" x-text="watchCounts()[t.id] || 0"></span>
+        <div class="wl-tier-seg" role="group" aria-label="Filtrer par tier">
+          <button type="button" class="wl-tier-btn" :class="{ active: watchTierFilter === null }"
+                  @click="setWatchTierFilter(null)">
+            Tous <span class="wl-count" x-text="watchCounts().all"></span>
           </button>
-        </template>
+          <template x-for="t in watchTierList()" :key="t.id">
+            <button type="button" class="wl-tier-btn" :class="{ active: watchTierFilter === t.id }"
+                    @click="setWatchTierFilter(t.id)" :title="t.hint">
+              <span x-text="t.label"></span>
+              <span class="wl-count" x-text="watchCounts()[t.id] || 0"></span>
+            </button>
+          </template>
+        </div>
         <div class="wl-coverage">
           <span x-text="'Prix justes enregistrés : ' + watchCoverage().defined + '/' + watchCoverage().total"></span>
           <label class="wl-hide-fallback">
@@ -1939,7 +1941,7 @@
         <template x-for="g in watchTierGroups()" :key="g.id">
           <section class="wl-tier-col" :aria-labelledby="'wl-tier-' + g.id">
             <header class="wl-tier-head">
-              <div>
+              <div class="wl-tier-heading">
                 <h4 class="wl-tier-name" :id="'wl-tier-' + g.id" x-text="g.label"></h4>
                 <div class="wl-tier-hint"
                      x-text="g.rows.length === 1 ? '1 valeur' : g.rows.length + ' valeurs'"></div>
@@ -1959,12 +1961,6 @@
             <template x-for="r in g.rows" :key="r.ticker">
               <article class="wl-card" :class="{ 'row-error': r.error }">
                 <div class="wl-card-head">
-                  <svg viewBox="0 0 100 58" class="wl-dial wl-dial-mini"
-                       aria-hidden="true" focusable="false">
-                    <path class="wl-dial-track" :d="watchDialTrack()"></path>
-                    <path class="wl-dial-value" :class="watchDialTone(r.safety_margin_pct)"
-                          :d="watchDialPath(r.safety_margin_pct)"></path>
-                  </svg>
                   <span class="wl-card-title">
                     <span class="screen-ticker" x-text="r.ticker"></span>
                     <span class="screen-name" x-text="r.name || '—'" :title="r.name || ''"></span>
