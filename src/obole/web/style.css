@@ -1104,7 +1104,7 @@ input:focus-visible, a:focus-visible {
   display: grid; grid-template-columns: minmax(0, 1fr) 320px;
   gap: var(--sp-4); align-items: start; min-width: 0;
 }
-.hero-chart-row { display: flex; align-items: stretch; min-width: 0; }
+.hero-chart-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2); min-width: 0; }
 .hero-chart-row .chart-stack { flex: 1; min-width: 0; }
 
 /* Colonne de lecture : 4 cartes (mauve, mauve clair, blanche, bleu) + liste

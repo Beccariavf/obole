@@ -116,7 +116,7 @@ test("colonne de lecture : changer de période met à jour l'écart-type affich�
   const val = page.locator(".hero-read-card[data-card='ecart'] .hero-read-value");
   await expect(val).not.toHaveText("—");
   const before = (await val.innerText()).trim();
-  await page.locator(".hero > .period .ds-min").evaluate((el) => {
+  await page.locator(".hero-chart-row .period .ds-min").evaluate((el) => {
     el.value = "0";
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));

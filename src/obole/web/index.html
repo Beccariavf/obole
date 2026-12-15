@@ -275,6 +275,19 @@
         <div class="hero-body" :class="kpiLayout === 'below' ? 'is-below' : 'is-side'">
           <div class="hero-chart-row">
             <div class="chart-stack"><div id="chart"></div></div>
+            <!-- Slider de période à deux poignées, collé sous le graphe (au-dessus des
+                   indicateurs en mode « dessous »). -->
+            <div class="period" tabindex="0" @keydown="onPeriodKey($event)"
+               @focus="periodFocused = true" @blur="periodFocused = false">
+              <div class="dual-slider">
+                <div class="ds-track"></div>
+                <div class="ds-fill" :style="`left:${pctStart()}%; right:${100 - pctEnd()}%`"></div>
+                <input type="range" class="ds-input ds-min" min="0" :max="maxIdx()" x-model.number="rangeStart"
+                       @input="clampHandles('start')" @change="onSliderRelease()" />
+                <input type="range" class="ds-input ds-max" min="0" :max="maxIdx()" x-model.number="rangeEnd"
+                       @input="clampHandles('end')" @change="onSliderRelease()" />
+              </div>
+            </div>
           </div>
 
           <!-- Colonne de lecture de la droite (suite #48) : quatre cartes et une
@@ -384,19 +397,6 @@
               </template>
             </div>
           </aside>
-        </div>
-
-        <!-- Slider de période à deux poignées (style référence) -->
-        <div class="period" tabindex="0" @keydown="onPeriodKey($event)"
-           @focus="periodFocused = true" @blur="periodFocused = false">
-          <div class="dual-slider">
-            <div class="ds-track"></div>
-            <div class="ds-fill" :style="`left:${pctStart()}%; right:${100 - pctEnd()}%`"></div>
-            <input type="range" class="ds-input ds-min" min="0" :max="maxIdx()" x-model.number="rangeStart"
-                   @input="clampHandles('start')" @change="onSliderRelease()" />
-            <input type="range" class="ds-input ds-max" min="0" :max="maxIdx()" x-model.number="rangeEnd"
-                   @input="clampHandles('end')" @change="onSliderRelease()" />
-          </div>
         </div>
 
         <div class="hero-controls">
