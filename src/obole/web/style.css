@@ -1081,24 +1081,43 @@ input:focus-visible, a:focus-visible {
 .period-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* --- Table « monde de Markovitz » (#33, section Valorisation) --- */
-.mkw-card { padding: 14px 16px; }
+.mkw-card { padding: 20px 24px; }
 .mkw-toolbar {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
 }
-.mkw-series { display: flex; gap: 14px; font-size: 12px; color: var(--text-soft); }
-.mkw-series label { display: inline-flex; align-items: center; gap: 5px; }
-.mkw-series label.disabled { opacity: .45; }
-.mkw-table-wrap { overflow-x: auto; }
-.mkw-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mkw-card .mkw-presets .period-chip {
+  border: 1px solid transparent; background: transparent; color: var(--text-soft);
+  padding: 6px 12px; font-size: 13px; font-weight: 500; box-shadow: none;
+}
+.mkw-card .mkw-presets .period-chip:hover { color: var(--text); border-color: transparent; }
+.mkw-card .mkw-presets .period-chip.on,
+.mkw-card .mkw-presets .period-chip.active {
+  background: var(--card); color: var(--text); border-color: var(--border); box-shadow: var(--shadow);
+}
+.mkw-series { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; color: var(--text-soft); }
+.mkw-series label {
+  position: relative; display: inline-flex; align-items: center;
+  padding: 6px 12px; border-radius: var(--r-pill); font-size: 13px; font-weight: 500;
+  color: var(--text-soft); cursor: pointer;
+}
+.mkw-series label:has(input:checked) { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+.mkw-series label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mkw-series label.disabled { opacity: .45; cursor: not-allowed; }
+.mkw-series input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.mkw-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-ctl); }
+.mkw-table { width: 100%; border-collapse: collapse; font-size: 13px; font-weight: 500; }
 .mkw-table th, .mkw-table td {
-  padding: 8px 10px; text-align: left; border-top: 1px solid var(--border);
+  padding: 0 16px; text-align: right; border-bottom: 1px solid var(--border);
 }
 .mkw-table thead th {
-  border-top: 0; font-size: 12px; color: var(--text-soft); font-weight: 500;
-  text-transform: uppercase; letter-spacing: .03em; white-space: nowrap;
+  height: 36px; background: var(--bg-sunk); border-top: 0;
+  font-size: 12px; color: var(--text-soft); font-weight: 500;
+  letter-spacing: .02em; white-space: nowrap;
 }
-.mkw-table tbody td { font-variant-numeric: tabular-nums; }
+.mkw-table tbody td { height: 40px; color: var(--text); font-variant-numeric: tabular-nums; }
+.mkw-table tbody tr:last-child td { border-bottom: none; }
+.mkw-table tbody tr:hover { background: var(--row-hover); }
 /* Sous 640 px, la table défile DANS sa carte (le conteneur porte l'overflow) au
    lieu d'imposer sa largeur max-content à toute la page. */
 @media (max-width: 640px) {
@@ -1715,24 +1734,27 @@ input:focus-visible, a:focus-visible {
 
 /* Matrice (heatmap) — colonnes resserrées pour tenir en pleine largeur (les 15
    multiples visibles d'un coup, sans scroll horizontal). */
-.val-matrix-wrap { padding: 0; }
-.val-matrix-scroll { overflow: auto; max-height: calc(var(--chart-h-val-hero) + 40px); }
+.val-main .val-matrix-wrap { padding: 0; overflow: hidden; }
+.val-matrix-scroll { overflow-x: auto; overflow-y: hidden; }
 .val-matrix { border-collapse: collapse; font-size: 12px; width: 100%; min-width: 640px; table-layout: fixed; }
 .val-matrix th, .val-matrix td {
-  height: auto;
-  border: 1px solid var(--border); padding: 4px 2px; text-align: center; white-space: nowrap;
+  height: 40px;
+  border: 1px solid var(--border); padding: 0 2px; text-align: center; white-space: nowrap;
   font-variant-numeric: tabular-nums; overflow: hidden;
 }
-.val-matrix thead th { position: sticky; top: 0; background: var(--bg-sunk); font-weight: 500; z-index: 2; }
+.val-matrix thead th {
+  height: 36px; position: sticky; top: 0; background: var(--bg-sunk);
+  color: var(--text-soft); font-size: 12px; font-weight: 500; z-index: 2;
+}
 .val-corner { text-align: left !important; font-size: 12px; color: var(--text-soft); letter-spacing: .02em; width: 88px; }
-.val-row-head { position: sticky; left: 0; background: var(--bg-sunk); font-weight: 600; z-index: 1; width: 88px; }
+.val-row-head { position: sticky; left: 0; background: var(--bg-sunk); color: var(--text-soft); font-weight: 500; z-index: 1; width: 88px; }
 .val-active-col, .val-active-row { color: var(--accent) !important; background: var(--good-bg) !important; }
 .val-active-cell { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* Buckets de couleur ancrés sur la cible (rouge -> brun -> jaune -> vert). */
+/* Buckets ancrés sur la cible : framboise pâle → neutre → électrique pâle. */
 .vb-0 { background: var(--bad-bg); color: var(--bad-ink); }
-.vb-1 { background: var(--peche); color: var(--peche-ink); }
-.vb-2 { background: var(--warn-bg); color: var(--warn-ink); }
-.vb-3 { background: var(--good-bg); color: var(--good-ink); }
+.vb-1 { background: var(--neutral-bg); color: var(--text-soft); }
+.vb-2 { background: var(--good-bg); color: var(--good-ink); }
+.vb-3 { background: var(--accent-light); color: var(--good-ink); }
 
 /* Carte MATRICE (Croissance) : en-tête de colonnes + lignes CA/EPS. */
 .summary-matrix { width: 100%; border-collapse: collapse; font-size: 13px; }

@@ -399,7 +399,8 @@ export function matrixGrid(centerGrowth, centerMultiple, rows, cols, growthStep,
   return { growths, multiples };
 }
 
-// Bucket de couleur d'une cellule (0=rouge, 1=brun, 2=jaune, 3=vert), ancré cible.
+// Bucket de couleur d'une cellule (0=framboise pâle, 1=neutre, 2/3=électrique pâle),
+// ancré sur la cible.
 export function colorBucket(value, targetPct, ratios) {
   if (value == null || targetPct <= 0) return null;
   if (value < 0) return 0;

@@ -771,16 +771,16 @@
         <div class="charts-grid">
           <div class="card mini wide mkw-card">
             <div class="mkw-toolbar">
-              <div class="period-presets">
-                <button type="button" class="period-chip" :class="{ active: mkwWindow === null }"
+              <div class="seg-control mkw-presets" role="group" aria-label="Fenêtre de la table">
+                <button type="button" class="seg-btn period-chip" :class="{ on: mkwWindow === null }"
                         @click="mkwWindow = null"
                         title="Fenêtre de référence de la valorisation (20 ans, 30 pour les financières)">Réf.</button>
                 <template x-for="w in mkwWindows()" :key="w">
-                  <button type="button" class="period-chip" :class="{ active: mkwWindow === w }"
+                  <button type="button" class="seg-btn period-chip" :class="{ on: mkwWindow === w }"
                           @click="mkwWindow = w" x-text="w ? w + 'A' : 'MAX'"></button>
                 </template>
               </div>
-              <div class="mkw-series">
+              <div class="seg-control mkw-series" role="group" aria-label="Série de cours">
                 <label><input type="radio" name="mkw-series" value="raw" x-model="mkwSeries" /> brut</label>
                 <label :class="{ disabled: !mkwHasAdj() }"
                        :title="mkwHasAdj() ? '' : 'Série ajustée indisponible pour cet indice'">
