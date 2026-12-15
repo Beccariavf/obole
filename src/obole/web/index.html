@@ -1539,6 +1539,31 @@
         </div>
       </div>
 
+      <!-- Accueil du screener (aucun scan lancé) : méthode + presets cliquables. -->
+      <div class="screen-home" x-show="!screenerRows.length && !screenerLoading && !screenerSearched">
+        <span class="screen-step">Screener</span>
+        <h2 class="screen-home-title">La droite d'Obole, appliquée à l'univers français</h2>
+        <p class="screen-home-lead">
+          Obole régresse <code>ln(cours)</code> sur le temps pour situer chaque action
+          sous sa tendance de long terme. Le screener croise cette <b>décote</b> avec la
+          <b>tendance</b>, la <b>rentabilité</b> et la <b>valorisation</b>.
+        </p>
+        <div class="screen-presets">
+          <template x-for="p in screenerPresets()" :key="p.id">
+            <button class="screen-preset" @click="applyScreenerPreset(p)">
+              <b x-text="p.label"></b>
+              <small x-text="p.desc"></small>
+            </button>
+          </template>
+        </div>
+        <button class="btn screen-home-cta" @click="searchScreener()" :disabled="screenerLoading">
+          Scanner l'univers FR
+        </button>
+        <p class="idx-hint screen-home-fallback" x-show="!screenerPresets().length">
+          Règle tes filtres puis « Rechercher » pour scanner l'univers.
+        </p>
+      </div>
+
       <!-- Récapitulatif des filtres actifs (visible quand le panneau est replié). -->
       <div class="screen-chips" x-show="!screenerFiltersOpen && screenerActiveFilters().length">
         <template x-for="f in screenerActiveFilters()" :key="f.key">
@@ -1668,11 +1693,13 @@
             <template x-for="r in screenerRows" :key="r.ticker">
               <tr @click="selectRow(r.ticker)" :class="{ 'row-error': r.error }">
                 <td class="cell-val screen-col-anchor">
-                  <span class="screen-ticker" x-text="r.ticker"></span>
                   <span class="screen-name" x-text="r.name || '—'"></span>
+                  <span class="screen-ticker" x-text="r.ticker"></span>
                 </td>
                 <td class="cell-val" x-text="_cellDisplay(r, 'market_cap')"></td>
-                <td class="cell-val" :class="_cellPolarity(r, 'z')" x-text="_cellDisplay(r, 'z')"></td>
+                <td class="cell-val cell-sigma">
+                  <span class="sigma-pill" :class="_cellPolarity(r, 'z')" x-text="_cellDisplay(r, 'z')"></span>
+                </td>
                 <td class="cell-val" :class="_cellPolarity(r, 'pente_pct')" x-text="_cellDisplay(r, 'pente_pct')"></td>
                 <td class="cell-val" :class="_cellPolarity(r, 'ecart_type_pct')" x-text="_cellDisplay(r, 'ecart_type_pct')"></td>
                 <td class="cell-val" :class="_cellPolarity(r, 'pot_5y_pct')" x-text="_cellDisplay(r, 'pot_5y_pct')"></td>
@@ -1696,30 +1723,7 @@
         <p class="idx-hint screen-table-foot" x-text="screenerRows.length + ' valeur(s) sur ' + (screenerSource ? 'source ' + screenerSource : '')"></p>
       </div>
 
-      <!-- Accueil du screener (aucun scan lancé) : méthode + presets cliquables. -->
-      <div class="screen-home" x-show="!screenerRows.length && !screenerLoading && !screenerSearched">
-        <h4>La droite d'Obole, appliquée à l'univers français</h4>
-        <p class="screen-home-lead">
-          Obole régresse <code>ln(cours)</code> sur le temps pour situer chaque action
-          sous sa tendance de long terme. Le screener croise cette <b>décote</b> avec la
-          <b>tendance</b>, la <b>rentabilité</b> et la <b>valorisation</b>.
-        </p>
-        <div class="screen-presets">
-          <template x-for="p in screenerPresets()" :key="p.id">
-            <button class="screen-preset" @click="applyScreenerPreset(p)">
-              <b x-text="p.label"></b>
-              <small x-text="p.desc"></small>
-            </button>
-          </template>
-        </div>
-        <button class="btn screen-home-cta" @click="searchScreener()" :disabled="screenerLoading">
-          Scanner l'univers FR
-        </button>
-        <p class="idx-hint" x-show="!screenerPresets().length" style="color:var(--text-soft)">
-          Règle tes filtres puis « Rechercher » pour scanner l'univers.
-        </p>
-      </div>
-      <div class="idx-hint" x-show="!screenerRows.length && !screenerLoading && screenerSearched">
+      <div class="idx-hint screen-home-fallback" x-show="!screenerRows.length && !screenerLoading && screenerSearched">
         Aucun résultat pour ces critères.
       </div>
   </section>

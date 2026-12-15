@@ -91,6 +91,8 @@
      valeur calculée à celle du CSS pour que la dérive se voie. */
   --tabs-h: 39px;
   --head-h: calc(var(--head-top) + var(--search-h) + var(--head-gap) + var(--tabs-h));
+  /* lot 2 · équipe E */
+  --e-seg-shadow: 0 1px 2px rgba(26,26,46,.08);
 }
 
 * { box-sizing: border-box; }
@@ -1368,7 +1370,7 @@ input:focus-visible, a:focus-visible {
 .screen-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 8px; flex-shrink: 0; }
 .screen-chip {
   font-size: 12px; padding: 3px 9px; border-radius: 999px;
-  background: var(--good-bg); color: var(--accent); border: 1px solid var(--accent-light);
+  background: var(--good-bg); color: var(--good-ink); border: 1px solid var(--accent-light);
 }
 .screen-chip-clear { padding: 2px 9px !important; font-size: 12px !important; }
 /* Panneau de filtres repliable. Il ne défile plus sur lui-même : dans une VUE,
@@ -1381,56 +1383,74 @@ input:focus-visible, a:focus-visible {
    en-tête gris > champ bordé faisait quatre surfaces pour un seul niveau, et
    la bordure `--border` ne se voyait pas sur le blanc (1,24:1). */
 .screen-filters-panel {
-  flex-shrink: 0; border: 1px solid var(--border); border-radius: 14px;
-  padding: 14px 18px 12px; margin-bottom: 8px; background: var(--card);
+  flex-shrink: 0; border: 1px solid var(--border); border-radius: var(--r-card);
+  padding: 24px; margin-bottom: 16px; background: var(--card); box-shadow: var(--shadow);
 }
 .screen-filters-panel .search-input { background: var(--field); }
 /* Fenêtre de régression : libellé et select sur UNE ligne, select à sa taille
    utile. Il occupait toute la largeur du panneau pour une valeur à deux
    chiffres. */
 .screen-filters-panel .idx-form-row {
-  flex-direction: row; align-items: center; gap: 10px; margin-bottom: 2px;
+  flex-direction: row; align-items: center; gap: 12px; margin-bottom: 8px;
 }
-.screen-filters-panel .idx-form-row label { font-weight: 500; }
+.screen-filters-panel .idx-form-row label { font-weight: 500; font-size: 13px; color: var(--text); }
 .screen-filters-panel .idx-form-row .search-input {
-  width: 118px; height: 30px; padding: 4px 10px; font-size: 12px;
+  width: 132px; height: 34px; padding: 0 12px; font-size: 13px;
 }
-/* Accueil du screener : méthode + presets. */
-.screen-home { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 40px 20px; }
-.screen-home h4 { margin: 0; font-size: 18px; font-weight: 600; }
-.screen-home-lead { max-width: 560px; margin: 0; font-size: 13px; color: var(--text-soft); line-height: 1.6; }
-.screen-home-lead code { font-size: 12px; }
-.screen-presets { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+/* Accueil du screener : registre vitrine, méthode + presets. */
+.screen-home {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 18px; padding: 64px 24px; margin-bottom: 16px;
+}
+.screen-step {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 12px;
+  border-radius: var(--r-pill); background: var(--good-bg); color: var(--good-ink);
+  font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+}
+.screen-home-title {
+  margin: 0; max-width: 780px;
+  font-family: var(--font-title); font-size: 40px; font-weight: 400;
+  line-height: 1.05; letter-spacing: -.01em; color: var(--text);
+}
+.screen-home-lead {
+  max-width: 560px; margin: 0; font-size: 17px; color: var(--text-soft); line-height: 1.55;
+}
+.screen-home-lead code { font-size: 13px; }
+.screen-presets { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
 .screen-preset {
-  display: flex; flex-direction: column; gap: 4px; text-align: left; cursor: pointer;
-  padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px;
-  background: var(--card); font-family: inherit; max-width: 200px;
+  display: flex; flex-direction: column; gap: 8px; text-align: left; cursor: pointer;
+  padding: 24px; border: 1px solid var(--border); border-radius: var(--r-card);
+  background: var(--card); box-shadow: var(--shadow); font-family: inherit;
+  width: 260px; max-width: 100%;
   transition: border-color .15s, box-shadow .15s;
 }
 .screen-preset:hover { border-color: var(--accent); box-shadow: var(--shadow); }
-.screen-preset b { font-size: 13px; color: var(--text); }
-.screen-preset small { font-size: 12px; color: var(--text-soft); line-height: 1.4; }
-.screen-home-cta { padding: 11px 22px; font-size: 14px; }
+.screen-preset b {
+  font-family: var(--font-title); font-size: 20px; font-weight: 400;
+  line-height: 1.15; color: var(--text);
+}
+.screen-preset small { font-size: 13px; color: var(--text-soft); line-height: 1.5; }
+.screen-home-cta { height: 44px; padding: 0 24px; font-size: 14px; }
+.screen-home-fallback { margin: 0; font-size: 13px; color: var(--text-soft); }
 .screen-filters { display: flex; align-items: flex-start; gap: 8px 12px; margin: 4px 0 8px; flex-wrap: wrap; }
 /* Second accès au scan, au PIED du panneau de filtres : l'en-tête de la vue
    défile (c'est une page), donc sur un écran court avec tous les groupes
    dépliés le « Rechercher » de l'en-tête sort de l'écran. Le panneau prend la
-   rangée (100 %), donc ce bouton passe DESSOUS, en action secondaire : deux
-   boutons bleus de même poids se lisaient comme deux actions concurrentes. */
+   rangée (100 %), donc ce bouton passe DESSOUS, comme action primaire. */
 .screen-scan-inline {
   flex: 0 0 auto; margin-left: auto;
-  background: transparent; border: 1px solid var(--border); color: var(--text-soft);
+  background: var(--accent); border-color: transparent; color: var(--on-accent);
 }
-.screen-scan-inline:hover { color: var(--accent); border-color: var(--accent); }
+.screen-scan-inline:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
 /* Design A : groupes thématiques repliables, en sections PLATES. */
 .screen-groups { display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; min-width: 0; }
 .screen-group { border: 0; border-radius: 0; overflow: visible; }
 .screen-group + .screen-group { margin-top: 2px; }
 .screen-group-head {
   display: flex; align-items: center; gap: 8px; width: 100%; cursor: pointer;
-  padding: 11px 2px 7px; background: transparent; border: none;
+  padding: 14px 2px 8px; background: transparent; border: none;
   border-bottom: 1px solid var(--border); border-radius: 0;
-  font-family: inherit; font-size: 12px; letter-spacing: .07em;
+  font-family: inherit; font-size: 12px; letter-spacing: .08em;
   text-transform: uppercase; font-weight: 600; color: var(--text-soft);
   text-align: left;
 }
@@ -1443,24 +1463,22 @@ input:focus-visible, a:focus-visible {
   justify-content: center; font-weight: 600;
 }
 .screen-group-body { padding: 10px 2px 8px; }
-/* Critères compacts : un libellé au-dessus d'une paire de 86 px. Le `auto-fill`
-   garde un pas stable quel que soit le nombre de critères (le `auto-fit`
-   étirait le critère seul du groupe Taille sur toute la largeur). */
+/* Critères compacts : un libellé au-dessus d'une paire min/max fluide. Le
+   `auto-fill` garde un pas stable quel que soit le nombre de critères (le
+   `auto-fit` étirait le critère seul du groupe Taille sur toute la largeur). */
 .screen-filter-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
-  gap: 12px 16px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px 20px;
 }
-.screen-filter-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.screen-filter-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .screen-filter-col .idx-lbl { margin: 0; font-size: 12px; color: var(--text); }
-.screen-filter-pair { display: flex; gap: 4px; }
+.screen-filter-pair { display: flex; gap: 8px; }
 /* Champ avec suffixe « min »/« max » interne : évite de répéter le libellé
-   dans un placeholder (l'ancien « min Capi (Md€) » x10). Largeur bornée : un
-   champ de 514 px pour « 120 » se lisait comme une barre de recherche. Le
-   trait est plus soutenu que `--border` (1,69:1 au lieu de 1,24:1) : c'est lui
-   qui dessine le champ, le gris intérieur seul ne suffit pas. */
-.screen-filter-field { position: relative; flex: 0 1 86px; max-width: 86px; }
+   dans un placeholder (l'ancien « min Capi (Md€) » x10). Le trait est plus
+   soutenu que `--border` : c'est lui qui dessine le champ. */
+.screen-filter-field { position: relative; flex: 1 1 0; max-width: none; min-width: 0; }
 .screen-filter-field .search-input {
-  width: 100%; min-width: 0; padding: 6px 26px 6px 9px; font-size: 12px;
+  width: 100%; min-width: 0; height: 34px; padding: 0 30px 0 10px; font-size: 13px;
   background: var(--field); border-color: var(--border-strong);
 }
 /* Pas de molettes de nombre : elles chevauchaient le suffixe min/max. */
@@ -1468,37 +1486,41 @@ input:focus-visible, a:focus-visible {
 .screen-filter-field .search-input::-webkit-inner-spin-button {
   -webkit-appearance: none; margin: 0;
 }
-/* Sur une colonne étroite, la paire occupe la largeur (cible tactile) : à
-   86 px fixes il restait 150 px de vide à droite sur un écran de 390 px. */
-@media (max-width: 640px) {
-  .screen-filter-field { flex: 1 1 0; max-width: none; }
-}
 .screen-filter-suffix {
-  position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+  position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
   font-size: 12px; color: var(--text-soft); pointer-events: none;
 }
 /* Barre de tri : rend la cascade explicite (priorité + sens). */
 .screen-sort-bar {
-  display: flex; align-items: center; gap: 8px; margin: 6px 0 0;
-  padding: 5px 10px; background: var(--good-bg); border-radius: 8px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 10px; margin: 8px 0 0;
+  padding: 6px 14px; background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r-pill); flex-shrink: 0; flex-wrap: wrap;
 }
-.screen-sort-label { font-size: 12px; color: var(--accent); font-weight: 500; }
+.screen-sort-label { font-size: 13px; color: var(--text); font-weight: 500; }
 .screen-sort-hint {
   font-size: 12px; color: var(--text-soft); border: 1px solid var(--border);
-  border-radius: 999px; padding: 1px 7px; margin-right: auto;
+  border-radius: var(--r-pill); padding: 2px 8px; margin-right: auto;
 }
 .screen-th-rank {
   display: inline-flex; align-items: center; justify-content: center;
-  min-width: 14px; height: 14px; margin-right: 4px; border-radius: 50%;
+  min-width: 16px; height: 16px; margin-right: 4px; border-radius: 50%;
   background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700;
 }
-/* #14 : bascule Compromis / Cascade. */
-.screen-mode-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
-.screen-mode-toggle button {
-  border: none; background: var(--card); color: var(--text-soft); cursor: pointer;
-  font-family: inherit; font-size: 12px; padding: 3px 11px;
+/* #14 : bascule Compromis / Cascade, en segmented control. */
+.screen-mode-toggle {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-pill);
+  background: var(--bg-sunk); border: none;
 }
-.screen-mode-toggle button.active { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.screen-mode-toggle button {
+  border: none; background: transparent; color: var(--text-soft); cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 500; height: 28px;
+  padding: 0 12px; border-radius: var(--r-pill);
+}
+.screen-mode-toggle button.active {
+  background: var(--card); color: var(--text); font-weight: 500;
+  box-shadow: var(--e-seg-shadow);
+}
+.screen-mode-toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Colonne Score : rang par compromis, volontairement neutre (pas de couleur). */
 .screen-table .cell-score { font-weight: 600; color: var(--text); }
 .screen-table th { cursor: pointer; user-select: none; }
@@ -1512,12 +1534,56 @@ input:focus-visible, a:focus-visible {
 .screen-table td.good { color: var(--good) !important; }
 .screen-table td.bad { color: var(--bad) !important; }
 .screen-table td.neutral { color: var(--neutral) !important; }
-.idx-tickers {
-  display: block; font-size: 12px; color: var(--text-soft); margin-top: 2px;
-  max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+/* Tableau du screener (cible #48) : rangées 40 px, chiffres à droite,
+   première colonne gelée en encre, pastille σ par polarité. */
+.view-screener .screen-table-wrap {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r-card); box-shadow: var(--shadow);
+}
+.view-screener .screen-table td {
+  height: 40px; padding: 4px 8px; vertical-align: middle;
+  font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--border); background: var(--card);
+}
+.view-screener .screen-table tbody tr:last-child td { border-bottom: none; }
+.view-screener .screen-table thead th:not(.screen-col-anchor):not(:last-child),
+.view-screener .screen-table td.cell-val:not(.screen-col-anchor) { text-align: right; }
+.view-screener .screen-table thead th {
+  height: 36px; padding: 0 8px; background: var(--bg-sunk);
+  color: var(--text-soft); font-size: 12px; font-weight: 500;
+  box-shadow: inset 0 -1px 0 var(--border); border-bottom: none;
+}
+.view-screener .screen-table .screen-col-anchor {
+  background: var(--card); min-width: 170px; max-width: 230px;
+}
+.view-screener .screen-table thead th.screen-col-anchor { background: var(--bg-sunk); }
+.view-screener .screen-table tbody tr:hover td,
+.view-screener .screen-table tbody tr:hover .screen-col-anchor { background: var(--row-hover); }
+.view-screener .screen-table .screen-col-anchor .screen-name {
+  display: block; max-width: 200px; font-size: 13px; font-weight: 600;
+  color: var(--text); line-height: 1.25;
+}
+.view-screener .screen-table .screen-col-anchor .screen-ticker {
+  display: block; margin-top: 1px; font-size: 12px; font-weight: 400;
+  color: var(--text-soft); line-height: 1.2;
+}
+.view-screener .screen-table td.cell-sigma { width: 1%; }
+.sigma-pill {
+  display: inline-flex; align-items: center; justify-content: flex-end;
+  min-width: 56px; height: 24px; padding: 0 8px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.sigma-pill.good { background: var(--good-bg); color: var(--good-ink); }
+.sigma-pill.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.sigma-pill.neutral { background: var(--neutral-bg); color: var(--text-soft); }
+@media (max-width: 640px) {
+  .screen-home { padding: 48px 16px; gap: 16px; }
+  .screen-home-title { font-size: 34px; }
+  .screen-home-lead { font-size: 16px; }
+  .screen-preset { width: 100%; }
+  .screen-filters-panel { padding: 18px 16px; }
 }
 .idx-err { font-size: 12px; margin-left: 6px; padding: 0 6px; }
-.idx-actions { white-space: nowrap; text-align: right; }
 
 /* --- Modale Export CSV --------------------------------------------------- */
 .export-modes { display: flex; gap: 10px; margin: 8px 0 14px; }
