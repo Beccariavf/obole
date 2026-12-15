@@ -300,30 +300,42 @@
           </div>
         </div>
 
-        <div class="toggles">
-          <label x-show="!isRatio() && !isBasket()" :class="{ disabled: !syncRegression }"
-                 :title="!syncRegression ? 'Dividendes inclus d\'office en mode régression figée (règle Obole)' : ''">
-            <input type="checkbox" x-model="withDividends" :disabled="!syncRegression"
-                   @change="$nextTick(() => drawChart())" /> Dividendes réinvestis</label>
-          <label><input type="checkbox" x-model="syncRegression" :disabled="winLocked" @change="$nextTick(() => onSyncToggle())" /> Synchroniser la régression avec la période</label>
-          <label>
-            <input type="checkbox" x-model="winLocked" @change="$nextTick(() => onWinToggle())" /> Fenêtre fixe
-            <select x-show="winLocked" x-model.number="winYears" @change="$nextTick(() => onWinSizeChange())"
-                    :title="'Taille de la fenêtre de régression'">
-              <option :value="2">2 ans</option>
-              <option :value="5">5 ans</option>
-              <option :value="10">10 ans</option>
-              <option :value="15">15 ans</option>
-              <option :value="20">20 ans</option>
-            </select>
-          </label>
-          <label><input type="checkbox" x-model="showMA" @change="$nextTick(() => drawChart())" /> Moyennes mobiles (MM<span x-text="_maShort"></span>/MM<span x-text="_maLong"></span>)</label>
-          <label><input type="checkbox" x-model="logScale" @change="$nextTick(() => drawChart())" /> Échelle log</label>
-          <label><input type="checkbox" x-model="showEvents" :disabled="!events().length" @change="$nextTick(() => drawChart())" /> Événements</label>
-          <label><input type="checkbox" x-model="showTx" :disabled="isRatio() || isBasket()"
-                        @change="onToggleTx()" /> Transactions</label>
-          <button class="btn small ghost export-btn" @click="openExport()" title="Exporter les données de la droite de régression ou une simulation en CSV">⤓ Export CSV</button>
-          <button class="btn small ghost" @click="openEvents()" title="Annoter des dates importantes sur le graphe (OPA, crise, changement de PDG…)">⚑ Événements<span x-show="events().length" x-text="' (' + events().length + ')'"></span></button>
+        <div class="hero-controls">
+          <div class="toggle-group">
+            <span class="toggle-group-label">Régression</span>
+            <div class="toggles">
+              <label class="toggle-pill" x-show="!isRatio() && !isBasket()" :class="{ disabled: !syncRegression }"
+                     :title="!syncRegression ? 'Dividendes inclus d\'office en mode régression figée (règle Obole)' : ''">
+                <input type="checkbox" class="sr-only" x-model="withDividends" :disabled="!syncRegression"
+                       @change="$nextTick(() => drawChart())" /> <span>Dividendes réinvestis</span></label>
+              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="syncRegression" :disabled="winLocked" @change="$nextTick(() => onSyncToggle())" /> <span>Synchroniser la régression avec la période</span></label>
+              <label class="toggle-pill">
+                <input type="checkbox" class="sr-only" x-model="winLocked" @change="$nextTick(() => onWinToggle())" /> <span>Fenêtre fixe</span>
+                <select x-show="winLocked" x-model.number="winYears" @change="$nextTick(() => onWinSizeChange())"
+                        :title="'Taille de la fenêtre de régression'">
+                  <option :value="2">2 ans</option>
+                  <option :value="5">5 ans</option>
+                  <option :value="10">10 ans</option>
+                  <option :value="15">15 ans</option>
+                  <option :value="20">20 ans</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="toggle-group">
+            <span class="toggle-group-label">Affichage</span>
+            <div class="toggles">
+              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="showMA" @change="$nextTick(() => drawChart())" /> <span>Moyennes mobiles (MM<span x-text="_maShort"></span>/MM<span x-text="_maLong"></span>)</span></label>
+              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="logScale" @change="$nextTick(() => drawChart())" /> <span>Échelle log</span></label>
+              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="showEvents" :disabled="!events().length" @change="$nextTick(() => drawChart())" /> <span>Événements</span></label>
+              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="showTx" :disabled="isRatio() || isBasket()"
+                            @change="onToggleTx()" /> <span>Transactions</span></label>
+            </div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn small ghost export-btn" @click="openExport()" title="Exporter les données de la droite de régression ou une simulation en CSV">⤓ Export CSV</button>
+            <button class="btn small ghost" @click="openEvents()" title="Annoter des dates importantes sur le graphe (OPA, crise, changement de PDG…)">⚑ Événements<span x-show="events().length" x-text="' (' + events().length + ')'"></span></button>
+          </div>
         </div>
       </div>
 

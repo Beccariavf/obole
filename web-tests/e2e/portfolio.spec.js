@@ -1354,9 +1354,12 @@ test("performance : marqueurs de transactions sur le graphe héro, hors régress
   const before = await traceCount();
 
   // Cocher « Transactions » ajoute des traces de marqueurs (achat + vente).
-  const box = page.locator(".toggles label", { hasText: "Transactions" }).locator("input");
+  // La case est masquée dans sa pastille-interrupteur : clic sur le libellé.
+  const pill = page.locator(".toggle-pill", { hasText: "Transactions" });
+  const box = pill.locator("input");
   await expect(box).toBeEnabled({ timeout: 15_000 });
-  await box.check();
+  await pill.click();
+  await expect(box).toBeChecked();
   await expect.poll(async () => (await traceCount()) - before).toBeGreaterThan(0);
 
   // Les marqueurs sont des scatter à symboles triangulaires, bleu (achat) / rouge
@@ -1377,7 +1380,8 @@ test("performance : marqueurs de transactions sur le graphe héro, hors régress
   expect(downs.length).toBeGreaterThan(0);
 
   // Décocher retire les marqueurs (retour au nombre de traces initial).
-  await box.uncheck();
+  await pill.click();
+  await expect(box).not.toBeChecked();
   await expect.poll(traceCount).toBe(before);
 
   expect(consoleErrors).toEqual([]);
