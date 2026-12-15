@@ -7,20 +7,80 @@ Le langage visuel : charte, jetons et conventions de graphiques.
 - Pas de design system externe ni de build : CSS écrit à la main, Alpine.js pour
   l'interactivité, Plotly pour les graphes. Bibliothèques vendorisées, aucune dépendance
   CDN.
-- Un seul thème clair ; la charte est centralisée dans `config.COLOR_*` (serveur) et `C`
-  (`src/obole/web/theme.js`).
+- Un seul thème clair ; la charte (#48) vit en **jetons** dans `:root` de `style.css`,
+  miroir de `config.COLOR_*` (serveur) et de `C` (`src/obole/web/theme.js`) : la parité est
+  testée (`web-tests/charte-parity.test.js`), et **aucune couleur littérale** n'est admise
+  hors `:root` (garde en grep).
+- **Trois familles de police**, vendorisées (OFL) : **Oswald** 200/300 pour les chiffres
+  (verdict 72 px, chiffre-héros 56 px, chiffre-clé 28-36 px), **Instrument Serif** pour les
+  titres (vue 32 px, carte 20-22 px, jamais sous 20 px), **Inter** pour le texte (14 px) et
+  les données (13 px). **Aucun texte sous 12 px.**
+- **Deux registres de densité.** *Outil* (fiche, tableaux) : 16 px entre cartes, 24 px de
+  rembourrage, rangées de tableau 40 px. *Vitrine* (accueil, accueil du screener, états
+  vides) : bandes de 64-96 px, titre serif 40-56 px, une idée par bande. L'utilisateur a
+  jugé la maquette « outil » trop dense : **dans le doute, plus d'air**.
+- **Au plus trois blocs pleins par écran** (valeur dedans, légende dessous) ; le reste en
+  cartes blanches.
 
 ## Tokens
 
-- Fond `#F7F8FA`, carte blanche, bordure `#E5E7EB`, accent `#2563EB`.
+| Rôle | Jeton | Valeur |
+| --- | --- | --- |
+| Fond papier / enfoncé (rail, en-têtes de tableau) | `--bg` / `--bg-sunk` | `#FAF6EE` / `#F3EDE1` |
+| Carte / champ | `--card` / `--field` | `#FFFFFF` / `#FFFDF8` |
+| Filet / filet de contrôle | `--border` / `--border-strong` | `#EEE6D6` / `#E2D9C6` |
+| Encre / encre douce | `--text` / `--text-soft` | `#1A1A2E` / `#55566E` |
+| Électrique : action, cours, « bien » | `--accent` = `--good` | `#2D4BFF` |
+| Bien pâle (fond / texte) | `--good-bg` / `--good-ink` | `#E9EDFF` / `#1B33B8` |
+| Framboise : « mal » seulement | `--bad` ; `--bad-bg` / `--bad-ink` | `#C81E45` ; `#F8E0E6` / `#8E1230` |
+| Neutre | `--neutral` / `--neutral-bg` | `#5F6074` / `#F1ECE2` |
+| Mauve : droite d'Obole (fond / trait / texte sur fond) | `--mauve` / `--mauve-ink` / `--mauve-text` | `#E4CBEE` / `#9550B4` / `#6B2E86` |
+| Pêche : prix juste, valorisation (fond / trait / texte sur fond) | `--peche` / `--peche-ink` / `--peche-text` | `#F9D2B4` / `#C9611E` / `#7A3509` |
+| Dividende (catégoriel, jamais un jugement) | `--teal` / `--teal-bg` | `#0D7A70` / `#DCF3F0` |
+
+- **Deux tons par couleur douce** : le pastel ne sert qu'aux **fonds**, le ton saturé
+  (`-ink`) aux **traits**, le ton profond (`-text`) au **texte posé sur le pastel**.
 - **Sémantique** : bleu = bien, rouge = mal — **jamais vert/rouge**. Le champ `good` d'un
-  `ScoredValue` pilote la couleur (True = bleu, False = rouge, None = neutre).
+  `ScoredValue` pilote la couleur (True = bleu, False = rouge, None = neutre). Le pêche
+  n'exprime **jamais** un jugement. Dans les listes denses (synthèse, mini-graphes), le
+  jugement passe par une **pastille point de 6 px** devant la valeur, pas par la couleur du
+  texte entier ; une valeur sans jugement n'a pas de point.
 - Les rachats d'actions sont **toujours en bleu** : un retour à l'actionnaire n'est pas un
   signal négatif.
-- Palette catégorielle unifiée : `#2563EB` (bleu), `#0D9488` (teal), `#7C3AED` (violet),
-  `#F59E0B` (ambre/or). Pas de rouge ni de vert dans cette palette.
+- Palette catégorielle : électrique, teal, mauve-ink, pêche-ink, encre douce — pas de rouge
+  ni de vert. Moyennes mobiles : MM courte encre douce pleine, MM longue encre pointillée.
+- Espacements `--sp-1…8` = 4, 8, 12, 16, 24, 32, 48, 96 px ; rayons 10 (contrôle), 16
+  (carte), 999 (pastille) ; une seule ombre.
+- **Contrastes mesurés (AA)** :
+
+  | Paire | Ratio |
+  | --- | --- |
+  | encre douce / fond papier | 6.62 |
+  | électrique / blanc (texte, boutons) | 5.90 |
+  | framboise / blanc | 5.63 |
+  | bien-ink / bien pâle | 8.15 |
+  | mal-ink / mal pâle | 7.37 |
+  | mauve-text / mauve | 5.96 |
+  | pêche-text / pêche | 6.37 |
+  | teal / blanc | 5.20 |
+  | neutre / neutre pâle | 5.23 |
+
+  `--peche-ink` sur pêche (2.9) et `--mauve-ink` sur mauve (3.5) **échouent** pour du texte :
+  d'où les jetons `-text`.
 
 ## Components
+
+- **Graphe héro (#48)** : seul l'intervalle −2σ…+2σ est voilé, chaque zone serveur
+  (`DISTANCE_SIGMA_LABELS` / `LABEL_POLARITY` via `/api/meta`) selon sa polarité, la zone du
+  dernier cours **allumée** et sa borne en plein. Droite d'Obole mauve 2 px, bornes ±1σ/±2σ
+  en pointillés mauve légers, cours électrique 2 px, grille horizontale seule. Une seule
+  étiquette de lecture (pastille du curseur « cours · z σ »). La **règle des zones** est une
+  rangée sous le graphe (du plus décoté au plus cher), zone courante en `aria-current` ;
+  `hero-zones.js::zoneIndex` est testé contre le label serveur. Le Résumé s'ouvre sur une
+  **bande verdict** : z en Oswald 72 px + label + phrase, et trois blocs pleins (Potentiel
+  5 ans, Performance passée, Prix juste — ou Potentiel 10 ans si pas de prix juste).
+- **Format français à l'affichage** : virgule décimale, signe moins typographique, montants
+  d'axe en k / M / Md (`separators: ", "`), sans toucher aux valeurs.
 
 - **Graphiques ≤ 6 points** : ligne + marqueurs, jamais de barres (aspect histogramme
   vide). Concerne les rachats, la génération de cash, les mono-montants courts.
@@ -79,12 +139,12 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   `/api/meta`) et bascule brut/ajusté ; recalcul client, comme le graphe héro.
 - **Valorisation — graphe à couches** (#34) : carte « Prix et valorisation » de la vue
   Graphique. **Trois familles de couleurs seulement** : bleu (`C.accent`) pour le cours et
-  le prix juste, ambre (`C.valo`, `#D97706`) pour la valorisation, la projection et
+  le prix juste, **pêche** (`C.valo` = `C.pecheInk`) pour la valorisation, la projection et
   l'éventail, **vert (`C.teal`) pour le dividende — couleur de catégorie, jamais un
   jugement** ; le bleu/rouge ne sert qu'au verdict (couloir, statut, pied). Fenêtre de
   10 ans + horizon 5 ans (zone future teintée, trait « aujourd'hui »). La valorisation est
   un **escalier sans remplissage**, le **prix juste un rond creux posé sur « aujourd'hui »**
-  (plus de ligne dans le passé), le scénario central une pointillée ambre reliée au cours.
+  (plus de ligne dans le passé), le scénario central une pointillée pêche reliée au cours.
   L'éventail (couche Scénarios, **éteinte par défaut**) ouvre croissance −3 pts et
   multiple −4 ; une valeur hors cadre garde sa pastille « ↑ ». Les pastilles-interrupteurs
   (couloir, scénarios **quand l'éventail est réellement traçable**, dividende) sont des

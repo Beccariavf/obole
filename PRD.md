@@ -445,22 +445,28 @@ C'est ici que ça se joue (pas dans la micro-optimisation CPU) :
 > ✅ **Volet UI verrouillé.** Direction : épure premium claire, type Stripe/Linear/Baggr-light. Tout est en thème **clair uniquement**.
 
 ### 8.1 Charte visuelle
+> Refondue par le chantier #48 (crème, électrique, mauve, pêche). Les valeurs exactes, les
+> contrastes et les règles de composants vivent dans `aidd_docs/memory/design.md` : cette
+> section ne les recopie pas.
+
 | Élément | Valeur |
 |---|---|
 | Thème | **Clair uniquement** (pas de mode sombre) |
-| Fond page | `#F7F8FA` (blanc cassé / gris très clair) |
-| Cartes | `#FFFFFF`, coins arrondis (~12px), ombre douce très légère |
-| Bordures | grises très fines `#E5E7EB` |
-| Accent UI (boutons, liens, actif, courbe du cours) | **Bleu `#2563EB`** |
-| Typo | **Inter** (chiffres tabulaires pour alignement) |
-| Densité | **Aérée / spacieuse** : beaucoup d'espace blanc, gros chiffres |
+| Fond page | crème papier, cartes blanches très arrondies, une ombre douce |
+| Accent UI (boutons, liens, actif, courbe du cours) | **bleu électrique** |
+| Droite d'Obole / valorisation | **mauve** / **pêche** (jamais un jugement) |
+| Typo | **Oswald** (chiffres), **Instrument Serif** (titres), **Inter** (texte), chiffres tabulaires |
+| Densité | deux registres : *vitrine* (aérée) et *outil* (dense mais respirante) |
 
 ### 8.2 Code couleur sémantique : **bleu = bien / rouge = mal** (pas de vert)
 Convention unique sur toute l'app :
-- **Valorisation** : décoté = **bleu**, surcoté = **rouge**, neutre = gris.
-- **Autres indicateurs** (ROE, marges, potentiel, qualité, solidité…) : favorable = **bleu**, défavorable = **rouge**, neutre = gris.
-- ⚠️ Nuance pour éviter la confusion avec l'accent : accent UI = bleu vif `#2563EB` ; **signal positif** = via **fond bleu pâle** (`#EFF6FF`) + texte bleu foncé, pour le distinguer d'un simple lien/bouton.
-- Signal négatif : rouge `#DC2626` sur fond rouge pâle `#FEF2F2`.
+- **Valorisation** : décoté = **bleu**, surcoté = **rouge** (framboise), neutre = gris. Le
+  graphe héro le rend visible : bandes bleu pâle sous la droite, framboise pâle au-dessus,
+  zone du cours allumée.
+- **Autres indicateurs** (ROE, marges, potentiel, qualité, solidité…) : favorable = **bleu**,
+  défavorable = **rouge**, neutre = gris.
+- Le signal se distingue de l'accent par son **fond pâle** (pastille) ou un **point** devant
+  la valeur, jamais par la seule teinte.
 
 ### 8.3 Layout de la fiche (scroll unique sectionné — pas d'onglets)
 De haut en bas :
@@ -477,8 +483,8 @@ De haut en bas :
 ### 8.4 Composants clés
 - **Carte KPI** : gros chiffre (Inter, tabular), label coloré dessous selon §8.2.
 - **Graphes de section (mini-charts)** : Plotly dans une grille `auto-fit`, hauteur 220px. Règles de typage (app.js) :
-  - **Combo** : barres (flux) + ligne (ratio) sur axe Y secondaire. Barres en bleu accent, ligne en ambre avec area fill `rgba(245,158,11,.08)`. Axe secondaire titre + couleur.
-  - **Multi** : N lignes+marqueurs. Palette unifiée `[bleu, teal, violet, ambre, or]`.
+  - **Combo** : barres (flux) + ligne (ratio) sur axe Y secondaire. Barres en bleu accent, ligne en pêche (`C.pecheInk`) avec area fill léger. Axe secondaire titre + couleur.
+  - **Multi** : N lignes+marqueurs. Palette unifiée `[électrique, teal, mauve, pêche, encre douce] (#48)`.
   - **Bars** : si ≤6 points → lignes+marqueurs (area fill) ; sinon barres groupées.
   - **Mono** : ratio → ligne+area fill ; montant → barres (sauf si ≤6 points → ligne).
   - **Dividende** : barres bleues, pleine largeur (__wide__).
@@ -492,7 +498,7 @@ De haut en bas :
 - **Graphiques ≤6 points** : toujours en ligne+marqueurs, jamais en barres (sinon aspect histogramme vide).
 - **Area fill** : ajouté sous toutes les courbes simples (mono, combo, rachats) avec une opacité de 6-8%, pour un rendu plus premium (inspiré Baggr).
 - **Multi-séries** : pas d'area fill (évite les superpositions illisibles).
-- **Palette ordonnée** : `[#2563EB (bleu), #0D9488 (teal), #7C3AED (violet), #F59E0B (ambre), #F59E0B (or)]` — pas de rouge ni de vert dans la palette catégorielle.
+- **Palette ordonnée** (#48) : électrique, teal, mauve-ink, pêche-ink, encre douce — pas de rouge ni de vert dans la palette catégorielle (valeurs : `design.md`).
 - **Cartes « wide »** (pleine largeur dans la grille) : dividend-kpi, dividend-hist, buyback-hist. Les échelles temporelles très différentes (dividendes 20-40 ans vs rachats 4-5 ans) sont séparées visuellement en largeur.
 
 ### 8.6 Stack front

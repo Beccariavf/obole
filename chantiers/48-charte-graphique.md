@@ -1,6 +1,6 @@
 # #48 — Nouvelle charte graphique (crème, bleu électrique, mauve, pêche)
 
-> **Statut :** à faire · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
+> **Statut :** en cours · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
 > **Branche proposée :** `feat/charte-graphique` · **Taille :** 7 jalons (~5-6 sessions)
 
 > **Convention de traçabilité.** La branche est un **repère de travail**, pas une preuve : elle
@@ -181,14 +181,34 @@ lit en un coup d'œil où se situe le cours par rapport à sa droite.
 
 ## 8. Note de reprise
 
-_Chantier non commencé._ Prochaine action : `/01-plan` sur cette fiche, puis exécution déléguée
-à OpenCode (skill `orchestrer-opencode`), un jalon par lot.
+**Jalons J0 à J6 réalisés** sur la branche `feat/charte-graphique` (non fusionnée) ; repère de
+retour : tag `avant-charte-48` sur `main`. Exécution orchestrée : lot 1 (jetons, polices,
+purge des littéraux, palette), lot 2 en six équipes parallèles (coquille et accueil ; Résumé
+et graphe héro ; sections à graphes ; Valorisation, Thèse, Résultats ; Screener, Indices,
+Calendrier, Paramètres ; Portefeuille et Watchlist), lot 3 (seconde passe du graphe héro,
+corrections), lot 4 (finitions transverses), puis documentation.
 
-Points ouverts à trancher avant J2 :
+Points tranchés en cours de route :
 
-- **Dividende** : #34 le trace en teal (`C.teal`, catégoriel). La nouvelle palette n'a pas de
-  vert ; garder le teal ou passer au pêche ? Le pêche porte déjà la valorisation dans le même
-  graphe, donc garder le teal est le choix par défaut.
-- **Moyennes mobiles** : `C.ma1` (ambre) et `C.ma2` (violet) se confondraient avec le pêche et le
-  mauve. À redéfinir (par exemple encre douce pleine et pointillée).
-- **Logo** : mot « Obole » en Instrument Serif (panneau B/D) ; pas de dégradé.
+- **Dividende** : teal conservé (catégoriel), assombri à `#0D7A70` pour l'AA.
+- **Moyennes mobiles** : MM courte encre douce pleine, MM longue encre pointillée.
+- **Logo** : mot « Obole » en Instrument Serif.
+- **Contrastes** : `--peche-ink` / `--mauve-ink` échouent en texte sur leur pastel ; jetons
+  `--peche-text` / `--mauve-text` ajoutés (tableau des ratios dans `design.md`).
+- **Densité** : l'utilisateur a jugé la maquette « outil » (panneau E) trop dense pour la
+  fiche Pernod ; le Résumé livré est plus aéré. Le critère « graphe entier sans défiler à
+  1280 × 800 » est relâché en « haut du graphe visible » (verdict et blocs d'abord).
+- **Règle des zones** : rangée **sous** le graphe (et non colonne à droite), pour ne pas
+  doubler les libellés de bornes.
+
+Vérifié sur la branche intégrée : lint, format, mypy, pytest hors réseau, `pytest -m network`
+(Pernod), Vitest, e2e complet ; inventaire des liaisons d'`index.html` (aucune métrique
+perdue : seules la jauge, remplacée par la règle des zones, et des libellés reformulés ont
+changé).
+
+Prochaine action : **revue de l'utilisateur**, puis fusion `--no-ff` dans `main` et statut
+« fait ».
+
+Constat hors périmètre (préexistant, non corrigé) : un changement de hash interne vers
+`#<ticker>/these` sans clic d'onglet ne déclenche pas le chargement de la thèse (l'onglet,
+lui, fonctionne).
