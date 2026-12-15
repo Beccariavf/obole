@@ -1664,37 +1664,44 @@ input:focus-visible, a:focus-visible {
 
 /* Carte « Prix et valorisation » (#34) : en-tête (titre + statut), pastilles-
    interrupteurs HTML (pas de légende Plotly), pied de CAGR et notes. Trois
-   familles de couleurs seulement : bleu (cours, prix juste), ambre
-   (valorisation, projection, éventail), vert (dividende, couleur de catégorie). */
-.val-hero-head { display: flex; flex-direction: column; gap: 2px; }
-.val-hero-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+   familles de couleurs seulement : électrique (cours, prix juste), pêche
+   (valorisation, projection, éventail), teal (dividende, couleur de catégorie). */
+.val-hero-head { display: flex; flex-direction: column; gap: 4px; }
+.val-hero-title {
+  margin: 0; font-family: var(--font-title); font-size: 22px; font-weight: 400;
+  line-height: 1.15; letter-spacing: -.01em; color: var(--text);
+}
 .val-hero-status { margin: 0; font-size: 12px; color: var(--text-soft); }
 .val-hero-status b { font-weight: 600; }
 .val-hero-status b.good { color: var(--accent); }
 .val-hero-status b.bad { color: var(--bad); }
 
-.val-layers { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.val-layers { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
 .val-layer {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
-  border-radius: 999px; border: 1px solid transparent;
-  font-size: 12px; color: var(--text); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+  border-radius: var(--r-pill); border: 1px solid transparent;
+  font-size: 12px; color: var(--text-soft); white-space: nowrap;
 }
 .val-layer .val-sw { width: 14px; height: 10px; border-radius: 2px; flex: none; }
 .val-layer .val-sw-price { height: 2px; background: var(--accent); }
-.val-layer .val-sw-valo { height: 3px; background: var(--valo); }
+.val-layer .val-sw-valo { height: 3px; background: var(--peche-ink); }
 .val-layer .val-sw-corridor { background: linear-gradient(90deg, var(--corridor-good) 50%, var(--corridor-bad) 50%); }
-.val-layer .val-sw-scenarios { background: var(--valo-wash); border: 1px dashed var(--valo); }
+.val-layer .val-sw-scenarios { background: var(--valo-wash); border: 1px dashed var(--peche-ink); }
 .val-layer .val-sw-dividend { background: var(--teal); }
-.val-toggle { background: none; cursor: pointer; font-family: inherit; }
-.val-toggle:hover { border-color: var(--border); }
+.val-toggle {
+  background: var(--card); border-color: var(--border-strong); color: var(--text);
+  cursor: pointer; font-family: inherit;
+}
+.val-toggle:hover { border-color: var(--accent); }
+.val-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .val-toggle.on { border-color: var(--accent-light); background: var(--good-bg); color: var(--good-ink); }
 
-.val-chart { margin-top: 4px; }
+.val-chart { margin-top: 12px; }
 
 .val-foot {
   display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px;
   color: var(--text-soft); border-top: 1px solid var(--border);
-  margin-top: 4px; padding: 8px 0 2px;
+  margin-top: 8px; padding: 12px 0 2px;
 }
 .val-foot b { font-weight: 600; }
 .val-foot b.good { color: var(--accent); }
@@ -1702,8 +1709,8 @@ input:focus-visible, a:focus-visible {
 .val-foot b.neutral { color: var(--text-soft); }
 
 .val-warn {
-  margin: 6px 0 0; font-size: 12px; color: var(--warn-ink);
-  background: var(--warn-bg); border-radius: 6px; padding: 4px 8px;
+  margin: 8px 0 0; font-size: 12px; color: var(--warn-ink);
+  background: var(--warn-bg); border-radius: var(--r-ctl); padding: 8px 12px;
 }
 
 /* Matrice (heatmap) — colonnes resserrées pour tenir en pleine largeur (les 15
