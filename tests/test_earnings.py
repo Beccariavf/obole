@@ -292,8 +292,22 @@ class TestPrompt:
             # Rôle : un analyste du secteur, pas un vérificateur de conformité.
             "analyste sell-side spécialiste du secteur Consumer Defensive",
             "Beverages - Wineries & Distilleries",
-            # Matériau : transcription d'abord, URL déduite pour Euronext Paris.
-            "https://equibles.com/stocks/xpar/ri/earnings-calls",
+            # Matériau : transcription d'abord, via le MCP Equibles.
+            "XPAR:RI",
+            "**GetEarningsCallEvent**",
+            "URL « Listen and read »",
+            "type transcription",
+            "**GetEarningsCallTranscript**",
+            "pagine toute la transcription",
+            "limit 200",
+            "offset",
+            "**GetEarningsCallQuestions**",
+            "**GetGuidance**",
+            "**GetEarningsBrief**",
+            "recoupement",
+            "Repli (MCP absent/sans conférence)",
+            "transcription collée par l'utilisateur",
+            "Transcription auto de repli",
             "note méthodologique",
             "Synthèse exécutive",
             "Chiffres clés",
@@ -318,9 +332,13 @@ class TestPrompt:
         assert "Ce qui a changé depuis FY 2025" in prompt
         # Le réenregistrement d'une même période ne se compare pas à lui-même.
         assert "ne te compare pas à elle-même" in prompt
+        # Equibles « Brief » n'est qu'un recoupement, jamais une source de chiffre.
+        assert prompt.index("**GetEarningsBrief**") < prompt.index(
+            "recoupement, jamais source de chiffre"
+        )
         # Ordre du matériau : transcription, puis communiqué, puis vérification.
-        assert prompt.index("1. **La transcription") < prompt.index("2. **Le communiqué")
-        assert prompt.index("2. **Le communiqué") < prompt.index("3. Le dépôt réglementé")
+        assert prompt.index("1. **Transcription") < prompt.index("2. **Communiqué")
+        assert prompt.index("2. **Communiqué") < prompt.index("3. Dépôt réglementé")
 
     def test_banque_recoit_les_blocs_du_secteur_financier(self):
         payload = {**PAYLOAD, "identity": {**PAYLOAD["identity"], "kind": "financial"}}
@@ -342,11 +360,46 @@ class TestPrompt:
             prompt = earnings_service.build_prompt("RI.PA")
         assert "Ce qui a changé depuis" not in prompt
 
-    def test_piste_transcription_hors_paris(self):
-        assert earnings_service._transcript_hint("AAPL") == (
-            "equibles.com (rubrique earnings calls du titre)"
+    @pytest.mark.parametrize(
+        ("ticker", "expected"),
+        [
+            ("RI.PA", "XPAR:RI"),
+            ("MC.PA", "XPAR:MC"),
+            ("ASML.AS", "XAMS:ASML"),
+            ("AAPL", "AAPL"),
+            ("FOO.XX", None),
+        ],
+    )
+    def test_symbole_equibles(self, ticker, expected):
+        assert earnings_service._equibles_symbol(ticker) == expected
+
+    def test_tous_les_suffixes_de_la_table_mic(self):
+        for suffix, mic in config.EQUIBLES_MIC_BY_SUFFIX.items():
+            assert earnings_service._equibles_symbol(f"ABC.{suffix}") == f"{mic}:ABC"
+
+    def test_gabarit_ne_s_alourdit_pas(self):
+        # Longueur du gabarit avant #46.1 : la consigne doit rester aussi courte.
+        assert len(earnings_service.PROMPT_TEMPLATE) <= 2934
+
+    def test_suffixe_inconnu_renvoie_vers_searchlistings(self):
+        p1, p2 = _patch_analysis()
+        with p1, p2:
+            prompt = earnings_service.build_prompt("FOO.XX")
+        assert "symbole à retrouver dans Equibles (**SearchListings**)" in prompt
+
+    def test_repli_page_equibles_conserve_paris(self):
+        p1, p2 = _patch_analysis()
+        with p1, p2:
+            prompt = earnings_service.build_prompt("RI.PA")
+        assert "https://equibles.com/stocks/xpar/ri/earnings-calls" in prompt
+        assert earnings_service._equibles_page("RI.PA") == (
+            "https://equibles.com/stocks/xpar/ri/earnings-calls"
         )
-        assert earnings_service._transcript_hint("MC.PA").endswith("/xpar/mc/earnings-calls")
+        assert earnings_service._equibles_page("ASML.AS") == (
+            "https://equibles.com/stocks/xams/asml/earnings-calls"
+        )
+        assert earnings_service._equibles_page("AAPL") == "equibles.com"
+        assert earnings_service._equibles_page("FOO.XX") == "equibles.com"
 
     def test_sans_site_ir_le_dit(self):
         p1, p2 = _patch_analysis()
