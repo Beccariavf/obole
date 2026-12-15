@@ -55,11 +55,14 @@ export const chartsMixin = {
     const labels = LABELS.distance;
     const zones = buildHeroZones(labels);
     const current = zoneIndex(this.ind("distance_sigma")?.value, labels);
-    return zones.map((zone, i) => {
+    const rows = zones.map((zone, i) => {
       const good = zone.probe == null ? null : scored(zone.probe, "distance", 2).good;
       const bound = this._zoneBoundLabel(zone);
       return { ...zone, good, current: i === current, bound };
     });
+    // Sens de lecture naturel de la règle horizontale : du plus décoté (gauche)
+    // au plus cher (droite).
+    return rows.reverse();
   },
 
   // Borne σ lisible d'une zone (signe moins typographique, virgule française).
