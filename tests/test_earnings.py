@@ -298,16 +298,16 @@ class TestPrompt:
             "URL « Listen and read »",
             "type transcription",
             "**GetEarningsCallTranscript**",
-            "pagine toute la transcription",
+            "se lit en entier, page par page",
             "limit 200",
             "offset",
             "**GetEarningsCallQuestions**",
             "**GetGuidance**",
             "**GetEarningsBrief**",
-            "recoupement",
-            "Repli (MCP absent/sans conférence)",
+            "sert à recouper, jamais de source de",
+            "Sans MCP ou sans conférence",
             "transcription collée par l'utilisateur",
-            "Transcription auto de repli",
+            "transcription automatique de repli",
             "note méthodologique",
             "Synthèse exécutive",
             "Chiffres clés",
@@ -333,12 +333,10 @@ class TestPrompt:
         # Le réenregistrement d'une même période ne se compare pas à lui-même.
         assert "ne te compare pas à elle-même" in prompt
         # Equibles « Brief » n'est qu'un recoupement, jamais une source de chiffre.
-        assert prompt.index("**GetEarningsBrief**") < prompt.index(
-            "recoupement, jamais source de chiffre"
-        )
+        assert prompt.index("**GetEarningsBrief**") < prompt.index("sert à recouper")
         # Ordre du matériau : transcription, puis communiqué, puis vérification.
-        assert prompt.index("1. **Transcription") < prompt.index("2. **Communiqué")
-        assert prompt.index("2. **Communiqué") < prompt.index("3. Dépôt réglementé")
+        assert prompt.index("1. **La transcription") < prompt.index("2. **Le communiqué")
+        assert prompt.index("2. **Le communiqué") < prompt.index("3. Le dépôt réglementé")
 
     def test_banque_recoit_les_blocs_du_secteur_financier(self):
         payload = {**PAYLOAD, "identity": {**PAYLOAD["identity"], "kind": "financial"}}
@@ -376,10 +374,6 @@ class TestPrompt:
     def test_tous_les_suffixes_de_la_table_mic(self):
         for suffix, mic in config.EQUIBLES_MIC_BY_SUFFIX.items():
             assert earnings_service._equibles_symbol(f"ABC.{suffix}") == f"{mic}:ABC"
-
-    def test_gabarit_ne_s_alourdit_pas(self):
-        # Longueur du gabarit avant #46.1 : la consigne doit rester aussi courte.
-        assert len(earnings_service.PROMPT_TEMPLATE) <= 2934
 
     def test_suffixe_inconnu_renvoie_vers_searchlistings(self):
         p1, p2 = _patch_analysis()

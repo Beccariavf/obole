@@ -49,16 +49,21 @@ lieu de recopier.
 - Dernière publication connue : {last_day} · Prochaine échéance : {next_day}
 
 # Matériau, par ordre d'importance
-1. **Transcription** (MCP Equibles {equibles_symbol}) :
-   **GetEarningsCallEvent** (conférence, URL « Listen and read », type transcription),
-   **GetEarningsCallTranscript** pagine toute la transcription (limit 200+offset),
-   **GetEarningsCallQuestions**, **GetGuidance**; **GetEarningsBrief**:
-   recoupement, jamais source de chiffre. Repli (MCP absent/sans conférence) :
-   transcription collée par l'utilisateur, sinon {equibles_page}.
-2. **Communiqué et présentation** (site IR {ir_url}) font foi pour les chiffres.
-3. Dépôt réglementé (info-financiere.fr) : vérifier ; consensus.
+1. **La transcription de la conférence**, cœur de l'analyse, via le MCP Equibles
+   (symbole {equibles_symbol}) : **GetEarningsCallEvent** situe la conférence et
+   donne l'URL « Listen and read » à citer (type transcription) ;
+   **GetEarningsCallTranscript** se lit en entier, page par page (limit 200,
+   puis offset) ; **GetEarningsCallQuestions** donne le Q&A, **GetGuidance**
+   les objectifs. **GetEarningsBrief** sert à recouper, jamais de source de
+   chiffre. Sans MCP ou sans conférence :
+   la transcription collée par l'utilisateur, sinon {equibles_page}.
+2. **Le communiqué et la présentation**, sur le site relations investisseurs
+   ({ir_url}) : ils font foi pour les chiffres.
+3. Le dépôt réglementé (info-financiere.fr, par ISIN) pour vérifier un chiffre,
+   et le consensus des analystes s'il est publié.
 
-Transcription auto de repli : corrige noms propres, **note méthodologique**.
+Une transcription automatique de repli déforme noms propres et sigles :
+corrige-les et signale-le dans une **note méthodologique** en tête de la fiche.
 
 # Structure
 Adapte-la au métier de la société, dans cet ordre :
