@@ -827,6 +827,10 @@ export const chartsMixin = {
     return this.splitPillDisplay(p?.display).unit;
   },
 
+  pillIsNumeric(p) {
+    return /^[+\-−]?\d/.test(this.pillValue(p));
+  },
+
   // --- Rendu des cartes : route selon le type --------------------------
 
   drawMinis() {
@@ -1336,6 +1340,27 @@ export const chartsMixin = {
       if (this.activeSection === "resume") this.drawChart();
       this.drawMinis();
     });
+  },
+
+  detailPresetActive(years) {
+    const dates = this.data?.chart?.dates;
+    if (!dates || !dates.length || this.rangeStart == null || this.rangeEnd == null) return false;
+    const end = dates.length - 1;
+    const [s, e] = this.visibleRange();
+    if (e !== end) return false;
+    let expected;
+    if (years === "ytd") {
+      const y = new Date(dates[end]).getFullYear();
+      expected = end;
+      for (let i = 0; i <= end; i++) {
+        if (new Date(dates[i]).getFullYear() === y) { expected = i; break; }
+      }
+    } else if (years === "max") {
+      expected = 0;
+    } else {
+      expected = this.idxStartBeforeWindow(end, Number(years));
+    }
+    return s === expected;
   },
 
   detailRangeLabel() {

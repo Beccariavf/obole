@@ -463,7 +463,8 @@
                         <div class="cagr-label" x-text="g.label"></div>
                         <div class="cagr-value">
                           <span class="judge-dot" :class="polarity(g.good)" aria-hidden="true"></span>
-                          <span x-text="g.display"></span>
+                          <span class="cagr-num" :class="{ 'is-text': !pillIsNumeric(g) }" x-text="pillValue(g)"></span>
+                          <span class="cagr-unit" x-show="pillUnit(g)" x-text="pillUnit(g)"></span>
                         </div>
                       </div>
                     </template>
@@ -478,7 +479,8 @@
                         <div class="cagr-label" x-text="k.title"></div>
                         <div class="cagr-value">
                           <span class="judge-dot" :class="polarity(k.good)" aria-hidden="true"></span>
-                          <span x-text="k.display"></span>
+                          <span class="cagr-num" :class="{ 'is-text': !pillIsNumeric(k) }" x-text="pillValue(k)"></span>
+                          <span class="cagr-unit" x-show="pillUnit(k)" x-text="pillUnit(k)"></span>
                         </div>
                       </div>
                     </template>
@@ -3240,11 +3242,21 @@
       </div>
       <div class="detail-toolbar">
         <div class="period-presets">
-          <button type="button" class="period-chip" @click="detailPreset('ytd')">YTD</button>
-          <button type="button" class="period-chip" @click="detailPreset(1)">1A</button>
-          <button type="button" class="period-chip" @click="detailPreset(5)">5A</button>
-          <button type="button" class="period-chip" @click="detailPreset(10)">10A</button>
-          <button type="button" class="period-chip" @click="detailPreset('max')">MAX</button>
+          <button type="button" class="period-chip" :class="{ active: detailPresetActive('ytd') }"
+                  :aria-pressed="detailPresetActive('ytd') ? 'true' : 'false'"
+                  @click="detailPreset('ytd')">YTD</button>
+          <button type="button" class="period-chip" :class="{ active: detailPresetActive(1) }"
+                  :aria-pressed="detailPresetActive(1) ? 'true' : 'false'"
+                  @click="detailPreset(1)">1A</button>
+          <button type="button" class="period-chip" :class="{ active: detailPresetActive(5) }"
+                  :aria-pressed="detailPresetActive(5) ? 'true' : 'false'"
+                  @click="detailPreset(5)">5A</button>
+          <button type="button" class="period-chip" :class="{ active: detailPresetActive(10) }"
+                  :aria-pressed="detailPresetActive(10) ? 'true' : 'false'"
+                  @click="detailPreset(10)">10A</button>
+          <button type="button" class="period-chip" :class="{ active: detailPresetActive('max') }"
+                  :aria-pressed="detailPresetActive('max') ? 'true' : 'false'"
+                  @click="detailPreset('max')">MAX</button>
         </div>
         <div class="detail-toolbar-right">
           <span class="detail-range" x-text="detailRangeLabel()"></span>
