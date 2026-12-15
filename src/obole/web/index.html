@@ -2242,9 +2242,9 @@
             <ul class="cal-events">
               <template x-for="ev in group.events" :key="ev.ticker + '/' + ev.kind + '/' + ev.date">
                 <li>
-                  <button type="button" class="cal-event" :class="'cal-kind-' + ev.kind"
+                  <button type="button" class="cal-event"
                           @click="openCalendarEvent(ev)" :title="calendarEventTitle(ev)">
-                    <span class="cal-kind" x-text="calendarKindLabel(ev.kind)"></span>
+                    <span class="cal-kind" :class="'cal-kind-' + ev.kind" x-text="calendarKindLabel(ev.kind)"></span>
                     <span class="cal-main">
                       <span class="cal-ticker" x-text="ev.ticker"></span>
                       <span class="cal-name" x-text="ev.name || ''"></span>
