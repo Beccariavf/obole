@@ -2,11 +2,15 @@
 import { C } from "./theme.js";
 import {
   olsLog, betaLive, corrLive, scored, ratioGood,
-  REG_YEARS_DEFAULT, REG_YEARS_FINANCIAL, RATIO_THRESHOLDS, POTENTIAL_HORIZONS,
+  LABELS, REG_YEARS_DEFAULT, REG_YEARS_FINANCIAL, RATIO_THRESHOLDS, POTENTIAL_HORIZONS,
   QUANT_GROUPS, METRIC_UNITS, CHART_HEIGHTS,
 } from "./thresholds.js";
 import { slug } from "./util.js";
 import { CURSOR_MARGIN_R } from "./cursor.js";
+import { heroZones as buildHeroZones, zoneIndex, zoneFill } from "./hero-zones.js";
+
+// Enveloppe d'affichage des voiles σ du graphe héro (±2σ).
+const HERO_ENVELOPE_SIGMA = 2;
 
 // Types de cartes SANS graphe (bandeaux de chiffres : CAGR, KPI dividende).
 // SOURCE UNIQUE côté front : consommée par `chartsMixin.isChartCard` ET par
@@ -20,14 +24,109 @@ export const chartsMixin = {
   scored,
   fmt(v) { return v == null ? "—" : Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 }); },
 
+  // Format d'affichage du z du verdict : virgule française et signe moins
+  // typographique (la valeur liée reste celle de `ind('distance_sigma')`).
+  fmtVerdictZ(v) {
+    if (v == null || Number.isNaN(Number(v))) return "—";
+    const n = Number(v);
+    const abs = Math.abs(n).toFixed(2).replace(".", ",");
+    return (n < 0 ? "\u2212" : "") + abs;
+  },
+
   fmtCap(v) {
     if (v == null) return "—";
-    if (v >= 1e9) return (v / 1e9).toFixed(1) + " Md";
+    if (v >= 1e9) return (v / 1e9).toFixed(1).replace(".", ",") + " Md";
     if (v >= 1e6) return (v / 1e6).toFixed(0) + " M";
     return this.fmt(v);
   },
 
+  // Format français des montants sur les axes de mini-graphes : virgule
+  // décimale et abréviations k / M / Md (le « B » anglo-saxon de Plotly est
+  // remplacé au moment de l'affichage, sans toucher aux données).
+  _frAmountText(v, unit = "") {
+    if (v === 0) return "0";
+    const scaled = unit === " Md" ? v / 1e9 : unit === " M" ? v / 1e6 : unit === " k" ? v / 1e3 : v;
+    return scaled.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + unit;
+  },
+
+  _frAmountAxis(values) {
+    const clean = (values || [])
+      .filter((v) => v != null && Number.isFinite(Number(v)))
+      .map(Number);
+    if (!clean.length) return null;
+    const maxAbs = Math.max(...clean.map((v) => Math.abs(v)));
+    if (maxAbs < 1e3) return null;
+    const unit = maxAbs >= 1e9 ? " Md" : maxAbs >= 1e6 ? " M" : " k";
+    const hi = Math.max(0, ...clean);
+    const lo = Math.min(0, ...clean);
+    if (hi === lo) return null;
+    const rawStep = (hi - lo) / 4;
+    const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const norm = rawStep / magnitude;
+    const mult = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+    const step = mult * magnitude;
+    const start = Math.ceil(lo / step - 1e-9) * step;
+    const ticks = [];
+    for (let v = start; v <= hi + step * 1e-9 && ticks.length < 7; v += step) {
+      ticks.push(Number(v.toPrecision(12)));
+    }
+    if (!ticks.length) return null;
+    return {
+      tickmode: "array",
+      tickvals: ticks,
+      ticktext: ticks.map((v) => this._frAmountText(v, unit)),
+    };
+  },
+
   polarity(good) { return good === true ? "good" : good === false ? "bad" : "neutral"; },
+
+  // Affichage pourcentage d'un ScoredValue (aucun calcul : simple formatage).
+  pctDisplay(sv) {
+    // Affichage au format français (virgule décimale) : la valeur reste celle
+    // du serveur / de computeLive, seul son rendu change.
+    return sv?.value == null ? "—" : this.fmt(sv.value) + " %";
+  },
+
+  // Phrase du bandeau verdict : construite sans calcul nouveau, à partir du
+  // signe de la valeur live et de la polarité serveur (neutre = sur la droite).
+  verdictPhrase() {
+    const sv = this.ind("distance_sigma");
+    if (!sv || sv.value == null) return "Position indisponible.";
+    if (sv.good == null || sv.value === 0) return "Le cours est sur sa droite d'Obole.";
+    return sv.value < 0
+      ? "Le cours est sous sa tendance de fond."
+      : "Le cours est au-dessus de sa tendance de fond.";
+  },
+
+  // Zones σ affichées par la règle des zones : libellés/bornes serveur,
+  // polarité lue via `scored`, zone courante via `zoneIndex` (données live).
+  heroZoneList() {
+    const labels = LABELS.distance;
+    const zones = buildHeroZones(labels);
+    const current = zoneIndex(this.ind("distance_sigma")?.value, labels);
+    const rows = zones.map((zone, i) => {
+      const good = zone.probe == null ? null : scored(zone.probe, "distance", 2).good;
+      const bound = this._zoneBoundLabel(zone);
+      return { ...zone, good, current: i === current, bound };
+    });
+    // Sens de lecture naturel de la règle horizontale : du plus décoté (gauche)
+    // au plus cher (droite).
+    return rows.reverse();
+  },
+
+  // Borne σ lisible d'une zone (signe moins typographique, virgule française).
+  _zoneBoundLabel(zone) {
+    const f = (v) => {
+      if (v == null) return "";
+      const abs = Math.abs(v).toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+      const sign = v > 0 ? "+" : v < 0 ? "\u2212" : "";
+      return sign + abs + "σ";
+    };
+    if (zone.lower == null && zone.upper != null) return "< " + f(zone.upper);
+    if (zone.upper == null && zone.lower != null) return "≥ " + f(zone.lower);
+    if (zone.lower != null && zone.upper != null) return f(zone.lower) + " → " + f(zone.upper);
+    return "";
+  },
 
   // Nombre d'années de la fenêtre fixe (mode figé) selon le type d'entreprise.
 
@@ -305,13 +404,15 @@ export const chartsMixin = {
 
   kpiList() {
     const i = this.data.indicators;
-    const pct = (sv) => sv.value == null ? "—" : sv.value + " %";
-    const list = [
-      { key: "p5", title: "Potentiel / an (5 ans)", sv: this.ind("potential_5y"), display: pct(this.ind("potential_5y")) },
-      { key: "p10", title: "Potentiel / an (10 ans)", sv: this.ind("potential_10y"), display: pct(this.ind("potential_10y")) },
-      { key: "perf", title: "Performance passée", sv: this.ind("perf_passee"), display: pct(this.ind("perf_passee")) },
-      { key: "vol", title: "Écart-type (volatilité)", sv: this.ind("ecart_type"), display: pct(this.ind("ecart_type")) },
-    ];
+    const pct = (sv) => sv.value == null ? "—" : this.fmt(sv.value) + " %";
+    // Le Potentiel 5 ans et la Performance passée vivent dans les blocs pleins
+    // du verdict ; le Potentiel 10 ans n'y remonte que si le Prix juste manque.
+    const hasFair = typeof this.summaryHasFairPrice === "function" && this.summaryHasFairPrice();
+    const list = [];
+    if (hasFair) {
+      list.push({ key: "p10", title: "Potentiel / an (10 ans)", sv: this.ind("potential_10y"), display: pct(this.ind("potential_10y")) });
+    }
+    list.push({ key: "vol", title: "Écart-type (volatilité)", sv: this.ind("ecart_type"), display: pct(this.ind("ecart_type")) });
     // Un ratio n'a pas de comptes : il expose à la place le β (A~B) et la
     // corrélation, recalculés live. Actions et indices partagent la tendance MM
     // (série synthétique pour un indice).
@@ -321,9 +422,9 @@ export const chartsMixin = {
       const beta = this.ind("beta");
       list.push(
         { key: "corr", title: "Corrélation (A ~ B)", sv: corr,
-          display: corr.value == null ? "—" : corr.value },
+          display: corr.value == null ? "—" : this.fmt(corr.value) },
         { key: "beta", title: "Bêta (A ~ B)", sv: beta,
-          display: beta.value == null ? "—" : beta.value },
+          display: beta.value == null ? "—" : this.fmt(beta.value) },
       );
     } else {
       list.push(
@@ -331,15 +432,6 @@ export const chartsMixin = {
       );
     }
     return list;
-  },
-
-  // Position de l'aiguille de la jauge valorisation (z de -2 à +2 -> 0..100 %).
-  // -2σ = décoté (gauche), +2σ = cher (droite). Au-delà, l'aiguille butée.
-
-  gaugePos() {
-    const z = this.ind("distance_sigma").value;
-    if (z == null) return 50;
-    return Math.max(0, Math.min(100, ((z + 2) / 4) * 100));
   },
 
   // --- Graphe héro : cours + droite + bandes + MM (recalcul client) -------
@@ -412,10 +504,76 @@ export const chartsMixin = {
     }
     const ys = series.slice(i0, i1 + 1);
 
-    const band = (yLow, yHigh, color) => [
+    // Échelle Y : ajustée à la plage visible (évite l'aplatissement).
+    let yMin = Infinity, yMax = -Infinity;
+    for (let i = 0; i < ys.length; i++) {
+      if (ys[i] == null) continue;
+      yMin = Math.min(yMin, ys[i], lo2[i]); yMax = Math.max(yMax, ys[i], up2[i]);
+    }
+    const yRange = this.logScale
+      ? [Math.log10(yMin * 0.97), Math.log10(yMax * 1.03)]
+      : [yMin * 0.97, yMax * 1.03];
+
+    // --- Bandes de zones σ : bornes et libellés lus du serveur (aucun seuil
+    // littéral). Les remplissages sont bornés à l'enveloppe −2σ … +2σ : chaque
+    // zone serveur reçoit un voile léger selon sa polarité, la zone du dernier
+    // cours (computeLive) est allumée ; les zones hors enveloppe ne sont pas
+    // remplies (la règle des zones et la pastille du curseur portent le signal).
+    const labels = LABELS.distance;
+    const zones = buildHeroZones(labels);
+    const zActive = this.ind("distance_sigma")?.value;
+    const activeZone = zoneIndex(zActive, labels);
+    // Hors enveloppe ±2σ, aucune zone n'est allumée : la règle des zones et
+    // la pastille du curseur portent le signal.
+    const activeLit = activeZone >= 0 && zActive != null
+      && zActive >= -HERO_ENVELOPE_SIGMA && zActive <= HERO_ENVELOPE_SIGMA;
+    const boundCurves = new Map();
+    for (const [upper] of labels) {
+      if (upper == null || boundCurves.has(upper)) continue;
+      const curve = [];
+      for (let i = i0; i <= i1; i++) {
+        const t = (new Date(allDates[i]) - t0) / (365.25 * 864e5);
+        curve.push(Math.exp(a + b * t + upper * sigma));
+      }
+      boundCurves.set(upper, curve);
+    }
+    const bandCurve = (k) => {
+      if (k === HERO_ENVELOPE_SIGMA) return up2;
+      if (k === -HERO_ENVELOPE_SIGMA) return lo2;
+      return boundCurves.get(k) || null;
+    };
+    const zoneBand = (yLow, yHigh, color) => [
       { x: xs, y: yHigh, line: { width: 0 }, hoverinfo: "skip", showlegend: false, mode: "lines" },
       { x: xs, y: yLow, fill: "tonexty", fillcolor: color, line: { width: 0 }, hoverinfo: "skip", showlegend: false, mode: "lines" },
     ];
+    const normalBands = [];
+    let activeBand = [];
+    zones.forEach((zone, i) => {
+      const good = zone.probe == null ? null : scored(zone.probe, "distance", 2).good;
+      const zLo = Math.max(zone.lower == null ? -Infinity : zone.lower, -HERO_ENVELOPE_SIGMA);
+      const zHi = Math.min(zone.upper == null ? Infinity : zone.upper, HERO_ENVELOPE_SIGMA);
+      if (!(zLo < zHi)) return;
+      const yLow = bandCurve(zLo);
+      const yHigh = bandCurve(zHi);
+      if (!yLow || !yHigh) return;
+      const isActive = activeLit && i === activeZone;
+      const fill = zoneFill(good, isActive, C);
+      if (!fill) return;
+      const pair = zoneBand(yLow, yHigh, fill);
+      if (isActive) activeBand = pair;
+      else normalBands.push(...pair);
+    });
+    // Hiérarchie des traits : droite d'Obole (tracée à part, pleine 2 px),
+    // bornes ±1σ pointillées 35 %, bornes ±2σ pointillées 25 %.
+    const zoneLine = (y, opacity) => ({
+      x: xs, y, mode: "lines", hoverinfo: "skip", showlegend: false,
+      line: { color: C.mauveInk, width: 1, opacity, dash: "dot" },
+    });
+    const zoneLines = [
+      zoneLine(lo2, 0.25), zoneLine(up2, 0.25),
+      zoneLine(lo1, 0.35), zoneLine(up1, 0.35),
+    ];
+
     // --- Marqueurs de transactions (#17.4) : triangles achat/vente du
     // PORTEFEUILLE (jamais la table events). Couche d'annotation PURE : ils
     // n'entrent NI dans la régression NI dans les bandes (droite calculée plus
@@ -447,12 +605,10 @@ export const chartsMixin = {
     }
 
     const traces = [
-      ...band(line, up2, C.badFill),
-      ...band(line, up1, C.badFill),
-      ...band(lo1, line, C.goodFill),
-      ...band(lo2, line, C.goodFill),
-      { x: xs, y: line, name: "droite d'Obole", mode: "lines", line: { color: C.neutral, width: 1.5, dash: "dash" } },
-      { x: xs, y: ys, name: "Cours", mode: "lines", line: { color: C.accent, width: 2 } },
+      ...normalBands,
+      ...activeBand,
+      ...zoneLines,
+      { x: xs, y: line, name: "droite d'Obole", mode: "lines", line: { color: C.mauveInk, width: 2 } },
       ...txTraces,
     ];
 
@@ -462,73 +618,62 @@ export const chartsMixin = {
       const { maShort, maLong } = this._maBySeries(series);
       if (maShort && maLong) {
         traces.push({ x: xs, y: maShort.slice(i0, i1 + 1), name: "MM" + this._maShort, mode: "lines", line: { color: C.ma1, width: 1.2 } });
-        traces.push({ x: xs, y: maLong.slice(i0, i1 + 1), name: "MM" + this._maLong, mode: "lines", line: { color: C.ma2, width: 1.2 } });
+        traces.push({ x: xs, y: maLong.slice(i0, i1 + 1), name: "MM" + this._maLong, mode: "lines", line: { color: C.ma2, width: 1.2, dash: "dot" } });
       }
     }
+    // Le cours se trace en dernier : il passe par-dessus toutes les couches.
+    traces.push({ x: xs, y: ys, name: "Cours", mode: "lines", line: { color: C.accent, width: 2 } });
 
     // Repère « aujourd'hui » : plus de marqueur Plotly dédié — l'overlay du
     // curseur marque déjà le dernier cours (et suit la souris), en évitant un
     // double point superposé au repos. `lastX` ne sert plus qu'au bornage de l'axe.
     const lastX = xs[xs.length - 1];
 
-    // Échelle Y : ajustée à la plage visible (évite l'aplatissement).
-    let yMin = Infinity, yMax = -Infinity;
-    for (let i = 0; i < ys.length; i++) {
-      if (ys[i] == null) continue;
-      yMin = Math.min(yMin, ys[i], lo2[i]); yMax = Math.max(yMax, ys[i], up2[i]);
-    }
-    const yRange = this.logScale
-      ? [Math.log10(yMin * 0.97), Math.log10(yMax * 1.03)]
-      : [yMin * 0.97, yMax * 1.03];
-
     // --- Annotations d'événements : design minimaliste (case « Événements »).
-    // Segment vertical PÂLE (gris de la droite, pointillé fin) partant du
-    // cours à la date et borné en haut à droite + 2σ (couloir de régression) ;
-    // libellé = nom seul, petit texte gris SANS boîte au-dessus du trait.
-    // Description uniquement au survol.
+    // Trait vertical très léger (pointillé `C.axis`, 1 px) sur toute la hauteur
+    // du tracé ; libellé = nom seul, texte 12 px encre douce EN HAUT du tracé,
+    // sans boîte. Description uniquement au survol.
     const evAnnotations = [];
     const evShapes = [];
     if (this.showEvents) {
       const visibleEvents = this._visibleEvents(i0, i1);
-      const yConv = this.logScale ? (v) => Math.log10(v) : (v) => v;
       for (let k = 0; k < visibleEvents.length; k++) {
         const ev = visibleEvents[k];
-        // Extrémités en repère data : bas = cours à la date (point de droite
-        // si pas de cotation), haut = bande +2σ de la droite affichée.
-        const t = (new Date(allDates[ev.idx]) - t0) / (365.25 * 864e5);
-        const fit = a + b * t;
-        const price = series[ev.idx];
-        const yTop = Math.exp(fit + 2 * sigma);
-        const yStart = price != null && price > 0 ? price : Math.exp(fit - 2 * sigma);
         evShapes.push({
           type: "line", x0: allDates[ev.idx], x1: allDates[ev.idx],
-          y0: yStart, y1: yTop, yref: "y",
-          line: { color: C.neutral, width: 1.5, dash: "dot" },
+          yref: "paper", y0: 0, y1: 1,
+          line: { color: C.axis, width: 1, dash: "dot" },
         });
         evAnnotations.push({
-          xref: "paper", yref: "y",
-          // Position X en papier (proportion dans la fenêtre visible, bornée
-          // à [0.03, 0.97] pour ne pas être rognée aux bords) ; libellé juste
-          // au-dessus de l'extrémité haute du trait (bande +2σ), sans fond.
+          xref: "paper", yref: "paper",
           x: Math.min(0.97, Math.max(0.03, (ev.idx - i0) / Math.max(1, i1 - i0))),
-          y: yConv(yTop),
-          text: ev.label, showarrow: false,
-          xanchor: "center", yanchor: "bottom",
-          font: { size: 10, color: C.text },
+          y: 1, text: ev.label, showarrow: false,
+          xanchor: "center", yanchor: "top", yshift: -18,
+          font: { size: 12, color: C.text },
           hovertext: ev.description ? `${ev.label} — ${ev.date.slice(0, 4)}<br>${ev.description}` : ev.label,
         });
       }
     }
 
     const layout = {
-      margin: { l: 52, r: CURSOR_MARGIN_R, t: 16, b: 28 },
+      margin: { l: 48, r: CURSOR_MARGIN_R, t: 16, b: 32 },
       height: CHART_HEIGHTS.hero, paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 12, color: C.text },
-      // `showspikes:false` : on supprime la ligne verticale native de Plotly,
-      // remplacée par celle, discrète, de l'overlay du curseur.
-      xaxis: { gridcolor: C.grid, showline: false, range: [xs[0], lastX], showspikes: false },
-      yaxis: { type: this.logScale ? "log" : "linear", gridcolor: C.grid, showline: false, range: yRange },
-      showlegend: this.showMA, legend: { orientation: "h", y: 1.1, font: { size: 11 } },
+      font: { family: C.fontText, size: 12, color: C.text },
+      // Grille horizontale seule, aucun cadre ni ligne d'axe, ticks 12 px encre
+      // douce ; axe X en années seules (`showspikes:false` : la ligne verticale
+      // est portée par l'overlay du curseur).
+      xaxis: {
+        showgrid: false, zeroline: false, showline: false, ticks: "",
+        range: [xs[0], lastX], showspikes: false, tickformat: "%Y",
+        tickfont: { family: C.fontText, size: 12, color: C.text },
+      },
+      yaxis: {
+        type: this.logScale ? "log" : "linear",
+        showgrid: true, gridcolor: C.grid, gridwidth: 1,
+        zeroline: false, showline: false, ticks: "", range: yRange,
+        tickfont: { family: C.fontText, size: 12, color: C.text },
+      },
+      showlegend: this.showMA, legend: { orientation: "h", y: 1.1, font: { size: 12 } },
       // Hover NATIF désactivé : l'overlay du curseur est la source unique du
       // readout prix·σ/date. Le tooltip unifié se superposait à l'overlay
       // (double lecture) — `hovermode:false` le supprime.
@@ -711,7 +856,7 @@ export const chartsMixin = {
       const span = v5 != null ? "5a" : "3a";
       return {
         label: `${label} (${span})`,
-        display: v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(1) + " %",
+        display: v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(1).replace(".", ",") + " %",
         good: v == null ? null : v >= 0,
       };
     });
@@ -783,6 +928,54 @@ export const chartsMixin = {
     return this.cardPills(c);
   },
 
+  // Dernière valeur promue en tête de carte : les pastilles de métriques
+  // (Quantitatif, Payout, Retour à l'actionnaire) quittent le pied de carte
+  // pour la lecture « où en est-on ». Les stats de fenêtre (High/Médiane/Low,
+  // Perf/CAGR) restent, elles, des pastilles secondaires sous le graphe.
+  cardLeadOf(c) {
+    if (this.isValuationCard(c)) return [];
+    if (typeof this.dividendSeriesPills === "function" && this.isDividendCard(c)) {
+      if (c.type === "lines" || c.type === "stacked") return this.dividendSeriesPills(c);
+      return [];
+    }
+    if (c.type === "line" || c.type === "bars" || c.type === "shares") return this.cardPills(c);
+    return [];
+  },
+
+  cardSecondaryPillsOf(c) {
+    if (this.isValuationCard(c) && typeof this.valuationPills === "function") {
+      return this.valuationPills(c);
+    }
+    if (typeof this.dividendSeriesPills === "function" && this.isDividendCard(c)) {
+      if (c.type === "yield") return this.yieldPills(c);
+      if (c.type === "divbars") return this.dividendPerfPills();
+      return [];
+    }
+    return [];
+  },
+
+  // Sépare le nombre de son unité pour la hiérarchie typographique de la dernière
+  // valeur (Oswald 300 28 px + unité 13 px encre douce). Aucun calcul : on ne
+  // coupe qu'un affichage déjà formaté (« 10 % », « 8,2× », « 1,2 Md€ »).
+  splitPillDisplay(display) {
+    const s = String(display ?? "");
+    const m = s.match(/^([+\-−]?[\d\s\u00a0\u202f.,]+)\s*(.*)$/);
+    if (!m || !m[2]) return { value: s, unit: "" };
+    return { value: m[1].trim(), unit: m[2].trim() };
+  },
+
+  pillValue(p) {
+    return this.splitPillDisplay(p?.display).value;
+  },
+
+  pillUnit(p) {
+    return this.splitPillDisplay(p?.display).unit;
+  },
+
+  pillIsNumeric(p) {
+    return /^[+\-−]?\d/.test(this.pillValue(p));
+  },
+
   // --- Rendu des cartes : route selon le type --------------------------
 
   drawMinis() {
@@ -828,19 +1021,31 @@ export const chartsMixin = {
     // toutes les cartes d'une section : une série de 4 ans occupe alors 4/17 de
     // la largeur d'une série de 17 ans — l'échelle est relative au nombre de
     // données réellement disponibles (pas d'étirement trompeur).
-    const { xRange, ...rest } = extra;
-    const xaxis = xRange
-      ? { gridcolor: C.grid, type: "linear", range: xRange, nticks: 6, tickformat: "d" }
-      : { gridcolor: C.grid, type: "category" };
+    // Charte #48 : fond transparent, grille horizontale seule, axes 12 px en
+    // encre douce, aucune ligne d'axe, marges serrées.
+    const { xRange, xaxis: xExtra, yaxis: yExtra, ...rest } = extra;
+    const axisCommon = {
+      showgrid: false, zeroline: false, showline: false, ticks: "",
+      color: C.text, tickfont: { size: 12, color: C.text },
+    };
+    const baseX = xRange
+      ? { ...axisCommon, type: "linear", range: xRange, nticks: 6, tickformat: "d" }
+      : { ...axisCommon, type: "category" };
+    const baseY = {
+      showgrid: true, gridcolor: C.grid, zeroline: false, showline: false, ticks: "",
+      color: C.text, tickfont: { size: 12, color: C.text },
+    };
     return {
       // Hauteur par défaut = standard mini-chart (config.py -> /api/meta). Les
       // appelants peuvent la surcharger (héro, modale, cartes pleine largeur).
-      margin: { l: 44, r: 12, t: 6, b: 36 }, height: CHART_HEIGHTS.mini,
+      margin: { l: 46, r: 10, t: 8, b: 30 }, height: CHART_HEIGHTS.mini,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
-      xaxis, yaxis: { gridcolor: C.grid },
+      font: { family: C.fontText, size: 12, color: C.text },
+      xaxis: { ...baseX, ...(xExtra || {}) },
+      yaxis: { ...baseY, ...(yExtra || {}) },
+      separators: ", ",
       showlegend: false,
-      legend: { orientation: "h", y: -0.3, xanchor: "center", x: 0.5, font: { size: 10 } },
+      legend: { orientation: "h", y: -0.28, xanchor: "center", x: 0.5, font: { size: 12, color: C.text } },
       ...rest,
     };
   },
@@ -866,7 +1071,7 @@ export const chartsMixin = {
       if (t && !seen.has(t[0])) {
         seen.add(t[0]);
         shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: t[0], y1: t[0],
-          line: { color: C.neutral, width: 1, dash: "dash" } });
+          line: { color: C.neutralHalf, width: 1, dash: "dash" } });
       }
     });
     return shapes;
@@ -960,74 +1165,114 @@ export const chartsMixin = {
     return { years: pairs.map((p) => p[0]), values: pairs.map((p) => p[1]) };
   },
 
-  // Lignes + marqueurs (N métriques, une couleur par métrique). Palette unifiée
-  // sans rouge ni vert (bleu, teal, violet, ambre) — cf. conventions du projet.
-  // Les lignes de seuil (pointillés) sont ajoutées quand la métrique en a un.
+  // Lignes (N métriques, une couleur par métrique). Palette catégorielle de la
+  // charte : accent, teal, mauve-ink, pêche-ink — jamais rouge ni vert.
+  // Marqueurs 6 px blancs cerclés de la couleur de série pour ≤ 6 points ;
+  // area fill 7 % sur les mono-séries ; lignes de seuil 1 px pointillées.
+
+  _lineTrace(x, y, name, color, short, simple) {
+    return {
+      x, y, name,
+      mode: short ? "lines+markers" : "lines",
+      line: { color, width: 2 },
+      ...(short ? { marker: { size: 6, color: C.card, line: { color, width: 2 } } } : {}),
+      ...(simple ? { fill: "tozeroy", fillcolor: C.lineFill } : {}),
+    };
+  },
+
+  _barColor(color, strong) {
+    if (color === C.accent) return strong ? C.bar : C.barDim;
+    if (color === C.teal) return strong ? C.barTeal : C.barTealDim;
+    return color;
+  },
 
   drawLines(el, card, height = CHART_HEIGHTS.mini) {
-    const palette = [C.accent, C.teal, C.ma2, C.ma1];
-    const traces = (card.metrics || []).map((m, i) => {
+    const palette = [C.accent, C.teal, C.mauveInk, C.pecheInk];
+    const metrics = card.metrics || [];
+    const traces = metrics.map((m, i) => {
       const { years, values } = this.metricSeries(card, m);
-      return { x: years, y: values, name: m, mode: "lines+markers",
-        line: { color: palette[i % palette.length], width: 2 }, marker: { size: 6 } };
+      return this._lineTrace(years, values, m, palette[i % palette.length], values.length <= 6, metrics.length === 1);
     });
     // Lignes de seuil uniquement sur une carte à UNE métrique : sur une famille
     // de ratios (Marges, Rentabilités), plusieurs seuils différents coexisteraient
     // (ROE 10 % vs ROCE 15 %) et l'utilisateur ne saurait plus quelle ligne
     // s'applique à quelle courbe.
-    const single = (card.metrics || []).length === 1;
-    const shapes = single ? this.thresholdShapes(card.metrics || []) : [];
-    const suffix = (card.metrics || []).every((m) => this.metricUnit(m) === "pct") ? " %" : "";
+    const single = metrics.length === 1;
+    const shapes = single ? this.thresholdShapes(metrics) : [];
+    const units = metrics.map((m) => this.metricUnit(m));
+    const allPct = units.every((u) => u === "pct");
+    const allMoney = units.every((u) => u === "money");
+    const amountTicks = allMoney
+      ? this._frAmountAxis(traces.flatMap((t) => t.y || []))
+      : null;
     Plotly.react(el, traces, this.miniLayout({
       xRange: this.yearRange(card), shapes, height, showlegend: traces.length > 1,
-      yaxis: { gridcolor: C.grid, ticksuffix: suffix },
+      yaxis: {
+        ...(allPct ? { ticksuffix: " %" } : {}),
+        ...(amountTicks || {}),
+      },
     }), { displayModeBar: false, responsive: true });
   },
 
   // Barres groupées (flux : CA, bénéfice, cash, trésorerie/dette, capitaux…).
   // Si ≤6 points, lignes+marqueurs (un histogramme de 4 barres est illisible).
+  // Sinon barres à 0.85 (dernier exercice plein) / 0.55 (précédents) : la
+  // tendance se lit, le dernier exercice ressort.
 
   drawBars(el, card, height = CHART_HEIGHTS.mini) {
-    const palette = [C.accent, C.teal];
+    const palette = [C.accent, C.teal, C.mauveInk, C.pecheInk];
     const first = this.metricSeries(card, card.metrics[0]);
     const useLines = first.values.length <= 6;
+    const showlegend = card.metrics.length > 1;
     const traces = card.metrics.map((m, i) => {
       const { years, values } = this.metricSeries(card, m);
+      const color = palette[i % palette.length];
       if (useLines) {
-        // Area fill uniquement sur une courbe SIMPLE (convention projet : pas de
-        // fill sur les multi-séries, la superposition serait illisible).
-        const simple = card.metrics.length === 1;
-        return { x: years, y: values, name: m, mode: "lines+markers",
-          line: { color: palette[i % palette.length], width: 2 }, marker: { size: 6 },
-          ...(simple ? { fill: "tozeroy", fillcolor: "rgba(37,99,235,.06)" } : {}),
-          showlegend: true };
+        return { ...this._lineTrace(years, values, m, color, values.length <= 6, card.metrics.length === 1), showlegend };
       }
-      return { x: years, y: values, type: "bar", name: m, marker: { color: palette[i % palette.length] },
-        showlegend: true };
+      return {
+        x: years, y: values, type: "bar", name: m,
+        marker: { color: values.map((_, idx) => this._barColor(color, idx === values.length - 1)) },
+        showlegend,
+      };
     });
+    const allMoney = card.metrics.every((m) => this.metricUnit(m) === "money");
+    const amountTicks = allMoney
+      ? this._frAmountAxis(traces.flatMap((t) => t.y || []))
+      : null;
     Plotly.react(el, traces, this.miniLayout({
-      xRange: this.yearRange(card), height,
-      ...(useLines ? { showlegend: true } : { barmode: "group", showlegend: true }),
+      xRange: this.yearRange(card), height, bargap: 0.4,
+      ...(useLines ? { showlegend } : { barmode: "group", showlegend }),
+      ...(amountTicks ? { yaxis: amountTicks } : {}),
     }), { displayModeBar: false, responsive: true });
   },
 
-  // Actions en circulation : barres du nombre d'actions + variation (CAGR) en
-  // annotation, pour lire d'un coup d'œil dilution (hausse) vs rachats (baisse).
+  // Actions en circulation : nombre d'actions + variation (CAGR) en annotation,
+  // pour lire d'un coup d'œil dilution (hausse) vs rachats (baisse). ≤6 points :
+  // ligne + marqueurs (invariant « jamais de barres ») ; sinon barres allégées.
 
   drawShares(el, card, height = CHART_HEIGHTS.mini) {
     const { years, values } = this.metricSeries(card, card.metrics[0]);
     const first = values[0], last = values[values.length - 1];
     const change = (first > 0 && values.length > 1)
       ? (Math.pow(last / first, 1 / (values.length - 1)) - 1) * 100 : null;
-    const note = change == null ? "" : (change >= 0 ? "+" : "") + change.toFixed(2) + " %/an";
-    Plotly.react(el, [{ x: years, y: values, type: "bar", marker: { color: C.accent } }],
+    const note = change == null ? "" : (change >= 0 ? "+" : "") + change.toFixed(2).replace(".", ",") + " %/an";
+    const trace = values.length <= 6
+      ? { ...this._lineTrace(years, values, card.metrics[0], C.accent, true, true) }
+      : {
+          x: years, y: values, type: "bar",
+          marker: { color: values.map((_, idx) => this._barColor(C.accent, idx === values.length - 1)) },
+        };
+    const amountTicks = this._frAmountAxis(values);
+    Plotly.react(el, [trace],
       this.miniLayout({
-        xRange: this.yearRange(card), height,
+        xRange: this.yearRange(card), height, bargap: 0.4,
         // Marge haute élargie : l'annotation vit AU-DESSUS des barres (jamais
         // par-dessus le tracé, qui remplit la zone sur des valeurs proches).
-        margin: { l: 44, r: 12, t: 26, b: 36 },
+        margin: { l: 46, r: 10, t: 26, b: 30 },
+        ...(amountTicks ? { yaxis: amountTicks } : {}),
         annotations: note ? [{ xref: "paper", yref: "paper", x: 0.99, y: 1.14, text: note,
-          showarrow: false, xanchor: "right", yanchor: "top", font: { size: 11, color: C.text } }] : [],
+          showarrow: false, xanchor: "right", yanchor: "top", font: { size: 12, color: C.text } }] : [],
       }), { displayModeBar: false, responsive: true });
   },
 
@@ -1092,22 +1337,21 @@ export const chartsMixin = {
       try { Plotly.purge(el); } catch { /* vide */ }
       return;
     }
-    const palette = [C.accent, C.teal, C.ma2];
+    const palette = [C.accent, C.teal, C.mauveInk];
     const traces = keys.map((k, i) => {
       const { years, values } = this.metricSeries({}, k);
       const base = values.find((v) => v != null && v !== 0);
       const y = base ? values.map((v) => (v == null ? null : (v / base) * 100)) : values;
-      return { x: years, y, name: k, mode: "lines+markers",
-        line: { color: palette[i % palette.length], width: 2 }, marker: { size: 6 } };
+      return this._lineTrace(years, y, k, palette[i % palette.length], values.length <= 6, false);
     });
     // Plage commune aux métriques sélectionnées (échelle relative à la donnée).
     const years = keys.flatMap((k) => this.cardYears({ metrics: [k] }));
     const xRange = years.length ? [Math.min(...years) - 0.5, Math.max(...years) + 0.5] : null;
     Plotly.react(el, traces, this.miniLayout({
-      xRange, height: CHART_HEIGHTS.mini, showlegend: true,
+      xRange, height: CHART_HEIGHTS.mini, showlegend: traces.length > 1,
       // Pas de suffixe « % » : les séries sont rebasées à un INDICE base 100
       // (150 = +50 % depuis la 1re année), pas des pourcentages.
-      yaxis: { gridcolor: C.grid, title: { text: "Base 100", font: { size: 10, color: C.text } } },
+      yaxis: { title: { text: "Base 100", font: { size: 12, color: C.text } } },
     }), { displayModeBar: false, responsive: true });
   },
 
@@ -1258,6 +1502,27 @@ export const chartsMixin = {
       if (this.activeSection === "resume") this.drawChart();
       this.drawMinis();
     });
+  },
+
+  detailPresetActive(years) {
+    const dates = this.data?.chart?.dates;
+    if (!dates || !dates.length || this.rangeStart == null || this.rangeEnd == null) return false;
+    const end = dates.length - 1;
+    const [s, e] = this.visibleRange();
+    if (e !== end) return false;
+    let expected;
+    if (years === "ytd") {
+      const y = new Date(dates[end]).getFullYear();
+      expected = end;
+      for (let i = 0; i <= end; i++) {
+        if (new Date(dates[i]).getFullYear() === y) { expected = i; break; }
+      }
+    } else if (years === "max") {
+      expected = 0;
+    } else {
+      expected = this.idxStartBeforeWindow(end, Number(years));
+    }
+    return s === expected;
   },
 
   detailRangeLabel() {

@@ -521,17 +521,21 @@ test("coquille : le rail est sticky, actif par espace, et Paramètres est en pie
     "page",
   );
 
-  // Paramètres vit en pied de rail : après Watchlist, et séparé par un filet.
+  // Paramètres vit en pied de rail : après Watchlist, séparé par 24 px d'air
+  // (plus de filet, la charte remplace la bordure par de l'espace).
   const boxes = await page.evaluate(() => {
     const b = (s) => document.querySelector(s).getBoundingClientRect();
     return {
       watch: b(".app-rail-btn[data-space='watchlist']").bottom,
       settings: b(".app-rail-btn[data-space='settings']").top,
       border: getComputedStyle(document.querySelector(".app-rail-foot")).borderTopWidth,
+      air: getComputedStyle(document.querySelector(".app-rail-foot")).paddingTop,
     };
   });
   expect(boxes.settings).toBeGreaterThan(boxes.watch);
-  expect(boxes.border).not.toBe("0px");
+  expect(boxes.settings - boxes.watch).toBeGreaterThanOrEqual(24);
+  expect(boxes.air).toBe("24px");
+  expect(boxes.border).toBe("0px");
 
   // Cliquer la marque ramène à l'accueil : plus de fiche, plus de hash.
   await page.locator(".app-brand").click();
@@ -707,8 +711,8 @@ test("espaces : la vue défile avec le document, sans hauteur imposée", async (
     () => document.documentElement.scrollHeight > window.innerHeight + 20,
   );
   if (defilable) {
-    // On mesure APRÈS le premier défilement : avant, le rail est encore à sa
-    // position de flux (20 px de padding de page), pas encore collé à 16 px.
+    // On mesure APRÈS le premier défilement : le rail pleine hauteur reste collé
+    // au bord supérieur de la fenêtre (top 0) pendant que le document défile.
     await defiler(page, 600);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     const colle = await page.locator(".app-rail").boundingBox();
@@ -717,7 +721,7 @@ test("espaces : la vue défile avec le document, sans hauteur imposée", async (
     expect(Math.round(encore.y), "rail collé pendant le défilement de la vue").toBe(
       Math.round(colle.y),
     );
-    expect(Math.abs(Math.round(colle.y) - 16), "rail à --head-top").toBeLessThanOrEqual(1);
+    expect(Math.abs(Math.round(colle.y)), "rail collé en haut de fenêtre").toBeLessThanOrEqual(1);
   }
 });
 

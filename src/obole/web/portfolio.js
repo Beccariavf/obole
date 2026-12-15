@@ -580,9 +580,16 @@ export const portfolioMixin = {
     return {
       margin: { l: 48, r: 16, t: 12, b: 28 }, height,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 11, color: C.text },
-      xaxis: { gridcolor: C.grid, showline: false },
-      yaxis: { gridcolor: C.grid, showline: false, ticksuffix: " %" },
+      font: { family: C.fontText, size: 12, color: C.text },
+      separators: ", ",
+      xaxis: {
+        gridcolor: C.grid, showline: false,
+        tickfont: { family: C.fontText, size: 12, color: C.text },
+      },
+      yaxis: {
+        gridcolor: C.grid, showline: false, ticksuffix: " %",
+        tickfont: { family: C.fontText, size: 12, color: C.text },
+      },
       showlegend: false,
       ...extra,
     };
@@ -607,11 +614,11 @@ export const portfolioMixin = {
       {
         x: dates, y: s.portfolio.slice(from), name: this.pfPortfolioTraceName(), mode: "lines",
         line: { color: C.accent, width: 2 },
-        fill: "tozeroy", fillcolor: "rgba(37,99,235,.08)",
+        fill: "tozeroy", fillcolor: "rgba(45,75,255,.06)",
       },
       {
         x: dates, y: s.benchmark_curve.slice(from), name: this.pfBenchmarkTraceName(),
-        mode: "lines", line: { color: C.ma1, width: 2 },
+        mode: "lines", line: { color: C.benchmarkLine, width: 1.25 },
       },
     ];
     const height = detail ? CHART_HEIGHTS.detail : CHART_HEIGHTS.portfolio_resume;
@@ -703,22 +710,54 @@ export const portfolioMixin = {
     }
     const width = node.clientWidth || DONUT_FALLBACK_W;
     const height = node.clientHeight || CHART_HEIGHTS.portfolio_donut;
-    const palette = [C.accent, C.teal, C.ma2, C.ma1];
+    // Palette catégorielle ordonnée de la charte : électrique → mauve-ink →
+    // pêche-ink → teal → encre douce (jamais rouge/vert décoratif).
+    const palette = [C.accent, C.mauveInk, C.pecheInk, C.teal, C.ma1];
+    const total = (values || []).reduce((sum, v) => sum + (Number(v) || 0), 0);
+    const totalText = typeof this.portfolioMoney === "function"
+      ? this.portfolioMoney(total) + " €"
+      : "";
+    // Beaucoup de parts (ex. 13 lignes en Performance) : les noms autour du
+    // disque se chevaucheraient. On garde les étiquettes DEHORS (12 px) mais en
+    // pourcentage seul, le nom restant lisible au survol et dans le tableau
+    // « Lignes du portefeuille » voisin.
+    const dense = labels.length > 6;
+    // Sur une carte étroite (mobile), le total au centre doit rester dans le
+    // trou du donut : on réduit sa taille plutôt que de laisser le texte
+    // chevaucher l'anneau.
+    const totalSize = width < 300 ? (width < 220 ? 16 : 20) : 28;
     Plotly.react(el, [{
-      type: "pie", hole: 0.62, labels, values,
-      textinfo: "label+percent", textposition: "inside",
-      insidetextorientation: "horizontal",
+      type: "pie", hole: 0.72, labels, values,
+      textinfo: dense ? "percent" : "label+percent", textposition: "outside",
+      hovertemplate: "%{label}<br>%{percent}<extra></extra>",
+      textfont: { family: C.fontText, size: 12, color: C.text },
       marker: { colors: labels.map((_, i) => palette[i % palette.length]) },
       sort: false,
-      // Domain plein cadre : le disque occupe tout le conteneur, donc son centre
-      // est le centre du SVG (et non un point flottant recalculé par Plotly).
-      domain: { x: [0, 1], y: [0, 1] },
+      automargin: true,
+      // Domaine centré mais resserré : les étiquettes sont EN DEHORS du disque
+      // (12 px) et doivent rester dans le cadre du conteneur.
+      domain: { x: [0.18, 0.82], y: [0.14, 0.86] },
     }], {
       margin: { l: 0, r: 0, t: 0, b: 0 }, width, height,
       autosize: false,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 11, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       showlegend: false,
+      annotations: totalText ? [
+        {
+          text: totalText, x: 0.5, y: 0.53, xref: "paper", yref: "paper",
+          showarrow: false,
+          font: { family: C.fontNum, size: totalSize, color: C.text },
+        },
+        {
+          // Le donut ne somme que la valeur de marché des titres (positions),
+          // jamais la trésorerie/les dividendes non réinvestis : la légende le
+          // dit sous le total, qui peut donc différer de la « Valeur totale ».
+          text: "en titres", x: 0.5, y: 0.45, xref: "paper", yref: "paper",
+          showarrow: false,
+          font: { family: C.fontText, size: 12, color: C.text },
+        },
+      ] : [],
     }, { displayModeBar: false, responsive: false });
     this._pfDonutW = { ...(this._pfDonutW || {}), [el]: width };
     // Traceur mémorisé : `_pfRedrawDonut` le rejoue au redimensionnement sans
@@ -1206,15 +1245,15 @@ export const portfolioMixin = {
     const benchLabel = this.pfDetail?.benchmark?.label || this.pfDetailBenchmark;
     Plotly.react(el, [
       { x: xs, y: ys, name: "Titre", mode: "lines",
-        line: { color: C.accent, width: 2 }, fill: "tozeroy", fillcolor: "rgba(37,99,235,.08)" },
+        line: { color: C.accent, width: 2 }, fill: "tozeroy", fillcolor: "rgba(45,75,255,.06)" },
       { x: xs, y: benchBase, name: benchLabel, mode: "lines",
-        line: { color: C.ma1, width: 2 } },
+        line: { color: C.ma1, width: 1.5, dash: "dash" } },
       ...txTraces,
     ], {
       margin: { l: 48, r: 16, t: 12, b: 28 },
       height: CHART_HEIGHTS.portfolio_drawdown,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 11, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false },
       yaxis: { gridcolor: C.grid, showline: false, ticksuffix: " %" },
       showlegend: false, hovermode: false,
@@ -1270,14 +1309,16 @@ export const portfolioMixin = {
     const c = this.pfMonthlyChart();
     if (!c.labels.length) { Plotly.purge(el); return; }
     const bar = (y, name, color) => ({
-      x: c.labels, y, name, type: "bar", marker: { color },
+      x: c.labels, y, name, type: "bar",
+      marker: { color, line: { width: 0 } },
+      opacity: color === C.accent ? 0.85 : 0.7,
     });
     Plotly.react(el, [bar(c.portfolio, this.pfMonthlyLegend()[0].label, C.accent),
       bar(c.benchmark, this.pfMonthlyLegend()[1].label, C.ma1)], {
       margin: { l: 44, r: 12, t: 6, b: 40 }, height: CHART_HEIGHTS.portfolio_monthly,
-      barmode: "group", bargap: 0.25, bargroupgap: 0.08,
+      barmode: "group", bargap: 0.35, bargroupgap: 0.08,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, type: "category" },
       yaxis: { gridcolor: C.grid, showline: false, zeroline: true,
         zerolinecolor: C.neutral, ticksuffix: " %" },
@@ -1327,11 +1368,10 @@ export const portfolioMixin = {
       hovertemplate: "%{x}<br>%{y:.2f} %<extra></extra>",
     }], {
       margin: { l: 44, r: 12, t: 6, b: long ? 56 : 40 }, height: CHART_HEIGHTS.portfolio_contrib,
-      // Bâtons plus fins que ceux des mensuels (peu de titres = colonnes très
-      // larges sans ça) : même grammaire, mais silhouette plus légère.
-      bargap: 0.6,
+      // Même grammaire que les mensuels : bâtons fins, sans contour.
+      bargap: 0.35,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, type: "category",
         tickangle: long ? -30 : 0, automargin: true },
       yaxis: { gridcolor: C.grid, showline: false, zeroline: true,
@@ -1589,14 +1629,14 @@ export const portfolioMixin = {
       },
       {
         x: r.dates, y: r.benchmark_drawdown, name: this.pfBenchmarkLabel(r.benchmark?.ticker),
-        mode: "lines", line: { color: C.ma1, width: 1.4 },
+        mode: "lines", line: { color: C.ma1, width: 1.5, dash: "dash" },
       },
     ];
     const layout = {
       margin: { l: 48, r: 16, t: 34, b: 28 },
       height: CHART_HEIGHTS.portfolio_drawdown,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 11, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, zeroline: false },
       yaxis: { gridcolor: C.grid, showline: false, zeroline: false, ticksuffix: " %" },
       showlegend: false,
@@ -1652,15 +1692,18 @@ export const portfolioMixin = {
       hovertemplate: "%{customdata[0]} ~ %{customdata[1]} : %{z:.2f}<extra></extra>",
       customdata: idx.flatMap((i) => idx.map((j) => [labels[i], labels[j]])),
       showscale: true,
-      colorbar: { ticksuffix: "", thickness: 12, len: 0.9, outlinewidth: 0 },
+      colorbar: {
+        ticksuffix: "", thickness: 12, len: 0.9, outlinewidth: 0,
+        tickfont: { family: C.fontText, size: 12, color: C.text },
+      },
       texttemplate: annotate ? "%{text}" : "",
-      textfont: { size: annotate ? 10 : 0 },
+      textfont: { size: annotate ? 12 : 0 },
     }], {
       margin: { l: 92, r: 16, t: 12, b: 92 },
       height,
       shapes: diagonal,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: {
         tickmode: "array", tickvals: idx, ticktext: labels,
         tickangle: -45, showgrid: false, range: [-0.5, labels.length - 0.5],
@@ -1849,14 +1892,14 @@ export const portfolioMixin = {
           customdata: [t.tickers],
           showscale: false,
           texttemplate: annotate ? "%{text}" : "",
-          textfont: { size: annotate ? 10 : 0 },
+          textfont: { size: annotate ? 12 : 0 },
         },
       ],
       {
         margin: { l: 92, r: 16, t: 6, b: 52 },
         height: CHART_HEIGHTS.portfolio_corr_test,
         paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-        font: { family: "Inter, sans-serif", size: 10, color: C.text },
+        font: { family: C.fontText, size: 12, color: C.text },
         xaxis: {
           tickmode: "array", tickvals: idx, ticktext: t.tickers,
           tickangle: -45, showgrid: false, range: [-0.5, t.tickers.length - 0.5],

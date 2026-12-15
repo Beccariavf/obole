@@ -107,10 +107,12 @@ test("en-tête : la recherche et les onglets collent, l'identité défile", asyn
     };
   });
 
-  // Rang 1 visible et aligné sur le rail (mêmes 16 px de haut).
+  // Le rail est une colonne pleine hauteur collée en haut ; le rang 1 reste
+  // décalé de `--head-top` (16 px) sous le bord supérieur.
   expect(pos.search.top).toBeGreaterThanOrEqual(15);
   expect(pos.search.top).toBeLessThanOrEqual(18);
-  expect(Math.abs(pos.search.top - pos.rail.top)).toBeLessThanOrEqual(1);
+  expect(Math.abs(pos.rail.top)).toBeLessThanOrEqual(1);
+  expect(pos.rail.height).toBeGreaterThanOrEqual(900 - 1);
 
   // Rang 2 collé SOUS le rang 1, sans recouvrement.
   expect(pos.tabs.top).toBeGreaterThanOrEqual(pos.search.bottom - 1);
@@ -121,13 +123,13 @@ test("en-tête : la recherche et les onglets collent, l'identité défile", asyn
   // restent visibles.
   expect(pos.header.top).toBeLessThan(pos.search.top);
 
-  // Les deux rangs sont opaques : le contenu qui passe dessous ne les traverse
-  // pas (un fond transparent laisserait voir le texte des cartes).
+  // Les deux rangs portent un fond non transparent (verre dépoli à 92 %) : le
+  // contenu qui passe dessous ne les traverse pas comme s'ils étaient vides.
   for (const sel of [".searchbar", ".section-tabs"]) {
     const bg = await page
       .locator(sel)
       .evaluate((e) => getComputedStyle(e).backgroundColor);
-    expect(bg, `${sel} doit être opaque`).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+    expect(bg, `${sel} ne doit pas être transparent`).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
   }
 });
 
@@ -138,7 +140,9 @@ test("en-tête : le rang se remplit à droite et « Retour » ne décale personn
     await expect(page.locator(".header")).toBeVisible();
 
     const m = await page.evaluate(() => {
-      const bar = document.querySelector(".searchbar").getBoundingClientRect();
+      const barEl = document.querySelector(".searchbar");
+      const bar = barEl.getBoundingClientRect();
+      const padRight = parseFloat(getComputedStyle(barEl).paddingRight) || 0;
       const main = document.querySelector(".app-main").getBoundingClientRect();
       const acts = document.querySelector(".search-actions").getBoundingClientRect();
       const ana = [...document.querySelectorAll(".search-actions .btn")].find(
@@ -147,7 +151,9 @@ test("en-tête : le rang se remplit à droite et « Retour » ne décale personn
       return {
         main: main.width,
         barW: bar.width,
-        trou: Math.round(bar.right - acts.right),
+        // Bord droit de la COLONNE UTILE (le rang porte le padding latéral de
+        // la colonne depuis que le rail est collé au bord de la fenêtre).
+        trou: Math.round(bar.right - padRight - acts.right),
         anaRight: ana.getBoundingClientRect().right,
         barRight: bar.right,
       };

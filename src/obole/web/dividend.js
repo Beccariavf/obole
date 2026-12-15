@@ -27,6 +27,14 @@ function dividendGood(key, value) {
   return null;
 }
 
+// Barres allégées de la charte (#48) : le dernier exercice est plein (0.85),
+// les précédents à 0.55 pour que la tendance se lise sans mur de couleur.
+function barShade(color, strong) {
+  if (color === C.accent) return strong ? C.bar : C.barDim;
+  if (color === C.teal) return strong ? C.barTeal : C.barTealDim;
+  return color;
+}
+
 export const dividendMixin = {
   // Groupes de la section Dividende, filtrés selon les données réellement
   // disponibles pour le titre (un titre sans dividende -> section vide).
@@ -79,8 +87,8 @@ export const dividendMixin = {
     const push = (title, value, display, good = null) => {
       if (value != null) out.push({ title, display, good });
     };
-    push("Yield (TTM)", d.yield_pct, d.yield_pct != null ? d.yield_pct + " %" : null);
-    push("Payout (TTM)", d.payout_pct, d.payout_pct != null ? d.payout_pct + " %" : null,
+    push("Yield (TTM)", d.yield_pct, d.yield_pct != null ? this.fmt(d.yield_pct) + " %" : null);
+    push("Payout (TTM)", d.payout_pct, d.payout_pct != null ? this.fmt(d.payout_pct) + " %" : null,
       dividendGood("Earnings Payout Ratio", d.payout_pct));
     const inc = stats.increase_years;
     push("Années d'augmentation", inc, inc != null ? this.fmt(inc) + " an" + (inc > 1 ? "s" : "") : null);
@@ -88,7 +96,7 @@ export const dividendMixin = {
     push("Années sans baisse", noCut, noCut != null ? this.fmt(noCut) + " an" + (noCut > 1 ? "s" : "") : null);
     for (const h of DIVIDEND_CAGR_HORIZONS) {
       const g = (stats.cagr || {})[h];
-      push("CAGR " + h + "A", g, g == null ? null : (g >= 0 ? "+" : "") + g.toFixed(2) + " %",
+      push("CAGR " + h + "A", g, g == null ? null : (g >= 0 ? "+" : "") + this.fmt(g) + " %",
         g == null ? null : g >= 0);
     }
     if (stats.frequency) out.push({ title: "Fréquence", display: stats.frequency, good: null });
@@ -219,21 +227,21 @@ export const dividendMixin = {
     const ys = series.slice(i0, i1 + 1);
     const stats = this._yieldStats(ys);
     const shapes = [];
-    if (stats.median != null) shapes.push(this._hLine(stats.median, C.neutral));
-    if (stats.high != null) shapes.push(this._hLine(stats.high, C.accent));
-    if (stats.low != null) shapes.push(this._hLine(stats.low, C.bad));
+    if (stats.median != null) shapes.push(this._hLine(stats.median, C.neutralHalf));
+    if (stats.high != null) shapes.push(this._hLine(stats.high, C.goodHalf));
+    if (stats.low != null) shapes.push(this._hLine(stats.low, C.badHalf));
     const height = range
       ? CHART_HEIGHTS.detail
       : card.wide ? CHART_HEIGHTS.dividend_hero : CHART_HEIGHTS.mini;
     Plotly.react(el, [{
       x: xs, y: ys, mode: "lines", line: { color: C.accent, width: 2 },
-      fill: "tozeroy", fillcolor: "rgba(37,99,235,.06)", name: card.title,
+      fill: "tozeroy", fillcolor: C.lineFill, name: card.title,
     }], this.miniLayout({
       // Axe X DATE (et non « category ») : une série quotidienne compte plus de
       // 1000 points, une catégorie par point produirait un axe illisible.
-      xaxis: { gridcolor: C.grid, type: "date", nticks: 6 },
+      xaxis: { type: "date", nticks: 6 },
       shapes, height,
-      yaxis: { gridcolor: C.grid, ticksuffix: " %" },
+      yaxis: { ticksuffix: " %" },
     }), { displayModeBar: false, responsive: true });
     // Le cache des stats alimente les pastilles de la CARTE : on ne l'écrase pas
     // quand on trace la modale (une plage différente fausserait les pastilles).
@@ -245,6 +253,19 @@ export const dividendMixin = {
   _hLine(y, color) {
     return { type: "line", xref: "paper", x0: 0, x1: 1, y0: y, y1: y,
       line: { color, width: 1, dash: "dash" } };
+  },
+
+  // Tracé d'une série annuelle : ≤6 points en ligne + marqueurs (jamais de
+  // barres), sinon barres allégées avec le dernier exercice plein.
+  _annualTrace(years, values, color) {
+    if (values.length <= 6) {
+      return { x: years, y: values, mode: "lines+markers",
+        line: { color, width: 2 },
+        marker: { size: 6, color: C.card, line: { color, width: 2 } },
+        fill: "tozeroy", fillcolor: C.lineFill };
+    }
+    return { x: years, y: values, type: "bar",
+      marker: { color: values.map((_, idx) => barShade(color, idx === values.length - 1)) } };
   },
 
   _yieldStats(values) {
@@ -273,9 +294,11 @@ export const dividendMixin = {
   drawDividendHist(el, height = CHART_HEIGHTS.mini, yearRange = null) {
     const years = this._divYears();
     const values = this._divValues();
-    const trace = { x: years, y: values, type: "bar", marker: { color: C.accent } };
+    const trace = this._annualTrace(years, values, C.accent);
+    const amountTicks = this._frAmountAxis(values);
     Plotly.react(el, [trace],
-      this.miniLayout({ xRange: yearRange || this.defaultYearRange(years), height }),
+      this.miniLayout({ xRange: yearRange || this.defaultYearRange(years), height, bargap: 0.4,
+        ...(amountTicks ? { yaxis: amountTicks } : {}) }),
       { displayModeBar: false, responsive: true });
   },
 
@@ -283,9 +306,10 @@ export const dividendMixin = {
   drawDividendGrowth(el, height = CHART_HEIGHTS.mini, yearRange = null) {
     const { years, values } = this._divGrowthSeries();
     if (!years.length) return;
-    Plotly.react(el, [{ x: years, y: values, type: "bar", marker: { color: C.accent } }],
-      this.miniLayout({ xRange: yearRange || this.defaultYearRange(years), height,
-        yaxis: { gridcolor: C.grid, ticksuffix: " %" } }),
+    const trace = this._annualTrace(years, values, C.accent);
+    Plotly.react(el, [trace],
+      this.miniLayout({ xRange: yearRange || this.defaultYearRange(years), height, bargap: 0.4,
+        yaxis: { ticksuffix: " %" } }),
       { displayModeBar: false, responsive: true });
   },
 
@@ -293,35 +317,42 @@ export const dividendMixin = {
   // série courte, la fenêtre par défaut ne la tronque pas).
   drawDividendLines(el, card, height = CHART_HEIGHTS.mini) {
     const ds = this.data.fundamentals.dividend_series;
-    const palette = [C.accent, C.ma2];
+    const palette = [C.accent, C.teal, C.mauveInk, C.pecheInk];
     const traces = card.metrics.map((m, i) => {
       const row = ds.metrics[m];
       const pairs = ds.years.map((y, j) => [y, row[j]]).filter((p) => p[1] != null);
+      const color = palette[i % palette.length];
+      const short = pairs.length <= 6;
       return { x: pairs.map((p) => p[0]), y: pairs.map((p) => p[1]), name: m,
-        mode: "lines+markers", line: { color: palette[i % palette.length], width: 2 }, marker: { size: 6 } };
+        mode: short ? "lines+markers" : "lines",
+        line: { color, width: 2 },
+        ...(short ? { marker: { size: 6, color: C.card, line: { color, width: 2 } } } : {}) };
     });
     const years = this.dividendSeriesYears(card);
     Plotly.react(el, traces, this.miniLayout({
       xRange: years.length ? [years[0] - 0.5, years[years.length - 1] + 0.5] : null,
-      showlegend: true, height, yaxis: { gridcolor: C.grid, ticksuffix: " %" },
+      showlegend: traces.length > 1, height, yaxis: { ticksuffix: " %" },
     }), { displayModeBar: false, responsive: true });
   },
 
-  // Barres empilées : dividendes (bleu accent) + rachats (2e couleur de la
-  // palette unifiée du projet, teal) — jamais de rouge.
+  // Barres empilées : dividendes en teal (catégorie, jamais un jugement) +
+  // rachats toujours en bleu accent — jamais de rouge.
   drawDividendStacked(el, card, height = CHART_HEIGHTS.mini) {
     const ds = this.data.fundamentals.dividend_series;
-    const palette = [C.accent, C.teal];
-    const traces = card.metrics.map((m, i) => {
+    const traces = card.metrics.map((m) => {
       const row = ds.metrics[m];
       const pairs = ds.years.map((y, j) => [y, row[j]]).filter((p) => p[1] != null);
-      return { x: pairs.map((p) => p[0]), y: pairs.map((p) => p[1]), name: m, type: "bar",
-        marker: { color: palette[i % palette.length] } };
+      const values = pairs.map((p) => p[1]);
+      const color = /rachat/i.test(m) ? C.accent : C.teal;
+      return { x: pairs.map((p) => p[0]), y: values, name: m, type: "bar",
+        marker: { color: values.map((_, idx) => barShade(color, idx === values.length - 1)) } };
     });
     const years = this.dividendSeriesYears(card);
+    const amountTicks = this._frAmountAxis(traces.flatMap((t) => t.y || []));
     Plotly.react(el, traces, this.miniLayout({
       xRange: years.length ? [years[0] - 0.5, years[years.length - 1] + 0.5] : null,
-      barmode: "stack", showlegend: true, height,
+      barmode: "stack", showlegend: traces.length > 1, height, bargap: 0.4,
+      ...(amountTicks ? { yaxis: amountTicks } : {}),
     }), { displayModeBar: false, responsive: true });
   },
 
@@ -358,8 +389,8 @@ export const dividendMixin = {
   dividendPerfPills() {
     const { perf, cagr } = this._divPerfAndCagr();
     const out = [];
-    if (perf != null) out.push({ label: "Perf", display: (perf >= 0 ? "+" : "") + perf.toFixed(2) + " %", good: perf >= 0 });
-    if (cagr != null) out.push({ label: "CAGR", display: (cagr >= 0 ? "+" : "") + cagr.toFixed(2) + " %", good: cagr >= 0 });
+    if (perf != null) out.push({ label: "Perf", display: (perf >= 0 ? "+" : "") + perf.toFixed(2).replace(".", ",") + " %", good: perf >= 0 });
+    if (cagr != null) out.push({ label: "CAGR", display: (cagr >= 0 ? "+" : "") + cagr.toFixed(2).replace(".", ",") + " %", good: cagr >= 0 });
     return out;
   },
 

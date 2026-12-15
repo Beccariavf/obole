@@ -176,7 +176,46 @@ describe("Dividende — métriques clés", () => {
   it("le CAGR vient du serveur (stats.cagr)", () => {
     const comp = fiche();
     const cagr5 = comp.dividendKeyMetrics().find((k) => k.title === "CAGR 5A");
-    expect(cagr5.display).toBe("+8.45 %");
+    expect(cagr5.display).toBe("+8,45 %");
+  });
+
+  it("les valeurs en tête de carte (yield, payout) ont la virgule française", () => {
+    const comp = fiche();
+    const yieldKpi = comp.dividendKeyMetrics().find((k) => k.title === "Yield (TTM)");
+    const payoutKpi = comp.dividendKeyMetrics().find((k) => k.title === "Payout (TTM)");
+    expect(yieldKpi.display).toBe("4,7 %");
+    expect(payoutKpi.display).toBe("98,6 %");
+  });
+});
+
+describe("Dividende — lecture des mini-graphes (format français, légende)", () => {
+  it("le layout porte separators: ', ' et l'axe des montants est abrégé en Md", () => {
+    const comp = fiche();
+    comp.data.fundamentals.dividend_series.metrics["Dividends versés"] = [0.5e9, 0.6e9, 0.7e9];
+    comp.data.fundamentals.dividend_series.metrics["Rachats d'actions"] = [1e9, 2e9, 3e9];
+    let captured = null;
+    globalThis.Plotly = { react: (el, traces, layout) => { captured = layout; } };
+    comp.drawDividendStacked("mc-stacked", {
+      type: "stacked",
+      metrics: ["Dividends versés", "Rachats d'actions"],
+    });
+    expect(captured.separators).toBe(", ");
+    expect(captured.yaxis.tickmode).toBe("array");
+    expect(captured.yaxis.ticktext.some((t) => / Md$/.test(t))).toBe(true);
+    expect(captured.yaxis.ticktext.some((t) => /B$/.test(t))).toBe(false);
+  });
+
+  it("une seule série ne porte pas de légende Plotly ; deux séries la gardent", () => {
+    const comp = fiche();
+    const layouts = [];
+    globalThis.Plotly = { react: (el, traces, layout) => { layouts.push(layout); } };
+    comp.drawDividendStacked("mc-stacked", { type: "stacked", metrics: ["Dividends versés"] });
+    comp.drawDividendStacked("mc-stacked", {
+      type: "stacked",
+      metrics: ["Dividends versés", "Rachats d'actions"],
+    });
+    expect(layouts[0].showlegend).toBe(false);
+    expect(layouts[1].showlegend).toBe(true);
   });
 });
 

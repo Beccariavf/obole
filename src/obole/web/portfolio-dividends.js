@@ -26,8 +26,9 @@ const MONTH_LABELS = [
   "Juil", "Août", "Sept", "Oct", "Nov", "Déc",
 ];
 
-// Palette catégorielle unifiée du projet (aucun rouge ni vert : charte).
-const CATEGORICAL = [C.accent, C.teal, C.ma2, C.ma1];
+// Palette catégorielle ordonnée de la charte : électrique → mauve-ink →
+// pêche-ink → teal → encre douce (aucun rouge ni vert décoratif).
+const CATEGORICAL = [C.accent, C.mauveInk, C.pecheInk, C.teal, C.ma1];
 
 // Polarité d'un KPI de dividende depuis la source unique `DIVIDEND_POLARITY`.
 function dividendPageGood(key, value) {
@@ -346,7 +347,8 @@ export const portfolioDividendsMixin = {
         y: s.values,
         type: "bar",
         name: s.ticker,
-        marker: { color: s.color },
+        marker: { color: s.color, line: { width: 0 } },
+        opacity: 0.85,
         hovertemplate: "%{x}<br>" + s.ticker + " · %{y:.2f} €<extra></extra>",
       });
       // Proposition : même teinte, hachurée. Le hachurage est le seul canal qui
@@ -373,7 +375,7 @@ export const portfolioDividendsMixin = {
       height: CHART_HEIGHTS.portfolio_dividends || 300,
       paper_bgcolor: "transparent",
       plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, type: "category" },
       yaxis: {
         gridcolor: C.grid,
@@ -428,10 +430,10 @@ export const portfolioDividendsMixin = {
     }], {
       margin: { l: 92, r: 12, t: 6, b: 24 },
       height,
-      bargap: 0.6,
+      bargap: 0.35,
       paper_bgcolor: "transparent",
       plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, ticksuffix: " %" },
       yaxis: { gridcolor: C.grid, showline: false, type: "category", automargin: true },
       showlegend: false,

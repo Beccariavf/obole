@@ -41,6 +41,22 @@ export const summaryMixin = {
     return this.data?.summary || [];
   },
 
+  // Ligne « Prix juste » de la carte VALORISATION (bloc plein du verdict).
+  // Lecture seule : aucune formule, la valeur vient du payload `summary`.
+  summaryFairPriceRow() {
+    for (const card of this.summaryCards()) {
+      if (card.id !== "valorisation") continue;
+      return (card.rows || []).find((row) => row.key === "fair_price") || null;
+    }
+    return null;
+  },
+
+  // Prix juste réellement affichable (valeur ou texte non vide).
+  summaryHasFairPrice() {
+    const row = this.summaryFairPriceRow();
+    return !!row && (row.value != null || (row.text != null && row.text !== ""));
+  },
+
   // Devise de la fiche, pour les montants (vide pour un ratio/indice).
   summaryCurrency() {
     return this.data?.identity?.currency || "";

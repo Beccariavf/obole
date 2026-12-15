@@ -12,6 +12,7 @@ const watchlistJs = fileURLToPath(new URL("../src/obole/web/watchlist.js", impor
 const convictionJs = fileURLToPath(new URL("../src/obole/web/conviction.js", import.meta.url));
 const styleCss = fileURLToPath(new URL("../src/obole/web/style.css", import.meta.url));
 const indexHtml = fileURLToPath(new URL("../src/obole/web/index.html", import.meta.url));
+const themeJs = fileURLToPath(new URL("../src/obole/web/theme.js", import.meta.url));
 const regressionFixture = fileURLToPath(
   new URL("../tests/fixtures/regression_parity.json", import.meta.url),
 );
@@ -29,6 +30,7 @@ export default defineConfig({
     __CONVICTION_JS_PATH__: JSON.stringify(convictionJs),
     __STYLE_CSS_PATH__: JSON.stringify(styleCss),
     __INDEX_HTML_PATH__: JSON.stringify(indexHtml),
+    __THEME_JS_PATH__: JSON.stringify(themeJs),
     __REGRESSION_FIXTURE_PATH__: JSON.stringify(regressionFixture),
     __VALUATION_FIXTURE_PATH__: JSON.stringify(valuationFixture),
   },

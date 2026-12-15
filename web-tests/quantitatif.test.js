@@ -232,3 +232,41 @@ describe("Quantitatif — comparateur de métriques", () => {
     expect(keys).toContain("Agilité");
   });
 });
+
+describe("Quantitatif — lecture des mini-graphes (format français, légende)", () => {
+  it("fmtCap met la virgule décimale (« 12,9 Md »)", () => {
+    const comp = fiche();
+    expect(comp.fmtCap(12.9e9)).toBe("12,9 Md");
+    expect(comp.fmtCap(391e6)).toBe("391 M");
+  });
+
+  it("les ticks de montants sont calculés en k / M / Md, jamais en B anglo-saxon", () => {
+    const comp = fiche();
+    const axis = comp._frAmountAxis([0, 4e9, 12.9e9]);
+    expect(axis.tickmode).toBe("array");
+    expect(axis.ticktext).toContain("5 Md");
+    expect(axis.ticktext).toContain("10 Md");
+    expect(axis.ticktext.some((t) => t.endsWith("B"))).toBe(false);
+    const small = comp._frAmountAxis([0, 500, 1200]);
+    expect(small.ticktext.some((t) => t.endsWith(" k"))).toBe(true);
+  });
+
+  it("le layout des mini-graphes porte separators: ', '", () => {
+    const comp = fiche();
+    expect(comp.miniLayout().separators).toBe(", ");
+  });
+
+  it("une seule série masque la légende Plotly ; plusieurs séries la gardent", () => {
+    const comp = fiche();
+    comp.data.fundamentals.metrics["Chiffre d'affaires"] = [1e9, 2e9, 3e9, 4e9];
+    const layouts = [];
+    globalThis.Plotly = { react: (el, traces, layout) => { layouts.push(layout); } };
+    comp.drawBars("mc-ca", { type: "bars", metrics: ["Chiffre d'affaires"] });
+    const marges = comp.fundamentalGroups().flatMap((g) => g.cards).find((c) => c.title === "Marges");
+    comp.drawLines("mc-marges", marges);
+    expect(layouts[0].showlegend).toBe(false);
+    expect(layouts[0].separators).toBe(", ");
+    expect(layouts[0].yaxis.ticktext.some((t) => / Md$/.test(t))).toBe(true);
+    expect(layouts[1].showlegend).toBe(true);
+  });
+});

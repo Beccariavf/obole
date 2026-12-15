@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Obole — analyse boursière</title>
   <link rel="stylesheet" href="/static/vendor/inter/inter.css" />
+  <link rel="stylesheet" href="/static/vendor/oswald/oswald.css" />
+  <link rel="stylesheet" href="/static/vendor/instrument-serif/instrument-serif.css" />
   <link rel="stylesheet" href="/static/style.css" />
   <script src="/static/vendor/plotly-2.35.2.min.js" charset="utf-8"></script>
   <!-- Rendu markdown de la thèse (#21) : vendorisés, exposés en global avant le
@@ -25,7 +27,7 @@
        deux sens. Le rail reste visible au défilement (sticky). -->
   <aside class="app-rail" aria-label="Espaces d'Obole">
     <button type="button" class="app-brand" @click="goHome()" title="Accueil — revenir à la recherche">
-      <span>Ob<span class="app-brand-accent">ole</span></span>
+      <span>Obole<span class="app-brand-dot">°</span></span>
     </button>
     <nav class="app-rail-nav">
       <template x-for="s in spaces" :key="s.id">
@@ -64,6 +66,13 @@
        reste donc visible ET cliquable d'un espace à l'autre. -->
   <div class="app-view view-analyse" x-show="activeSpace() === 'analyse'">
 
+  <!-- Accueil (aucune fiche) : bande vitrine au-dessus du héros de recherche. -->
+  <div class="empty" x-show="!data && !loading && !error">
+    <span class="home-step">Analyse</span>
+    <h1 class="home-title">Où en est le cours, face à sa propre tendance ?</h1>
+    <p class="home-sub">Tape un ticker pour afficher sa fiche : droite de régression, valorisation, potentiel.</p>
+  </div>
+
   <!-- En-tête de l'espace Analyse — deux rangs, collés ensemble.
        Rang 1 : la recherche et SES actions. Le champ garde 420 px (au-delà, le
        regard perd le curseur) ; les actions occupent la droite du rang, là où
@@ -73,6 +82,10 @@
        haut n'aurait plus rien d'un héros. -->
   <div class="searchbar" :class="{ 'is-hero': !data && !loading }">
     <div class="search-wrap">
+      <span class="search-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      </span>
       <input class="search-input" type="text" placeholder="Ticker ou nom (ex. Total, Pernod, AAPL)"
              x-model="query" @input="onSearchInput()" @keydown.enter="pickFirstOrLoad()"
              @keydown.escape="suggestions = []" autocomplete="off" />
@@ -90,15 +103,31 @@
               :title="'Revenir à « ' + (backTo?.name || '') + ' »'">
         <span x-text="'← Retour à « ' + (backTo?.name || '') + ' »'"></span>
       </button>
-      <button class="btn ghost" x-show="data" @click="refresh()" title="Rafraîchir les données">↻</button>
+      <button class="btn ghost search-refresh" x-show="data" @click="refresh()" title="Rafraîchir les données">↻</button>
       <button class="btn" @click="backTo = null; load()">Analyser</button>
     </div>
   </div>
 
-  <!-- États -->
-  <div class="empty" x-show="!data && !loading && !error">
-    Tape un ticker pour afficher sa fiche : droite de régression, valorisation, potentiel.
+  <!-- Accueil : les trois gestes de la méthode, statiques (aucun appel réseau). -->
+  <div class="home-methodes" x-show="!data && !loading && !error">
+    <article class="home-methode">
+      <span class="home-methode-trait mauve" aria-hidden="true"></span>
+      <h2>Droite d'Obole</h2>
+      <p>Régression OLS de <code>ln(prix)</code> sur le temps (années) : la pente annualisée est la performance de fond ; les résidus donnent σ.</p>
+    </article>
+    <article class="home-methode">
+      <span class="home-methode-trait electrique" aria-hidden="true"></span>
+      <h2>Distance σ</h2>
+      <p>Écart vertical du cours à la droite, en écarts-types de résidus → la valorisation. Négatif = sous sa tendance.</p>
+    </article>
+    <article class="home-methode">
+      <span class="home-methode-trait peche" aria-hidden="true"></span>
+      <h2>Potentiel 5 / 10 ans</h2>
+      <p>Rendement annualisé nécessaire pour rejoindre la droite sur l'horizon.</p>
+    </article>
   </div>
+
+  <!-- États -->
   <div class="loading" x-show="loading">Analyse en cours…</div>
   <div class="error" x-show="error" x-text="error"></div>
 
@@ -108,18 +137,22 @@
       <div class="fiche-main">
       <!-- Header -->
       <div class="header">
-        <div class="name" x-text="data.identity.name || data.identity.ticker"></div>
-        <div class="price">
-          <span x-text="fmt(data.identity.last_price)"></span><span class="ccy" x-text="data.identity.currency"></span>
-        </div>
-        <div class="meta">
-          <span class="chip" x-show="isRatio()" style="color:var(--accent);border-color:var(--accent)">Ratio</span>
-          <span class="chip" x-show="isBasket()" style="color:var(--accent);border-color:var(--accent)">Indice</span>
-          <span class="chip" x-text="data.identity.ticker"></span>
-          <span class="chip" x-show="data.identity.sector" x-text="data.identity.sector"></span>
-          <span class="chip" x-show="data.identity.country" x-text="data.identity.country"></span>
-          <span class="chip" x-show="data.identity.market_cap" x-text="'Capi ' + fmtCap(data.identity.market_cap)"></span>
-          <template x-for="w in data.warnings"><span class="chip warn" x-text="w"></span></template>
+        <div class="header-identity">
+          <div class="header-line">
+            <div class="name" x-text="data.identity.name || data.identity.ticker"></div>
+            <div class="price">
+              <span x-text="fmt(data.identity.last_price)"></span><span class="ccy" x-text="data.identity.currency"></span>
+            </div>
+          </div>
+          <div class="meta">
+            <span class="meta-item meta-kind" x-show="isRatio()">Ratio</span>
+            <span class="meta-item meta-kind" x-show="isBasket()">Indice</span>
+            <span class="meta-item meta-ticker" x-text="data.identity.ticker"></span>
+            <span class="meta-item" x-show="data.identity.sector" x-text="data.identity.sector"></span>
+            <span class="meta-item" x-show="data.identity.country" x-text="data.identity.country"></span>
+            <span class="meta-item" x-show="data.identity.market_cap" x-text="'Capi ' + fmtCap(data.identity.market_cap)"></span>
+            <template x-for="w in data.warnings"><span class="chip warn" x-text="w"></span></template>
+          </div>
         </div>
         <!-- Étoile watchlist (#25) : ajout/déplacement/retrait en un geste. Le
              rail reste du contenu ; l'action vit près de l'identité du titre. -->
@@ -179,15 +212,55 @@
       <!-- Membres de l'indice : stats « coup d'œil » affichées dans la section
            « Composition » sous le graphe héro (cf. plus bas). -->
 
-      <!-- Graphe héro (section Résumé uniquement) -->
-      <div class="card hero section" style="margin-top:6px" x-show="activeSection === 'resume'">
-        <div class="chart-stack"><div id="chart"></div></div>
+      <!-- Bande verdict du Résumé (charte #48 §4.12-4.13) : le z et sa lecture
+           avant le graphe, trois blocs pleins à droite. -->
+      <div class="card verdict-band section" x-show="activeSection === 'resume'">
+        <div class="verdict-main">
+          <div class="verdict-head">
+            <div class="verdict-kicker">Distance à la droite d'Obole</div>
+            <div class="verdict-z-row">
+              <span class="verdict-z" x-text="fmtVerdictZ(ind('distance_sigma').value)"></span>
+              <span class="verdict-sigma">σ</span>
+            </div>
+            <span class="k-label" :class="polarity(ind('distance_sigma').good)"
+                  x-text="ind('distance_sigma').label || '—'"></span>
+            <p class="verdict-phrase" x-text="verdictPhrase()"></p>
+          </div>
+          <div class="verdict-blocks">
+            <div class="block-fill" :class="polarity(ind('potential_5y').good)" data-block="potential-5y">
+              <div class="bf-label">Potentiel / an (5 ans)</div>
+              <div class="bf-value" x-text="pctDisplay(ind('potential_5y'))"></div>
+              <div class="bf-legend" x-text="ind('potential_5y').label || '—'"></div>
+            </div>
+            <div class="block-fill block-mauve" data-block="performance">
+              <div class="bf-label">Performance passée</div>
+              <div class="bf-value" x-text="pctDisplay(ind('perf_passee'))"></div>
+              <div class="bf-legend" x-text="ind('perf_passee').label || '—'"></div>
+            </div>
+            <template x-if="summaryHasFairPrice()">
+              <div class="block-fill block-peche" data-block="fair-price">
+                <div class="bf-label">Prix juste</div>
+                <div class="bf-value" x-text="summaryValue(summaryFairPriceRow())"></div>
+                <div class="bf-legend" x-text="summaryNote(summaryFairPriceRow()) || ''"></div>
+              </div>
+            </template>
+            <template x-if="!summaryHasFairPrice()">
+              <div class="block-fill" :class="polarity(ind('potential_10y').good)" data-block="potential-10y">
+                <div class="bf-label">Potentiel / an (10 ans)</div>
+                <div class="bf-value" x-text="pctDisplay(ind('potential_10y'))"></div>
+                <div class="bf-legend" x-text="ind('potential_10y').label || '—'"></div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
 
-        <!-- Slider de période à deux poignées (style référence) -->
-        <div class="period" tabindex="0" @keydown="onPeriodKey($event)"
-           @focus="periodFocused = true" @blur="periodFocused = false">
-          <div class="period-label">
-            <span>Période : <span x-text="rangeLabel()"></span></span>
+      <!-- Graphe héro (section Résumé uniquement) -->
+      <div class="card hero section" x-show="activeSection === 'resume'">
+        <div class="hero-head">
+          <h3 class="hero-title">Cours et droite d'Obole</h3>
+          <div class="period-label hero-period">
+            <span class="hero-period-range" x-text="rangeLabel()"></span>
             <span class="period-hint" x-show="winLocked && periodFocused" title="Utilise les flèches du clavier pour déplacer la fenêtre de régression dans le temps">· ← → pour déplacer</span>
             <!-- Fenêtre de confiance (#25) : la droite que la watchlist et le
                  « Prix juste » du Résumé utilisent. Prix bruts, jusqu'au dernier cours. -->
@@ -224,6 +297,31 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <div class="hero-chart-row">
+          <div class="chart-stack"><div id="chart"></div></div>
+        </div>
+
+        <!-- Règle des zones (fiche 4.13) : libellés et bornes serveur, en
+             rangée horizontale sous le graphe (du plus décoté au plus cher). -->
+        <div class="hero-zones" role="group" aria-label="Zones de distance à la droite d'Obole">
+          <template x-for="zone in heroZoneList()" :key="zone.label">
+            <div class="hero-zone"
+                 :class="'z-' + (zone.good === true ? 'good' : zone.good === false ? 'bad' : 'neutral') + (zone.current ? ' is-current' : '')"
+                 :aria-current="zone.current ? 'true' : null"
+                 :data-zone="zone.label">
+              <span class="hero-zone-text">
+                <span class="hero-zone-label" x-text="zone.label"></span>
+                <span class="hero-zone-bound" x-text="zone.bound"></span>
+              </span>
+            </div>
+          </template>
+        </div>
+
+        <!-- Slider de période à deux poignées (style référence) -->
+        <div class="period" tabindex="0" @keydown="onPeriodKey($event)"
+           @focus="periodFocused = true" @blur="periodFocused = false">
           <div class="dual-slider">
             <div class="ds-track"></div>
             <div class="ds-fill" :style="`left:${pctStart()}%; right:${100 - pctEnd()}%`"></div>
@@ -234,30 +332,42 @@
           </div>
         </div>
 
-        <div class="toggles">
-          <label x-show="!isRatio() && !isBasket()" :class="{ disabled: !syncRegression }"
-                 :title="!syncRegression ? 'Dividendes inclus d\'office en mode régression figée (règle Obole)' : ''">
-            <input type="checkbox" x-model="withDividends" :disabled="!syncRegression"
-                   @change="$nextTick(() => drawChart())" /> Dividendes réinvestis</label>
-          <label><input type="checkbox" x-model="syncRegression" :disabled="winLocked" @change="$nextTick(() => onSyncToggle())" /> Synchroniser la régression avec la période</label>
-          <label>
-            <input type="checkbox" x-model="winLocked" @change="$nextTick(() => onWinToggle())" /> Fenêtre fixe
-            <select x-show="winLocked" x-model.number="winYears" @change="$nextTick(() => onWinSizeChange())"
-                    :title="'Taille de la fenêtre de régression'">
-              <option :value="2">2 ans</option>
-              <option :value="5">5 ans</option>
-              <option :value="10">10 ans</option>
-              <option :value="15">15 ans</option>
-              <option :value="20">20 ans</option>
-            </select>
-          </label>
-          <label><input type="checkbox" x-model="showMA" @change="$nextTick(() => drawChart())" /> Moyennes mobiles (MM<span x-text="_maShort"></span>/MM<span x-text="_maLong"></span>)</label>
-          <label><input type="checkbox" x-model="logScale" @change="$nextTick(() => drawChart())" /> Échelle log</label>
-          <label><input type="checkbox" x-model="showEvents" :disabled="!events().length" @change="$nextTick(() => drawChart())" /> Événements</label>
-          <label><input type="checkbox" x-model="showTx" :disabled="isRatio() || isBasket()"
-                        @change="onToggleTx()" /> Transactions</label>
-          <button class="btn small ghost export-btn" @click="openExport()" title="Exporter les données de la droite de régression ou une simulation en CSV">⤓ Export CSV</button>
-          <button class="btn small ghost" @click="openEvents()" title="Annoter des dates importantes sur le graphe (OPA, crise, changement de PDG…)">⚑ Événements<span x-show="events().length" x-text="' (' + events().length + ')'"></span></button>
+        <div class="hero-controls">
+          <div class="toggle-group">
+            <span class="toggle-group-label">Régression</span>
+            <div class="toggles">
+              <label class="toggle-pill" x-show="!isRatio() && !isBasket()" :class="{ disabled: !syncRegression }"
+                     :title="!syncRegression ? 'Dividendes inclus d\'office en mode régression figée (règle Obole)' : ''">
+                <input type="checkbox" class="sr-only" x-model="withDividends" :disabled="!syncRegression"
+                       @change="$nextTick(() => drawChart())" /> <span>Dividendes réinvestis</span></label>
+              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="syncRegression" :disabled="winLocked" @change="$nextTick(() => onSyncToggle())" /> <span>Synchroniser la régression avec la période</span></label>
+              <label class="toggle-pill">
+                <input type="checkbox" class="sr-only" x-model="winLocked" @change="$nextTick(() => onWinToggle())" /> <span>Fenêtre fixe</span>
+                <select x-show="winLocked" x-model.number="winYears" @change="$nextTick(() => onWinSizeChange())"
+                        :title="'Taille de la fenêtre de régression'">
+                  <option :value="2">2 ans</option>
+                  <option :value="5">5 ans</option>
+                  <option :value="10">10 ans</option>
+                  <option :value="15">15 ans</option>
+                  <option :value="20">20 ans</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="toggle-group">
+            <span class="toggle-group-label">Affichage</span>
+            <div class="toggles">
+              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="showMA" @change="$nextTick(() => drawChart())" /> <span>Moyennes mobiles (MM<span x-text="_maShort"></span>/MM<span x-text="_maLong"></span>)</span></label>
+              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="logScale" @change="$nextTick(() => drawChart())" /> <span>Échelle log</span></label>
+              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="showEvents" :disabled="!events().length" @change="$nextTick(() => drawChart())" /> <span>Événements</span></label>
+              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="showTx" :disabled="isRatio() || isBasket()"
+                            @change="onToggleTx()" /> <span>Transactions</span></label>
+            </div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn small ghost export-btn" @click="openExport()" title="Exporter les données de la droite de régression ou une simulation en CSV">⤓ Export CSV</button>
+            <button class="btn small ghost" @click="openEvents()" title="Annoter des dates importantes sur le graphe (OPA, crise, changement de PDG…)">⚑ Événements<span x-show="events().length" x-text="' (' + events().length + ')'"></span></button>
+          </div>
         </div>
       </div>
 
@@ -304,39 +414,18 @@
         </div>
       </div>
 
-      <!-- Indicateurs : carte vedette Valorisation + jauge, puis les autres -->
+      <!-- Indicateurs restants : tuiles calmes sous le graphe (les métriques
+           clés vivent dans la bande verdict ; aucune n'est perdue). -->
       <div class="section" x-show="activeSection === 'resume'">
         <h2>Indicateurs</h2>
-        <div class="kpi-layout">
-          <!-- Carte vedette : valorisation avec jauge -->
-          <div class="card kpi feature">
-            <div class="k-title">Valorisation — distance à la droite (σ)</div>
-            <div class="feature-row">
-              <div>
-                <div class="k-value big" x-text="ind('distance_sigma').value ?? '—'"></div>
-                <span class="k-label" :class="polarity(ind('distance_sigma').good)"
-                      x-text="ind('distance_sigma').label || '—'"></span>
-              </div>
-              <div class="gauge">
-                <div class="gauge-track">
-                  <span class="gauge-zone gauge-good"></span>
-                  <span class="gauge-zone gauge-bad"></span>
-                  <span class="gauge-needle" :style="`left:${gaugePos()}%`"></span>
-                </div>
-                <div class="gauge-scale"><span>−2σ décoté</span><span>0</span><span>+2σ cher</span></div>
-              </div>
+        <div class="kpis">
+          <template x-for="kpi in kpiList()" :key="kpi.key">
+            <div class="card kpi">
+              <div class="k-title" x-text="kpi.title"></div>
+              <div class="k-value" x-text="kpi.display"></div>
+              <span class="k-label" :class="polarity(kpi.sv.good)" x-text="kpi.sv.label || '—'"></span>
             </div>
-          </div>
-          <!-- Autres indicateurs -->
-          <div class="kpis">
-            <template x-for="kpi in kpiList()" :key="kpi.key">
-              <div class="card kpi">
-                <div class="k-title" x-text="kpi.title"></div>
-                <div class="k-value" x-text="kpi.display"></div>
-                <span class="k-label" :class="polarity(kpi.sv.good)" x-text="kpi.sv.label || '—'"></span>
-              </div>
-            </template>
-          </div>
+          </template>
         </div>
       </div>
 
@@ -376,15 +465,18 @@
                   <div class="summary-row">
                     <span class="s-label" x-text="row.label"></span>
                     <span class="s-value" :class="summaryClass(row)">
-                      <template x-if="row.key === 'cap_category'">
-                        <span x-text="summaryCapLabel(row) || '--'"></span>
-                      </template>
-                      <template x-if="row.key === 'website' && row.text">
-                        <a :href="row.text" target="_blank" rel="noopener noreferrer" x-text="row.text.replace(/^https?:\/\//, '').replace(/\/$/, '')"></a>
-                      </template>
-                      <template x-if="row.key !== 'cap_category' && !(row.key === 'website' && row.text)">
-                        <span x-text="summaryValue(row)"></span>
-                      </template>
+                      <span class="s-main">
+                        <span class="s-dot" aria-hidden="true"></span>
+                        <template x-if="row.key === 'cap_category'">
+                          <span x-text="summaryCapLabel(row) || '--'"></span>
+                        </template>
+                        <template x-if="row.key === 'website' && row.text">
+                          <a :href="row.text" target="_blank" rel="noopener noreferrer" x-text="row.text.replace(/^https?:\/\//, '').replace(/\/$/, '')"></a>
+                        </template>
+                        <template x-if="row.key !== 'cap_category' && !(row.key === 'website' && row.text)">
+                          <span x-text="summaryValue(row)"></span>
+                        </template>
+                      </span>
                       <span class="s-zone" x-show="summaryZone(row)" x-text="summaryZone(row)"></span>
                       <span class="s-note" x-show="!summaryZone(row) && summaryNote(row)" x-text="summaryNote(row)"></span>
                     </span>
@@ -397,34 +489,58 @@
       </div>
 
       <!-- Sections analytiques : blocs de la section ACTIVE uniquement -->
-      <!-- Badge de fiabilité de la section Dividende : rendu UNE fois au niveau
-           de la section (hors de la boucle des groupes, sinon répété). -->
+      <!-- Bannière d'information de la section Dividende : rendue UNE fois au
+           niveau de la section (hors de la boucle des groupes, sinon répétée). -->
       <div class="div-warnings" x-show="activeSection === 'dividende' && dividendWarnings().length">
-        <template x-for="w in dividendWarnings()" :key="w">
-          <span class="reliability-badge" x-text="w"></span>
-        </template>
+        <div class="reliability-banner" role="status">
+          <span class="reliability-banner-icon" aria-hidden="true">ⓘ</span>
+          <span class="reliability-banner-text">
+            <template x-for="(w, i) in dividendWarnings()" :key="w">
+              <span x-text="(i ? ' · ' : '') + w"></span>
+            </template>
+          </span>
+        </div>
       </div>
       <template x-for="grp in sectionGroups()" :key="grp.title">
         <div class="section" x-show="grp.cards.length">
           <h2 x-text="grp.title"></h2>
           <div class="charts-grid">
             <template x-for="c in grp.cards" :key="c.id">
-              <div class="card mini" :class="{ wide: isWideCard(c) }">
+              <div class="card mini" :class="{ wide: isWideCard(c), 'kpi-card': c.type === 'kpi' }">
                 <h3>
-                  <span x-text="c.title"></span>
+                  <span class="card-title" :class="{ 'sr-only': c.title === 'Shareholder Returns' }" x-text="c.title"></span>
                   <!-- Puce de couverture : dit la VÉRITÉ sur l'axe (une série de
                        4 ans ne doit pas se lire comme 17 ans). Masquée sur les
                        cartes sans axe temporel (CAGR, KPI). -->
                   <span class="card-span" x-show="cardSpanOf(c) > 1"
                         x-text="cardSpanOf(c) + ' ans'"
                         :title="'Données disponibles : ' + cardSpanOf(c) + ' exercice(s)'"></span>
-                  <span class="info-btn" @click.stop="toggleInfo(c.id)" x-text="showInfo[c.id] ? '✕' : 'ⓘ'"></span>
+                  <button type="button" class="info-btn" @click.stop="toggleInfo(c.id)"
+                          :aria-expanded="showInfo[c.id] ? 'true' : 'false'"
+                          :aria-label="'Plus d’informations sur ' + c.title"
+                          x-text="showInfo[c.id] ? '✕' : 'ⓘ'"></button>
                   <!-- Zoom plein écran : les cartes à graphe seulement (une carte
                        KPI n'a rien à agrandir). -->
                   <button type="button" class="expand-btn" x-show="isChartCard(c)"
                           @click.stop="openChartDetail(c)"
-                          title="Agrandir" aria-label="Agrandir le graphique">⤢</button>
+                          title="Agrandir" aria-label="Agrandir le graphique">↗</button>
                 </h3>
+
+                <!-- Dernière valeur en tête de carte : lecture « où en est-on ».
+                     Le chiffre est en Oswald, l'unité en encre douce ; la
+                     polarité ne sert plus qu'au point de 6 px. -->
+                <div class="card-lead" x-show="cardLeadOf(c).length">
+                  <template x-for="p in cardLeadOf(c)" :key="p.label">
+                    <div class="lead-item">
+                      <span class="lead-label" x-show="cardLeadOf(c).length > 1" x-text="p.label"></span>
+                      <span class="lead-figure">
+                        <span class="judge-dot" :class="polarity(p.good)" x-show="p.good != null" aria-hidden="true"></span>
+                        <span class="lead-value" x-text="pillValue(p)"></span>
+                        <span class="lead-unit" x-show="pillUnit(p)" x-text="pillUnit(p)"></span>
+                      </span>
+                    </div>
+                  </template>
+                </div>
 
                 <!-- Info-bulle cliquable -->
                 <div class="info-panel" x-show="showInfo[c.id]" x-text="infoText(c.id)"></div>
@@ -435,19 +551,27 @@
                     <template x-for="g in cagrItems()" :key="g.label">
                       <div class="cagr-item">
                         <div class="cagr-label" x-text="g.label"></div>
-                        <div class="cagr-value" :class="polarity(g.good)" x-text="g.display"></div>
+                        <div class="cagr-value">
+                          <span class="judge-dot" :class="polarity(g.good)" x-show="g.good != null" aria-hidden="true"></span>
+                          <span class="cagr-num" :class="{ 'is-text': !pillIsNumeric(g) }" x-text="pillValue(g)"></span>
+                          <span class="cagr-unit" x-show="pillUnit(g)" x-text="pillUnit(g)"></span>
+                        </div>
                       </div>
                     </template>
                   </div>
                 </template>
 
-                <!-- Dividende : Métriques clés (bandeau de chiffres) -->
+                <!-- Dividende : Métriques clés (rangée de tuiles calmes) -->
                 <template x-if="c.type === 'kpi'">
                   <div class="cagr-row">
                     <template x-for="k in dividendKeyMetrics()" :key="k.title">
                       <div class="cagr-item">
                         <div class="cagr-label" x-text="k.title"></div>
-                        <div class="cagr-value" :class="polarity(k.good)" x-text="k.display"></div>
+                        <div class="cagr-value">
+                          <span class="judge-dot" :class="polarity(k.good)" x-show="k.good != null" aria-hidden="true"></span>
+                          <span class="cagr-num" :class="{ 'is-text': !pillIsNumeric(k) }" x-text="pillValue(k)"></span>
+                          <span class="cagr-unit" x-show="pillUnit(k)" x-text="pillUnit(k)"></span>
+                        </div>
                       </div>
                     </template>
                   </div>
@@ -464,10 +588,11 @@
                 <p class="na" x-show="isChartCard(c) && cardEmptyOf(c)">
                   Pas assez de données pour tracer ce graphique (2 ans minimum).
                 </p>
-                <!-- Pastilles de dernière valeur (lecture rapide sous le graphe). -->
-                <div class="card-pills" x-show="cardPillsOf(c).length">
-                  <template x-for="p in cardPillsOf(c)" :key="p.label">
-                    <span class="pill" :class="polarity(p.good)">
+                <!-- Pastilles secondaires (High/Médiane/Low, Perf/CAGR) sous le graphe. -->
+                <div class="card-pills" x-show="cardSecondaryPillsOf(c).length">
+                  <template x-for="p in cardSecondaryPillsOf(c)" :key="p.label">
+                    <span class="pill">
+                      <span class="judge-dot" :class="polarity(p.good)" x-show="p.good != null" aria-hidden="true"></span>
                       <b x-text="p.label + ' : '"></b><span x-text="p.display"></span>
                     </span>
                   </template>
@@ -485,7 +610,7 @@
         <h2>Comparateur de métriques</h2>
         <div class="card mini">
           <h3>
-            <span>Comparateur</span>
+            <span class="sr-only">Comparateur</span>
             <span class="card-hint">Choisis 2 ou 3 métriques (base 100)</span>
             <span class="info-btn" @click.stop="toggleInfo('Comparateur-de-m-triques')"
                   x-text="showInfo['Comparateur-de-m-triques'] ? '✕' : 'ⓘ'"></span>
@@ -515,39 +640,127 @@
       <!-- Partie 1 : calculatrice de prix juste (pleine largeur) + partie 2 :
            courbes continues (croissance, multiples). Le calcul est fait côté
            client (miroir de engine/valuation_calc.py) : aucun aller-retour. -->
-      <div class="section" x-show="activeSection === 'valorisation' && valuationAvailable()">
+      <div class="section val-section" x-show="activeSection === 'valorisation' && valuationAvailable()">
         <div class="val-head">
-          <h2>Calculatrice de prix juste</h2>
+          <div class="val-head-titles">
+            <h2>Prix juste</h2>
+            <p class="val-sub">
+              <span x-text="'Objectif de rendement ' + fmt(valTarget) + ' %/an'"></span>
+              <span class="val-sub-sep" aria-hidden="true">·</span>
+              <span>Méthode : croissance par action puis multiple de sortie</span>
+            </p>
+          </div>
+          <div class="seg-control">
+            <button type="button" class="seg-btn" :class="{ on: valView === 'graph' }"
+                    @click="valView = 'graph'; $nextTick(() => drawValuationChart())">Graphique</button>
+            <button type="button" class="seg-btn" :class="{ on: valView === 'matrix' }"
+                    @click="valView = 'matrix'">Matrice</button>
+          </div>
         </div>
 
-        <!-- KPI de résultat -->
+        <!-- Trois blocs pleins : les chiffres clés de la calculatrice. -->
         <div class="val-kpis">
-          <div class="val-kpi">
+          <div class="val-kpi val-kpi-fair">
             <div class="val-kpi-label" x-text="'Prix juste (objectif ' + fmt(valTarget) + ' %/an)'"></div>
-            <div class="val-kpi-value accent" x-text="fmt(valFairPrice()) + ' ' + (data.identity.currency || '')"></div>
+            <div class="val-kpi-value" x-text="fmt(valFairPrice()) + ' ' + (data.identity.currency || '')"></div>
           </div>
-          <div class="val-kpi">
+          <div class="val-kpi" :class="'val-kpi-' + polarity(valBeatsTarget())">
             <div class="val-kpi-label">Rendement estimé</div>
-            <div class="val-kpi-value" :class="polarity(valBeatsTarget())"
+            <div class="val-kpi-value"
                  x-text="valEstimatedReturn() == null ? '—' : fmt(valEstimatedReturn()) + '%/an'"></div>
           </div>
-          <div class="val-kpi">
+          <div class="val-kpi" :class="'val-kpi-' + polarity(valSafetyMargin() == null ? null : valSafetyMargin() >= 0)">
             <div class="val-kpi-label">Marge de sécurité</div>
-            <div class="val-kpi-value" :class="polarity(valSafetyMargin() == null ? null : valSafetyMargin() >= 0)"
+            <div class="val-kpi-value"
                  x-text="valSafetyMargin() == null ? '—' : fmt(valSafetyMargin()) + '%'"></div>
           </div>
         </div>
 
         <div class="val-layout">
-          <!-- Zone de données : toggle Graphique/Matrice en tête, sans emoji -->
-          <div class="val-view-head">
-            <div class="seg-control">
-              <button type="button" class="seg-btn" :class="{ on: valView === 'graph' }"
-                      @click="valView = 'graph'; $nextTick(() => drawValuationChart())">Graphique</button>
-              <button type="button" class="seg-btn" :class="{ on: valView === 'matrix' }"
-                      @click="valView = 'matrix'">Matrice</button>
+          <!-- Barre Paramètres compacte (Option A) -->
+          <aside class="card val-params">
+            <div class="val-bar">
+              <label class="val-cell">
+                <span>Données</span>
+                <select class="search-input" x-model="valMetric" @change="$nextTick(() => valOnBase())">
+                  <template x-for="m in valuationMetrics()" :key="m.key">
+                    <option :value="m.key" x-text="m.label"></option>
+                  </template>
+                </select>
+              </label>
+              <label class="val-cell">
+                <span>Période</span>
+                <select class="search-input" x-model.number="valPeriod" @change="$nextTick(() => valOnBase())">
+                  <template x-for="p in valPeriods()" :key="p">
+                    <option :value="p" x-text="p + ' ans'"></option>
+                  </template>
+                </select>
+              </label>
+              <label class="val-cell">
+                <span>Croissance %/an</span>
+                <input type="number" step="0.01" class="search-input" x-model.number="valGrowth"
+                       @input="$nextTick(() => valOnParam())" />
+              </label>
+              <label class="val-cell">
+                <span>Multiple final</span>
+                <input type="number" step="0.01" class="search-input" x-model.number="valMultiple"
+                       @input="$nextTick(() => valOnParam())" />
+              </label>
+              <label class="val-cell">
+                <span>Rendement cible %/an</span>
+                <input type="number" step="0.5" class="search-input" x-model.number="valTarget"
+                       @input="$nextTick(() => valOnParam())" />
+              </label>
+              <label class="val-cell val-cell-check">
+                <span>&nbsp;</span>
+                <span class="val-check-inline">
+                  <input type="checkbox" x-model="valIncludeDividends" @change="$nextTick(() => valOnParam())" />
+                  Dividendes
+                </span>
+              </label>
             </div>
-          </div>
+            <div class="val-bar-foot">
+              <div class="val-hints">
+                <span x-show="valForecast() != null">
+                  Prévisions : <b class="val-forecast" x-text="fmt(valForecast()) + '%'"></b>
+                </span>
+                <span x-show="valMedian() != null">
+                  <span x-text="'multiple médian ' + valPeriod + 'A : '"></span><b class="val-median" x-text="fmt(valMedian())"></b>
+                </span>
+                <span x-show="valMedianValue() != null">
+                  <span x-text="'Valeur médiane ' + valPeriod + 'A : '"></span><b class="val-median" x-text="fmt(valMedianValue()) + ' ' + (data.identity.currency || '')"></b>
+                </span>
+              </div>
+              <div class="val-bar-actions">
+                <button class="btn btn-icon" :disabled="valSaving || !canSaveValuation()"
+                        :title="canSaveValuation() ? 'Enregistrer le prix juste' : 'Prix juste non calculable — ajuste les paramètres'"
+                        aria-label="Enregistrer" @click="saveValuation()">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                    <path d="M17 21v-8H7v8M7 3v5h8"/>
+                  </svg>
+                </button>
+                <button class="btn ghost btn-icon" title="Télécharger (CSV)" aria-label="Télécharger"
+                        @click="downloadValuation()">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <path d="M7 10l5 5 5-5M12 15V3"/>
+                  </svg>
+                </button>
+                <button class="btn ghost btn-icon" :disabled="valSaving" title="Réinitialiser le prix juste enregistré"
+                        aria-label="Réinitialiser" @click="resetValuation()">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+                    <path d="M10 11v6M14 11v6"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <p class="val-error" x-show="valError" x-text="valError"></p>
+          </aside>
           <div class="val-main">
             <!-- Vue Graphique : carte « Prix et valorisation » à couches (#34).
                  Pastilles-interrupteurs HTML (pas de légende Plotly) ; un clic
@@ -639,96 +852,12 @@
             </div>
           </div>
 
-          <!-- Barre Paramètres compacte (Option A) -->
-          <aside class="card val-params">
-            <div class="val-bar">
-              <label class="val-cell">
-                <span>Données</span>
-                <select class="search-input" x-model="valMetric" @change="$nextTick(() => valOnBase())">
-                  <template x-for="m in valuationMetrics()" :key="m.key">
-                    <option :value="m.key" x-text="m.label"></option>
-                  </template>
-                </select>
-              </label>
-              <label class="val-cell">
-                <span>Période</span>
-                <select class="search-input" x-model.number="valPeriod" @change="$nextTick(() => valOnBase())">
-                  <template x-for="p in valPeriods()" :key="p">
-                    <option :value="p" x-text="p + ' ans'"></option>
-                  </template>
-                </select>
-              </label>
-              <label class="val-cell">
-                <span>Croissance %/an</span>
-                <input type="number" step="0.01" class="search-input" x-model.number="valGrowth"
-                       @input="$nextTick(() => valOnParam())" />
-              </label>
-              <label class="val-cell">
-                <span>Multiple final</span>
-                <input type="number" step="0.01" class="search-input" x-model.number="valMultiple"
-                       @input="$nextTick(() => valOnParam())" />
-              </label>
-              <label class="val-cell">
-                <span>Rendement cible %/an</span>
-                <input type="number" step="0.5" class="search-input" x-model.number="valTarget"
-                       @input="$nextTick(() => valOnParam())" />
-              </label>
-              <label class="val-cell val-cell-check">
-                <span>&nbsp;</span>
-                <span class="val-check-inline">
-                  <input type="checkbox" x-model="valIncludeDividends" @change="$nextTick(() => valOnParam())" />
-                  Dividendes
-                </span>
-              </label>
-            </div>
-            <div class="val-bar-foot">
-              <div class="val-hints">
-                <span x-show="valForecast() != null">
-                  Prévisions : <b class="val-forecast" x-text="fmt(valForecast()) + '%'"></b>
-                </span>
-                <span x-show="valMedian() != null">
-                  <span x-text="'multiple médian ' + valPeriod + 'A : '"></span><b class="val-median" x-text="fmt(valMedian())"></b>
-                </span>
-                <span x-show="valMedianValue() != null">
-                  <span x-text="'Valeur médiane ' + valPeriod + 'A : '"></span><b class="val-median" x-text="fmt(valMedianValue()) + ' ' + (data.identity.currency || '')"></b>
-                </span>
-              </div>
-              <div class="val-bar-actions">
-                <button class="btn btn-icon" :disabled="valSaving || !canSaveValuation()"
-                        :title="canSaveValuation() ? 'Enregistrer le prix juste' : 'Prix juste non calculable — ajuste les paramètres'"
-                        aria-label="Enregistrer" @click="saveValuation()">
-                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-                    <path d="M17 21v-8H7v8M7 3v5h8"/>
-                  </svg>
-                </button>
-                <button class="btn ghost btn-icon" title="Télécharger (CSV)" aria-label="Télécharger"
-                        @click="downloadValuation()">
-                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                    <path d="M7 10l5 5 5-5M12 15V3"/>
-                  </svg>
-                </button>
-                <button class="btn ghost btn-icon" :disabled="valSaving" title="Réinitialiser le prix juste enregistré"
-                        aria-label="Réinitialiser" @click="resetValuation()">
-                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
-                    <path d="M10 11v6M14 11v6"/>
-                  </svg>
-                </button>
-              </div>
-            </div>
-            <p class="val-error" x-show="valError" x-text="valError"></p>
-          </aside>
         </div>
       </div>
 
       <!-- Partie 2 : courbes continues (croissance par action + multiples) -->
       <template x-for="grp in (activeSection === 'valorisation' ? valuationGroups() : [])" :key="grp.title">
-        <div class="section">
+        <div class="section val-section">
           <h2 x-text="grp.title"></h2>
           <div class="charts-grid">
             <template x-for="c in grp.cards" :key="c.id">
@@ -760,21 +889,21 @@
       <!-- Partie 3 : table « monde de Markovitz » (#33, ex-onglet Momentum).
            Mesure le cours autour de la droite, recalculée côté client sur la
            fenêtre choisie ; les fenêtres viennent de /api/meta (MARKOWITZ). -->
-      <div class="section" x-show="activeSection === 'valorisation' && mkwAvailable()">
+      <div class="section val-section" x-show="activeSection === 'valorisation' && mkwAvailable()">
         <h2>Le monde de Markovitz</h2>
         <div class="charts-grid">
           <div class="card mini wide mkw-card">
             <div class="mkw-toolbar">
-              <div class="period-presets">
-                <button type="button" class="period-chip" :class="{ active: mkwWindow === null }"
+              <div class="seg-control mkw-presets" role="group" aria-label="Fenêtre de la table">
+                <button type="button" class="seg-btn period-chip" :class="{ on: mkwWindow === null }"
                         @click="mkwWindow = null"
                         title="Fenêtre de référence de la valorisation (20 ans, 30 pour les financières)">Réf.</button>
                 <template x-for="w in mkwWindows()" :key="w">
-                  <button type="button" class="period-chip" :class="{ active: mkwWindow === w }"
+                  <button type="button" class="seg-btn period-chip" :class="{ on: mkwWindow === w }"
                           @click="mkwWindow = w" x-text="w ? w + 'A' : 'MAX'"></button>
                 </template>
               </div>
-              <div class="mkw-series">
+              <div class="seg-control mkw-series" role="group" aria-label="Série de cours">
                 <label><input type="radio" name="mkw-series" value="raw" x-model="mkwSeries" /> brut</label>
                 <label :class="{ disabled: !mkwHasAdj() }"
                        :title="mkwHasAdj() ? '' : 'Série ajustée indisponible pour cet indice'">
@@ -851,13 +980,19 @@
 
       <div class="section" x-show="data.fundamentals && activeSection === 'finance'">
         <h2>Données complémentaires</h2>
-        <div class="card mini" style="padding:16px 20px">
+        <div class="card mini manual-card">
           <div class="manual-bar">
-            <div>
+            <div class="manual-info">
               <template x-if="data.fundamentals?.manual_years?.length">
-                <span class="chip manual-chip">
-                  <span x-text="data.fundamentals.manual_years.length + ' an(s) saisi(s) : ' + data.fundamentals.manual_years.join(', ')"></span>
-                </span>
+                <div class="manual-years">
+                  <p class="manual-summary">
+                    <span x-text="data.fundamentals.manual_years.length + (data.fundamentals.manual_years.length > 1 ? ' années saisies' : ' année saisie')"></span><span x-text="' (' + Math.min(...data.fundamentals.manual_years) + '–' + Math.max(...data.fundamentals.manual_years) + ')'"></span>
+                  </p>
+                  <details class="manual-years-details">
+                    <summary>Voir la liste complète des années</summary>
+                    <span class="manual-years-list" x-text="data.fundamentals.manual_years.length + ' an(s) saisi(s) : ' + data.fundamentals.manual_years.join(', ')"></span>
+                  </details>
+                </div>
               </template>
               <template x-if="!data.fundamentals?.manual_years?.length">
                 <span class="chip" style="color:var(--text-soft)">Aucune donnée manuelle</span>
@@ -865,8 +1000,8 @@
               <span class="manual-desc">Étends l'historique des comptes au-delà des ~4-5 ans de yfinance. Le CSV couvre toutes les métriques de la fiche : postes saisissables (éditables) et ratios calculés (recalculés automatiquement après import).</span>
             </div>
             <div class="manual-actions">
-              <a class="btn small" :href="'/api/manual/' + data.identity.ticker + '/template'" target="_blank">📥 Template CSV</a>
-              <button class="btn small ghost" @click="openImport()">📤 Importer CSV</button>
+              <a class="btn small ghost" :href="'/api/manual/' + data.identity.ticker + '/template'" target="_blank">Template CSV</a>
+              <button class="btn small" @click="openImport()">Importer CSV</button>
               <button class="btn small ghost" @click="openDrafts()" title="Imports proposés par l'IA (MCP) ou par collage, en attente de ta validation">
                 Imports à valider<span x-show="draftCount" x-text="' (' + draftCount + ')'"></span>
               </button>
@@ -911,31 +1046,36 @@
 
       <!-- Modale d'import CSV -->
       <div class="modal-overlay" x-show="showImportModal" @click.self="showImportModal = false">
-        <div class="modal">
-          <h3>Importer des données manuelles</h3>
+        <div class="modal modal-import">
+          <div class="idx-head">
+            <h3>Importer des données manuelles</h3>
+            <div class="idx-head-actions">
+              <button class="btn small ghost modal-close" @click="showImportModal = false" aria-label="Fermer">✕</button>
+            </div>
+          </div>
           <template x-if="!importPreview">
             <div>
-              <p style="font-size:13px;color:var(--text-soft);margin:8px 0 14px">
+              <p class="import-lead">
                 Sélectionne un fichier CSV <strong>ou colle son contenu</strong>. Le délimiteur (<code>,</code> <code>;</code> tabulation) et les nombres (virgule décimale, séparateurs de milliers, devise) sont détectés automatiquement — un export Excel FR ou un copier-coller de tableau passe tel quel. Le plus simple reste de partir du template.
               </p>
-              <input type="file" accept=".csv" @change="onFileSelect" style="margin-bottom:12px" />
+              <input class="import-file" type="file" accept=".csv" @change="onFileSelect" />
               <textarea class="import-paste" x-model="importPasteText" rows="5"
-                placeholder="…ou colle ici le contenu CSV (délimiteur détecté : ; , tabulation)" style="margin-bottom:12px"></textarea>
-              <div x-show="importError" class="import-error" x-text="importError" style="margin-bottom:12px"></div>
+                placeholder="…ou colle ici le contenu CSV (délimiteur détecté : ; , tabulation)"></textarea>
+              <div x-show="importError" class="import-error" x-text="importError"></div>
               <div class="modal-actions">
-                <button class="btn small ghost" @click="showImportModal = false">Annuler</button>
-                <button class="btn small" @click="onPastePreview()">Analyser le texte collé</button>
+                <button type="button" class="btn small ghost" @click="showImportModal = false">Annuler</button>
+                <button type="button" class="btn small" @click="onPastePreview()">Analyser le texte collé</button>
               </div>
             </div>
           </template>
           <template x-if="importPreview">
             <div>
-              <p style="font-size:13px;color:var(--text-soft);margin:8px 0 14px">
+              <p class="import-lead">
                 <span x-text="importPreview.years.length + ' année(s) · ' + importPreview.entries.length + ' valeur(s)'"></span>
                 <span class="chip warn" x-show="importPreview.overrideCount" x-text="importPreview.overrideCount + ' écrasement(s)'"></span>
                 <span class="chip warn" x-show="importPreview.rejected.length" x-text="importPreview.rejected.length + ' rejet(s)'"></span>
               </p>
-              <p style="font-size:12px;color:var(--text-soft);margin:-6px 0 10px"
+              <p class="import-note"
                  x-show="importPreview.unknownColumns.length || importPreview.derivedColumns.length">
                 <span x-show="importPreview.derivedColumns.length"
                   x-text="'Ratios calculés ignorés : ' + importPreview.derivedColumns.join(', ')"></span>
@@ -951,14 +1091,14 @@
                         <td x-text="row.year"></td>
                         <td x-text="row.metric"></td>
                         <td x-text="fmt(row.value)"></td>
-                        <td><span x-text="row.override ? 'écrasement' : 'ajout'" style="font-size:11px;color:var(--text-soft)"></span></td>
+                        <td><span class="import-action" x-text="row.override ? 'écrasement' : 'ajout'"></span></td>
                       </tr>
                     </template>
                   </tbody>
                 </table>
               </div>
-              <div class="import-table-wrap" x-show="importPreview.rejected.length" style="margin-top:10px">
-                <p style="font-size:12px;color:var(--text-soft);margin:0 0 6px">
+              <div class="import-table-wrap import-table-wrap-rejected" x-show="importPreview.rejected.length">
+                <p class="import-note">
                   Valeurs écartées (elles ne seront PAS importées)<span
                     x-show="importPreview.rejectedTotal > importPreview.rejected.length"
                     x-text="' — ' + importPreview.rejected.length + ' sur ' + importPreview.rejectedTotal + ' affichées'"></span> :
@@ -978,8 +1118,8 @@
                 </table>
               </div>
               <div class="modal-actions">
-                <button class="btn small ghost" @click="cancelImport()">Annuler</button>
-                <button class="btn small" @click="confirmImport()" :disabled="importing || !importPreview.entries.length">Confirmer l'import</button>
+                <button type="button" class="btn small ghost" @click="cancelImport()">Annuler</button>
+                <button type="button" class="btn small" @click="confirmImport()" :disabled="importing || !importPreview.entries.length">Confirmer l'import</button>
               </div>
             </div>
           </template>
@@ -992,13 +1132,9 @@
            document : rien de ce qui est affiché ici n'est persisté en plus du
            texte (CA-TOC11). -->
       <div class="section" id="these-section" x-show="activeSection === 'these'">
-        <h2>Profil société</h2>
-        <div class="card mini profile-card">
-          <!-- Grille UNIQUE fluide (#21.4) : faits et agenda s'enchaînent dans la
-               même grille `auto-fit`. L'ancienne disposition en deux colonnes
-               fixes (`1.1fr 1fr`) réservait la moitié de la largeur à l'agenda,
-               qui ne porte souvent QU'UNE échéance : les 4/5 de la colonne
-               restaient vides. Le libellé de chaque ligne se décrit lui-même. -->
+        <div class="card profile-card">
+          <h2 class="profile-card-title">Profil société</h2>
+          <!-- Grille de définition : libellé 12 px au-dessus, valeur 14 px. -->
           <div class="profile-grid">
             <template x-if="!profileFacts().length && !profileAgenda().length">
               <p class="idx-hint">Aucune information société disponible pour ce titre.</p>
@@ -1030,6 +1166,7 @@
           <template x-if="data.profile?.summary">
             <div class="profile-summary">
               <button type="button" class="profile-toggle"
+                      :aria-expanded="showInfo['profile-summary'] ? 'true' : 'false'"
                       @click="showInfo['profile-summary'] = !showInfo['profile-summary']">
                 <span x-text="showInfo['profile-summary'] ? '▾' : '▸'"></span>
                 <span>Description de l'activité</span>
@@ -1045,7 +1182,7 @@
              bande de données manuelles — au lieu de flotter sur le fond de page. -->
         <div class="card thesis-card" id="thesis-card">
           <div class="thesis-card-head">
-            <span class="thesis-card-title">Thèse</span>
+            <h2 class="thesis-card-title">Thèse</h2>
             <span class="spacer"></span>
             <!-- Statut d'auto-save : jamais silencieux en cas d'échec. -->
             <span class="save-status" :class="thesisStatus" x-show="thesisStatus !== 'idle'">
@@ -1098,20 +1235,32 @@
         <!-- Un SEUL point d'écoute pour les clics du document (cases à cocher
              et ancres internes) : le déléguer aussi sur un ancêtre provoquerait
              un double traitement du même clic (bascule annulée). -->
-        <div class="thesis-body" :class="{ editing: thesisEditing, 'drag-over': thesisDragOver }"
+        <div class="thesis-body"
+             :class="{ editing: thesisEditing, 'drag-over': thesisDragOver, 'is-empty': thesisLoaded && !thesisHasContent() && !thesisEditing }"
              @dragover.prevent="thesisDragOver = true"
              @dragleave.prevent="thesisDragOver = false"
              @drop.prevent="thesisDrop($event)">
           <p class="thesis-loading" x-show="thesisLoading">Chargement de la thèse…</p>
 
-          <!-- ÉTAT VIDE : les trois chemins réels (prompt / écrire / importer),
-               plus le chemin MCP mis en avant — c'est le différenciateur. -->
+          <!-- ÉTAT VIDE (registre vitrine) : icône, titre serif, phrase, action
+               primaire « Écrire », puis les chemins secondaires (prompt, structure,
+               import) et le rappel MCP. -->
           <div class="thesis-empty" x-show="thesisLoaded && !thesisHasContent() && !thesisEditing">
-            <h3>Aucune thèse pour <span x-text="data.identity.name || data.identity.ticker"></span></h3>
-            <p>Une thèse relie les chiffres à ton raisonnement : ce que tu crois, pourquoi, et ce qui l'invaliderait.</p>
+            <div class="thesis-empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"/>
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+              </svg>
+            </div>
+            <h3>Écris ta thèse</h3>
+            <p class="thesis-empty-lead">
+              Pour <b x-text="data.identity.name || data.identity.ticker"></b>, relie les chiffres à
+              ton raisonnement : ce que tu crois, pourquoi, et ce qui l'invaliderait.
+            </p>
             <div class="thesis-empty-actions">
-              <button class="btn small" @click="copyThesisPrompt()">Copier le prompt</button>
-              <button class="btn small ghost" @click="startThesisEdit()">Écrire</button>
+              <button class="btn small" @click="startThesisEdit()">Écrire</button>
+              <button class="btn small ghost" @click="copyThesisPrompt()">Copier le prompt</button>
               <button class="btn small ghost" @click="insertSkeleton(); startThesisEdit()">Insérer une structure</button>
               <label class="btn small ghost thesis-file">
                 Importer un .md
@@ -1276,6 +1425,8 @@
                   <input type="checkbox" :checked="cp.done" :id="'cp-' + cp.id"
                          :disabled="cpBusy" @change="cpToggle(cp, $event.target.checked)" />
                   <label :for="'cp-' + cp.id" x-text="cp.label"></label>
+                  <span class="suivi-cp-pill" :class="{ done: cp.done }"
+                        x-text="cp.done ? 'Validé' : 'À faire'"></span>
                   <button type="button" class="suivi-cp-remove" title="Supprimer ce point"
                           :disabled="cpBusy" @click="cpRemove(cp)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -1308,7 +1459,7 @@
             <span class="earnings-count" x-show="earnLoaded && !earnReports.length && !earnError">
               Aucune fiche pour l'instant.</span>
             <span class="spacer"></span>
-            <button type="button" class="btn small" @click="earnCopyPrompt()"
+            <button type="button" class="btn" @click="earnCopyPrompt()"
                     :disabled="earnLoading">
               <span x-show="!earnCopied">Copier la consigne</span>
               <span x-show="earnCopied" aria-live="polite">Consigne copiée</span>
@@ -1379,7 +1530,7 @@
               <input class="search-input" type="text" x-model="earnSources.lei"
                      placeholder="20 caractères" maxlength="20" aria-label="LEI" />
             </label>
-            <button type="submit" class="btn small ghost earnings-save" :disabled="earnSavingSources">
+            <button type="submit" class="btn ghost earnings-save" :disabled="earnSavingSources">
               <span x-show="!earnSavingSources">Enregistrer</span>
               <span x-show="earnSavingSources">Enregistrement…</span>
             </button>
@@ -1402,22 +1553,22 @@
                   title="Recalculer les stats de tous les indices">Tout rafraîchir</button>
         </div>
       </div>
-      <p class="idx-hint">Crée tes propres indices (paniers d'actions equal-weight, dividendes réinvestis) et analyse-les comme un ETF : droite de régression, rendement, écart-type, position σ.</p>
+      <p class="idx-hint idx-lead">Crée tes propres indices (paniers d'actions equal-weight, dividendes réinvestis) et analyse-les comme un ETF : droite de régression, rendement, écart-type, position σ.</p>
       <p class="idx-hint" x-show="summariesLoading" style="color:var(--accent)">Calcul des indicateurs en cours…</p>
       <p class="idx-hint" x-show="summaryError" style="color:var(--bad)" x-text="summaryError"></p>
 
       <!-- Liste des catégories : stats « coup d'œil » par indice -->
       <div class="idx-list" x-show="indicesData.length">
         <template x-for="cat in indicesData" :key="cat.id">
-          <div class="idx-cat">
+          <div class="idx-cat idx-cat-card">
             <div class="idx-cat-head">
-              <b x-text="cat.name"></b>
+              <h2 class="idx-cat-name" x-text="cat.name"></h2>
               <span class="idx-cat-count" x-text="cat.indices.length + ' indice(s)'"></span>
-              <button class="btn small ghost" @click="refreshIndicesSummary(cat.id)" :disabled="summariesLoading"
+              <button type="button" class="btn small ghost" @click="refreshIndicesSummary(cat.id)" :disabled="summariesLoading"
                       title="Recalculer les stats de cette catégorie">↻</button>
-              <button class="btn small ghost" @click="deleteCategory(cat)">Supprimer</button>
+              <button type="button" class="btn small ghost" @click="deleteCategory(cat)">Supprimer</button>
             </div>
-            <table class="cell-table">
+            <table class="cell-table idx-table">
               <thead>
                 <tr>
                   <th>Indice</th>
@@ -1430,41 +1581,54 @@
               <tbody>
                 <template x-for="ix in cat.indices" :key="ix.id">
                   <tr>
-                    <td>
+                    <td class="idx-cell-name">
                       <span class="idx-name" @click="openIndex(ix)" x-text="ix.name"></span>
                       <span class="idx-tickers" x-text="ix.tickers.join(', ')"></span>
                       <span class="chip warn idx-err" x-show="sumError(ix)" :title="sumError(ix)" x-text="'⚠'"></span>
                     </td>
-                    <td>
+                    <td class="idx-cell-stat">
                       <template x-if="statSv(ix, 'distance_sigma')">
-                        <div class="cell">
-                          <span class="cell-val" x-text="statDisplay(ix, 'distance_sigma')"></span>
-                          <span class="cell-label" :class="'cell-label ' + polarity(statSv(ix, 'distance_sigma').good)"
-                                x-text="statSv(ix, 'distance_sigma').label || ''"></span>
+                        <div class="idx-stat-stack">
+                          <span class="idx-stat-pill"
+                                :class="polarity(statSv(ix, 'distance_sigma').good)"
+                                x-text="statDisplay(ix, 'distance_sigma')"></span>
+                          <span class="idx-stat-label" x-text="statSv(ix, 'distance_sigma').label || ''"></span>
                         </div>
                       </template>
                       <span class="cell-val muted" x-show="!statSv(ix, 'distance_sigma')" x-text="sumError(ix) ? '—' : '…'"></span>
                     </td>
-                    <td>
+                    <td class="idx-cell-stat">
                       <template x-if="statSv(ix, 'pente')">
-                        <div class="cell">
-                          <span class="cell-val" x-text="statDisplay(ix, 'pente')"></span>
-                          <span class="cell-label" :class="'cell-label ' + polarity(statSv(ix, 'pente').good)"
+                        <div class="idx-stat-stack">
+                          <span class="idx-stat-value" x-text="statDisplay(ix, 'pente')"></span>
+                          <span class="idx-stat-label"
+                                :class="'idx-stat-label ' + polarity(statSv(ix, 'pente').good)"
                                 x-text="statSv(ix, 'pente').label || ''"></span>
                         </div>
                       </template>
                       <span class="cell-val muted" x-show="!statSv(ix, 'pente')" x-text="sumError(ix) ? '—' : '…'"></span>
                     </td>
-                    <td>
+                    <td class="idx-cell-stat">
                       <template x-if="statSv(ix, 'trend')">
-                        <span class="cell-label" :class="'cell-label ' + polarity(statSv(ix, 'trend').good)"
+                        <span class="idx-trend-pill"
+                              :class="polarity(statSv(ix, 'trend').good)"
                               x-text="statSv(ix, 'trend').label || '—'"></span>
                       </template>
                       <span class="cell-val muted" x-show="!statSv(ix, 'trend')" x-text="sumError(ix) ? '—' : '…'"></span>
                     </td>
                     <td class="idx-actions">
-                      <button class="btn small ghost" @click="startEdit(ix, cat)" title="Modifier">✎</button>
-                      <button class="btn small ghost" @click="deleteIndex(ix)" title="Supprimer">🗑</button>
+                      <button type="button" class="idx-icon-btn" @click="startEdit(ix, cat)" title="Modifier" aria-label="Modifier">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>
+                        </svg>
+                      </button>
+                      <button type="button" class="idx-icon-btn idx-icon-danger" @click="deleteIndex(ix)" title="Supprimer" aria-label="Supprimer">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/>
+                        </svg>
+                      </button>
                     </td>
                   </tr>
                 </template>
@@ -1476,7 +1640,8 @@
       <div class="idx-hint" x-show="!indicesData.length">Aucun indice pour l'instant. Crée ta première catégorie et ton premier indice ci-dessous.</div>
 
       <!-- Formulaire de création / édition -->
-      <div class="idx-form">
+      <div class="idx-form idx-form-card">
+        <h2 class="idx-form-title" x-text="edt.id ? 'Modifier l’indice' : 'Créer un indice'"></h2>
         <div class="idx-form-row">
           <label>Nom de l'indice</label>
           <input class="search-input" type="text" x-model="edt.name" placeholder="Ex. CAC Tech" />
@@ -1535,6 +1700,31 @@
           <button class="btn small" @click="searchScreener()" :disabled="screenerLoading"
                   title="Lancer le scan avec les filtres">Rechercher</button>
         </div>
+      </div>
+
+      <!-- Accueil du screener (aucun scan lancé) : méthode + presets cliquables. -->
+      <div class="screen-home" x-show="!screenerRows.length && !screenerLoading && !screenerSearched">
+        <span class="screen-step">Screener</span>
+        <h2 class="screen-home-title">La droite d'Obole, appliquée à l'univers français</h2>
+        <p class="screen-home-lead">
+          Obole régresse <code>ln(cours)</code> sur le temps pour situer chaque action
+          sous sa tendance de long terme. Le screener croise cette <b>décote</b> avec la
+          <b>tendance</b>, la <b>rentabilité</b> et la <b>valorisation</b>.
+        </p>
+        <div class="screen-presets">
+          <template x-for="p in screenerPresets()" :key="p.id">
+            <button class="screen-preset" @click="applyScreenerPreset(p)">
+              <b x-text="p.label"></b>
+              <small x-text="p.desc"></small>
+            </button>
+          </template>
+        </div>
+        <button class="btn screen-home-cta" @click="searchScreener()" :disabled="screenerLoading">
+          Scanner l'univers FR
+        </button>
+        <p class="idx-hint screen-home-fallback" x-show="!screenerPresets().length">
+          Règle tes filtres puis « Rechercher » pour scanner l'univers.
+        </p>
       </div>
 
       <!-- Récapitulatif des filtres actifs (visible quand le panneau est replié). -->
@@ -1666,11 +1856,13 @@
             <template x-for="r in screenerRows" :key="r.ticker">
               <tr @click="selectRow(r.ticker)" :class="{ 'row-error': r.error }">
                 <td class="cell-val screen-col-anchor">
-                  <span class="screen-ticker" x-text="r.ticker"></span>
                   <span class="screen-name" x-text="r.name || '—'"></span>
+                  <span class="screen-ticker" x-text="r.ticker"></span>
                 </td>
                 <td class="cell-val" x-text="_cellDisplay(r, 'market_cap')"></td>
-                <td class="cell-val" :class="_cellPolarity(r, 'z')" x-text="_cellDisplay(r, 'z')"></td>
+                <td class="cell-val cell-sigma">
+                  <span class="sigma-pill" :class="_cellPolarity(r, 'z')" x-text="_cellDisplay(r, 'z')"></span>
+                </td>
                 <td class="cell-val" :class="_cellPolarity(r, 'pente_pct')" x-text="_cellDisplay(r, 'pente_pct')"></td>
                 <td class="cell-val" :class="_cellPolarity(r, 'ecart_type_pct')" x-text="_cellDisplay(r, 'ecart_type_pct')"></td>
                 <td class="cell-val" :class="_cellPolarity(r, 'pot_5y_pct')" x-text="_cellDisplay(r, 'pot_5y_pct')"></td>
@@ -1694,30 +1886,7 @@
         <p class="idx-hint screen-table-foot" x-text="screenerRows.length + ' valeur(s) sur ' + (screenerSource ? 'source ' + screenerSource : '')"></p>
       </div>
 
-      <!-- Accueil du screener (aucun scan lancé) : méthode + presets cliquables. -->
-      <div class="screen-home" x-show="!screenerRows.length && !screenerLoading && !screenerSearched">
-        <h4>La droite d'Obole, appliquée à l'univers français</h4>
-        <p class="screen-home-lead">
-          Obole régresse <code>ln(cours)</code> sur le temps pour situer chaque action
-          sous sa tendance de long terme. Le screener croise cette <b>décote</b> avec la
-          <b>tendance</b>, la <b>rentabilité</b> et la <b>valorisation</b>.
-        </p>
-        <div class="screen-presets">
-          <template x-for="p in screenerPresets()" :key="p.id">
-            <button class="screen-preset" @click="applyScreenerPreset(p)">
-              <b x-text="p.label"></b>
-              <small x-text="p.desc"></small>
-            </button>
-          </template>
-        </div>
-        <button class="btn screen-home-cta" @click="searchScreener()" :disabled="screenerLoading">
-          Scanner l'univers FR
-        </button>
-        <p class="idx-hint" x-show="!screenerPresets().length" style="color:var(--text-soft)">
-          Règle tes filtres puis « Rechercher » pour scanner l'univers.
-        </p>
-      </div>
-      <div class="idx-hint" x-show="!screenerRows.length && !screenerLoading && screenerSearched">
+      <div class="idx-hint screen-home-fallback" x-show="!screenerRows.length && !screenerLoading && screenerSearched">
         Aucun résultat pour ces critères.
       </div>
   </section>
@@ -1727,8 +1896,8 @@
         <h3>Paramètres</h3>
       </div>
 
-      <section class="idx-cat" x-show="hasGroup('technique')">
-        <div class="idx-cat-head"><b>Mesure technique</b></div>
+      <section class="idx-cat settings-card" x-show="hasGroup('technique')">
+        <h2 class="settings-card-title">Mesure technique</h2>
         <p class="idx-hint">Moyennes mobiles utilisées dans les graphiques et pour la tendance boursière (Haussière si MM courte &gt; MM longue).</p>
         <!-- Généré dynamiquement depuis settingDefs (extensible : ajouter un
              réglage dans config.SETTING_DEFS suffit, plus de HTML à éditer). -->
@@ -1745,8 +1914,8 @@
       <!-- Conviction (#27) : les deux seuils de l'indice 0-100. Les défauts et
            les bornes viennent de config.SETTING_DEFS via /api/settings : aucun
            seuil littéral ici. -->
-      <section class="idx-cat" x-show="hasGroup('conviction')" style="margin-top: 12px">
-        <div class="idx-cat-head"><b>Conviction</b></div>
+      <section class="idx-cat settings-card" x-show="hasGroup('conviction')">
+        <h2 class="settings-card-title">Conviction</h2>
         <p class="idx-hint">
           Seuils de l'indice de conviction (0-100, 50 = neutre) lus à l'ouverture du jeu.
           57/43 sont les milieux des ancres 1600/1500/1400 ; le Tier 1 doit rester
@@ -1768,16 +1937,16 @@
       <div class="settings-actions">
         <p class="idx-hint" x-show="settingsError" style="color:var(--bad)" x-text="settingsError"></p>
         <div class="idx-head-actions">
-          <button class="btn small" @click="saveSettings()" :disabled="settingsSaving">
+          <button type="button" class="btn" @click="saveSettings()" :disabled="settingsSaving">
             <span x-text="settingsSaving ? 'Enregistrement…' : 'Enregistrer'"></span>
           </button>
-          <button class="btn small ghost" @click="resetSettings()">Rétablir les défauts</button>
+          <button type="button" class="btn ghost" @click="resetSettings()">Rétablir les défauts</button>
         </div>
       </div>
 
       <!-- Données : sauvegarde / restauration + purge du cache technique -->
-      <section class="idx-cat" style="margin-top: 12px">
-        <div class="idx-cat-head"><b>Données</b></div>
+      <section class="idx-cat settings-card">
+        <h2 class="settings-card-title">Données</h2>
         <p class="idx-hint">
           Sauvegarde dans un fichier JSON lisible vos données saisies : comptes manuels,
           catégories et indices personnalisés, événements, thèses, points de contrôle et réglages.
@@ -1785,12 +1954,12 @@
           ne sont pas concernés, mais les comptes et paniers recalculés à partir d'elles le sont
           (ils seront rechargés au prochain affichage).
         </p>
-        <p class="idx-hint">
+        <p class="idx-hint settings-warn">
           <b>Images des thèses non incluses</b> : elles vivent dans <code>thesis_assets/</code>,
           à copier séparément en même temps que <code>cache.sqlite</code> (une archive restaurée
           laisserait leurs liens morts).
         </p>
-        <div class="idx-head-actions">
+        <div class="idx-head-actions settings-data-actions">
           <button class="btn small" @click="downloadBackup()" :disabled="backupBusy">
             <span x-text="backupBusy ? 'En cours…' : 'Sauvegarder'"></span>
           </button>
@@ -1826,17 +1995,19 @@
       </div>
 
       <nav class="wl-tiers" aria-label="Tiers de la watchlist">
-        <button type="button" class="wl-tier-btn" :class="{ active: watchTierFilter === null }"
-                @click="setWatchTierFilter(null)">
-          Tous <span class="wl-count" x-text="watchCounts().all"></span>
-        </button>
-        <template x-for="t in watchTierList()" :key="t.id">
-          <button type="button" class="wl-tier-btn" :class="{ active: watchTierFilter === t.id }"
-                  @click="setWatchTierFilter(t.id)" :title="t.hint">
-            <span x-text="t.label"></span>
-            <span class="wl-count" x-text="watchCounts()[t.id] || 0"></span>
+        <div class="wl-tier-seg" role="group" aria-label="Filtrer par tier">
+          <button type="button" class="wl-tier-btn" :class="{ active: watchTierFilter === null }"
+                  @click="setWatchTierFilter(null)">
+            Tous <span class="wl-count" x-text="watchCounts().all"></span>
           </button>
-        </template>
+          <template x-for="t in watchTierList()" :key="t.id">
+            <button type="button" class="wl-tier-btn" :class="{ active: watchTierFilter === t.id }"
+                    @click="setWatchTierFilter(t.id)" :title="t.hint">
+              <span x-text="t.label"></span>
+              <span class="wl-count" x-text="watchCounts()[t.id] || 0"></span>
+            </button>
+          </template>
+        </div>
         <div class="wl-coverage">
           <span x-text="'Prix justes enregistrés : ' + watchCoverage().defined + '/' + watchCoverage().total"></span>
           <label class="wl-hide-fallback">
@@ -1937,7 +2108,7 @@
         <template x-for="g in watchTierGroups()" :key="g.id">
           <section class="wl-tier-col" :aria-labelledby="'wl-tier-' + g.id">
             <header class="wl-tier-head">
-              <div>
+              <div class="wl-tier-heading">
                 <h4 class="wl-tier-name" :id="'wl-tier-' + g.id" x-text="g.label"></h4>
                 <div class="wl-tier-hint"
                      x-text="g.rows.length === 1 ? '1 valeur' : g.rows.length + ' valeurs'"></div>
@@ -1957,12 +2128,6 @@
             <template x-for="r in g.rows" :key="r.ticker">
               <article class="wl-card" :class="{ 'row-error': r.error }">
                 <div class="wl-card-head">
-                  <svg viewBox="0 0 100 58" class="wl-dial wl-dial-mini"
-                       aria-hidden="true" focusable="false">
-                    <path class="wl-dial-track" :d="watchDialTrack()"></path>
-                    <path class="wl-dial-value" :class="watchDialTone(r.safety_margin_pct)"
-                          :d="watchDialPath(r.safety_margin_pct)"></path>
-                  </svg>
                   <span class="wl-card-title">
                     <span class="screen-ticker" x-text="r.ticker"></span>
                     <span class="screen-name" x-text="r.name || '—'" :title="r.name || ''"></span>
@@ -2072,20 +2237,22 @@
         <template x-for="group in calendarGroups()" :key="group.date">
           <section class="cal-day" :class="{ 'cal-day-past': group.past }">
             <h4 class="cal-day-title">
-              <span x-text="calendarDateLabel(group.date)"></span>
+              <span class="cal-day-date" x-text="calendarDateLabel(group.date)"></span>
               <span class="cal-past-mark" x-show="group.past">passé</span>
             </h4>
             <ul class="cal-events">
               <template x-for="ev in group.events" :key="ev.ticker + '/' + ev.kind + '/' + ev.date">
                 <li>
-                  <button type="button" class="cal-event" :class="'cal-kind-' + ev.kind"
+                  <button type="button" class="cal-event"
                           @click="openCalendarEvent(ev)" :title="calendarEventTitle(ev)">
-                    <span class="cal-kind" x-text="calendarKindLabel(ev.kind)"></span>
-                    <span class="cal-ticker" x-text="ev.ticker"></span>
-                    <span class="cal-name" x-text="ev.name || ''"></span>
+                    <span class="cal-kind" :class="'cal-kind-' + ev.kind" x-text="calendarKindLabel(ev.kind)"></span>
+                    <span class="cal-main">
+                      <span class="cal-ticker" x-text="ev.ticker"></span>
+                      <span class="cal-name" x-text="ev.name || ''"></span>
+                      <span class="cal-lists" x-text="calendarListsLabel(ev)"></span>
+                    </span>
                     <span class="cal-amount" x-show="ev.amount_per_share != null"
                           x-text="calendarAmountLabel(ev)"></span>
-                    <span class="cal-lists" x-text="calendarListsLabel(ev)"></span>
                   </button>
                 </li>
               </template>
@@ -2200,7 +2367,7 @@
         <div class="pf-context-group" x-show="portfolioControls().period">
           <span class="pf-context-label">Période</span>
           <div class="pf-context-row">
-            <span class="period-presets pf-presets">
+            <span class="period-presets pf-presets pf-seg-ctl" role="group" aria-label="Horizon">
               <template x-for="p in pfPeriods" :key="p">
                 <button type="button" class="period-chip"
                         :class="{ active: pfPeriod === p }"
@@ -2394,7 +2561,7 @@
           <div class="idx-cat pf-feature">
             <div class="idx-cat-head"><b>Positions</b></div>
             <div class="screen-table-wrap" x-show="portfolioPositions.length">
-              <table class="cell-table">
+              <table class="cell-table pf-positions-table">
                 <thead>
                   <tr>
                     <th>Ticker</th>
@@ -2409,10 +2576,14 @@
                   <template x-for="p in portfolioPositions" :key="p.ticker">
                     <tr>
                       <td class="cell-val" x-text="p.ticker"></td>
-                      <td class="cell-val" x-text="portfolioQty(p.quantity)"></td>
-                      <td class="cell-val" x-text="portfolioMoney(p.pru)"></td>
-                      <td class="cell-val" x-text="portfolioMoney(p.cost_basis)"></td>
-                      <td class="cell-val" x-text="portfolioMoney(p.realized)"></td>
+                      <td class="cell-val pf-num" x-text="portfolioQty(p.quantity)"></td>
+                      <td class="cell-val pf-num" x-text="portfolioMoney(p.pru)"></td>
+                      <td class="cell-val pf-num" x-text="portfolioMoney(p.cost_basis)"></td>
+                      <td class="cell-val pf-num">
+                        <span class="pf-pastille"
+                              :class="p.realized > 0 ? 'good' : p.realized < 0 ? 'bad' : 'neutral'"
+                              x-text="portfolioMoney(p.realized)"></span>
+                      </td>
                       <td class="cell-val pf-tag-cell">
                         <!-- Édition en ligne : un clic ouvre le champ, Entrée valide. -->
                         <template x-if="pfTagEditing === p.ticker">
@@ -2452,7 +2623,7 @@
           <div class="idx-cat">
             <div class="idx-cat-head"><b>Transactions</b></div>
             <div class="screen-table-wrap" x-show="portfolioTransactions.length">
-              <table class="cell-table">
+              <table class="cell-table pf-tx-table">
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -2497,7 +2668,7 @@
           <div class="idx-cat">
             <div class="idx-cat-head"><b>Dividendes</b></div>
             <div class="screen-table-wrap" x-show="portfolioDividends.length">
-              <table class="cell-table">
+              <table class="cell-table pf-div-table">
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -2536,29 +2707,31 @@
           <p class="idx-hint" x-show="pfSummaryError" style="color:var(--bad)" x-text="pfSummaryError"></p>
           <p class="idx-hint" x-show="pfSummaryLoading" style="color:var(--accent)">Calcul de la performance…</p>
 
-          <!-- 3 cartes KPI : Valeur totale · Total Return · Dividendes -->
+          <!-- Chiffre-héro + deux blocs pleins : Valeur totale (non pleine) ·
+               Total Return · Dividendes (3 surfaces de valeurs maximum). -->
           <div class="pf-kpis">
-            <div class="card kpi">
+            <div class="card kpi pf-hero-kpi">
               <div class="k-title">Valeur totale</div>
-              <div class="k-value" x-text="pfKpis().total_value.value"></div>
-              <div class="pf-kpi-sub" x-text="pfKpis().total_value.sub"></div>
-              <span class="k-label" :class="polarity(pfKpis().total_value.good)"
+              <div class="k-value pf-hero-value" x-text="pfKpis().total_value.value"></div>
+              <div class="pf-hero-sub" x-text="pfKpis().total_value.sub"></div>
+              <span class="pf-hero-badge k-label" :class="polarity(pfKpis().total_value.good)"
                     x-show="pfKpis().total_value.label"
                     x-text="pfKpis().total_value.label + ' ' + pfKpis().total_value.sub2"></span>
             </div>
-            <div class="card kpi">
+            <div class="card kpi block-fill pf-block-fill pf-block-tr"
+                 :class="polarity(pfKpis().total_return.good)">
               <div class="k-title">Total Return</div>
-              <div class="k-value" x-text="pfKpis().total_return.value"></div>
+              <div class="k-value pf-block-value" x-text="pfKpis().total_return.value"></div>
               <div class="pf-kpi-sub" x-text="pfKpis().total_return.sub"></div>
-              <span class="k-label" :class="polarity(pfKpis().total_return.good)"
+              <span class="k-label pf-block-note" :class="polarity(pfKpis().total_return.good)"
                     x-show="pfKpis().total_return.label"
                     x-text="pfKpis().total_return.label + ' ' + pfKpis().total_return.sub2"></span>
             </div>
-            <div class="card kpi">
+            <div class="card kpi block-fill pf-block-fill pf-block-div">
               <div class="k-title">Dividendes</div>
-              <div class="k-value" x-text="pfKpis().dividends.value"></div>
+              <div class="k-value pf-block-value" x-text="pfKpis().dividends.value"></div>
               <div class="pf-kpi-sub" x-text="pfKpis().dividends.sub"></div>
-              <span class="k-label" :class="polarity(pfKpis().dividends.good)"
+              <span class="k-label pf-block-note" :class="polarity(pfKpis().dividends.good)"
                     x-show="pfKpis().dividends.label"
                     x-text="pfKpis().dividends.label + ' ' + pfKpis().dividends.sub2"></span>
             </div>
@@ -3196,16 +3369,26 @@
       <div class="idx-head">
         <h3 x-text="detailCard ? detailCard.title : ''"></h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closeChartDetail()" aria-label="Fermer">✕</button>
+          <button class="btn small ghost modal-close" @click="closeChartDetail()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <div class="detail-toolbar">
         <div class="period-presets">
-          <button type="button" class="period-chip" @click="detailPreset('ytd')">YTD</button>
-          <button type="button" class="period-chip" @click="detailPreset(1)">1A</button>
-          <button type="button" class="period-chip" @click="detailPreset(5)">5A</button>
-          <button type="button" class="period-chip" @click="detailPreset(10)">10A</button>
-          <button type="button" class="period-chip" @click="detailPreset('max')">MAX</button>
+          <button type="button" class="period-chip" :class="{ active: detailPresetActive('ytd') }"
+                  :aria-pressed="detailPresetActive('ytd') ? 'true' : 'false'"
+                  @click="detailPreset('ytd')">YTD</button>
+          <button type="button" class="period-chip" :class="{ active: detailPresetActive(1) }"
+                  :aria-pressed="detailPresetActive(1) ? 'true' : 'false'"
+                  @click="detailPreset(1)">1A</button>
+          <button type="button" class="period-chip" :class="{ active: detailPresetActive(5) }"
+                  :aria-pressed="detailPresetActive(5) ? 'true' : 'false'"
+                  @click="detailPreset(5)">5A</button>
+          <button type="button" class="period-chip" :class="{ active: detailPresetActive(10) }"
+                  :aria-pressed="detailPresetActive(10) ? 'true' : 'false'"
+                  @click="detailPreset(10)">10A</button>
+          <button type="button" class="period-chip" :class="{ active: detailPresetActive('max') }"
+                  :aria-pressed="detailPresetActive('max') ? 'true' : 'false'"
+                  @click="detailPreset('max')">MAX</button>
         </div>
         <div class="detail-toolbar-right">
           <span class="detail-range" x-text="detailRangeLabel()"></span>
@@ -3245,7 +3428,7 @@
       <div class="idx-head">
         <h3>Export CSV</h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closeExport()">✕</button>
+          <button class="btn small ghost modal-close" @click="closeExport()" aria-label="Fermer">✕</button>
         </div>
       </div>
 
@@ -3303,17 +3486,17 @@
   </div>
   <!-- Modale Événements : annotations datées du graphe (ajout / édition / suppression) -->
   <div class="modal-overlay" x-show="eventsOpen" @click.self="closeEvents()">
-    <div class="modal">
+    <div class="modal modal-events">
       <div class="idx-head">
         <h3>Événements</h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closeEvents()">✕</button>
+          <button type="button" class="btn small ghost modal-close" @click="closeEvents()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <p class="idx-hint">Annote des dates importantes : elles apparaissent comme des repères verticaux sur le graphe (dans la période affichée uniquement).</p>
 
       <!-- Formulaire : ajout (id null) ou édition (id renseigné) -->
-      <div class="idx-form">
+      <div class="idx-form event-form">
         <div class="event-form-row">
           <div class="event-form-field">
             <label>Date</label>
@@ -3332,8 +3515,8 @@
         </div>
         <p class="idx-hint" x-show="eventError" style="color:var(--bad)" x-text="eventError"></p>
         <div class="modal-actions">
-          <button class="btn small ghost" x-show="eventForm.id != null" @click="resetEventForm()">Annuler l'édition</button>
-          <button class="btn small" @click="saveEvent()" :disabled="eventSaving"
+          <button type="button" class="btn small ghost" x-show="eventForm.id != null" @click="resetEventForm()">Annuler l'édition</button>
+          <button type="button" class="btn small" @click="saveEvent()" :disabled="eventSaving"
                   x-text="eventForm.id != null ? 'Enregistrer' : '＋ Ajouter l’événement'"></button>
         </div>
       </div>
@@ -3348,13 +3531,23 @@
               <span class="event-desc" x-show="ev.description" x-text="ev.description" :title="ev.description"></span>
             </div>
             <div class="idx-actions">
-              <button class="btn small ghost" @click="startEditEvent(ev)" title="Modifier">✎</button>
-              <button class="btn small ghost" @click="deleteEvent(ev)" title="Supprimer">🗑</button>
+              <button type="button" class="idx-icon-btn" @click="startEditEvent(ev)" title="Modifier" aria-label="Modifier">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>
+                </svg>
+              </button>
+              <button type="button" class="idx-icon-btn idx-icon-danger" @click="deleteEvent(ev)" title="Supprimer" aria-label="Supprimer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/>
+                </svg>
+              </button>
             </div>
           </div>
         </template>
       </div>
-      <div class="idx-hint" x-show="!events().length" style="color:var(--text-soft)">
+      <div class="idx-hint" x-show="!events().length">
         Aucun événement pour l'instant. Ajoute ta première date importante ci-dessus.
       </div>
     </div>
@@ -3372,6 +3565,7 @@
           <h3>Tester mes convictions</h3>
           <div class="idx-head-actions">
             <button class="btn small ghost" @click="closeConviction()">← Watchlist</button>
+            <button class="btn small ghost modal-close" @click="closeConviction()" aria-label="Fermer">✕</button>
           </div>
         </div>
         <div class="cv-progress-row">
@@ -3433,6 +3627,7 @@
           <div class="idx-head-actions">
             <span class="cv-count"><span x-text="convictionResult?.comparisons || 0"></span> comparaisons</span>
             <button class="btn small ghost" @click="closeConviction()">← Watchlist</button>
+            <button class="btn small ghost modal-close" @click="closeConviction()" aria-label="Fermer">✕</button>
           </div>
         </div>
         <!-- Seuils ET échelle : l'indice affiché doit être lisible sans ouvrir
@@ -3515,7 +3710,7 @@
       <div class="idx-head">
         <h3 x-text="'Performance (TWR) — ' + pfBenchmarkLabel(pfBenchmark)"></h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closePfChartFull()" aria-label="Fermer">✕</button>
+          <button class="btn small ghost modal-close" @click="closePfChartFull()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <div class="mini-chart pf-detail-chart" id="pf-detail-plot"></div>
@@ -3542,7 +3737,7 @@
       <div class="idx-head">
         <h3 x-text="pfDetailTitle()"></h3>
         <div class="idx-head-actions">
-          <button class="btn small ghost" @click="closePerfDetail()" aria-label="Fermer">✕</button>
+          <button class="btn small ghost modal-close" @click="closePerfDetail()" aria-label="Fermer">✕</button>
         </div>
       </div>
       <p class="idx-hint" x-show="pfDetailError" style="color:var(--bad)" x-text="pfDetailError"></p>

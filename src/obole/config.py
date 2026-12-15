@@ -1413,12 +1413,14 @@ SCREEN_EXCLUDE_MARKERS = [
 MCP_SUMMARY_MAX_LIST = 400
 
 # --- Charte couleur (sémantique bleu=bien / rouge=mal, PRD §8) ---------------
-COLOR_BG = "#F7F8FA"
+COLOR_BG = "#FAF6EE"
 COLOR_CARD = "#FFFFFF"
-COLOR_BORDER = "#E5E7EB"
-COLOR_ACCENT = "#2563EB"  # accent UI + courbe du cours
-COLOR_GOOD = "#2563EB"  # signal positif (bleu)
-COLOR_GOOD_BG = "#EFF6FF"
-COLOR_BAD = "#DC2626"  # signal négatif (rouge)
-COLOR_BAD_BG = "#FEF2F2"
-COLOR_NEUTRAL = "#6B7280"
+COLOR_BORDER = "#EEE6D6"
+COLOR_ACCENT = "#2D4BFF"  # accent UI + courbe du cours
+COLOR_GOOD = "#2D4BFF"  # signal positif (bleu)
+COLOR_GOOD_BG = "#E9EDFF"
+COLOR_BAD = "#C81E45"  # signal négatif (framboise)
+COLOR_BAD_BG = "#F8E0E6"
+COLOR_NEUTRAL = "#5F6074"
+COLOR_TEXT = "#55566E"  # encre des libellés de graphes (miroir C.text / --text-soft)
+COLOR_INK = "#1A1A2E"  # encre principale (miroir --text)
