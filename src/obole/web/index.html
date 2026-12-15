@@ -1404,22 +1404,22 @@
                   title="Recalculer les stats de tous les indices">Tout rafraîchir</button>
         </div>
       </div>
-      <p class="idx-hint">Crée tes propres indices (paniers d'actions equal-weight, dividendes réinvestis) et analyse-les comme un ETF : droite de régression, rendement, écart-type, position σ.</p>
+      <p class="idx-hint idx-lead">Crée tes propres indices (paniers d'actions equal-weight, dividendes réinvestis) et analyse-les comme un ETF : droite de régression, rendement, écart-type, position σ.</p>
       <p class="idx-hint" x-show="summariesLoading" style="color:var(--accent)">Calcul des indicateurs en cours…</p>
       <p class="idx-hint" x-show="summaryError" style="color:var(--bad)" x-text="summaryError"></p>
 
       <!-- Liste des catégories : stats « coup d'œil » par indice -->
       <div class="idx-list" x-show="indicesData.length">
         <template x-for="cat in indicesData" :key="cat.id">
-          <div class="idx-cat">
+          <div class="idx-cat idx-cat-card">
             <div class="idx-cat-head">
-              <b x-text="cat.name"></b>
+              <h2 class="idx-cat-name" x-text="cat.name"></h2>
               <span class="idx-cat-count" x-text="cat.indices.length + ' indice(s)'"></span>
-              <button class="btn small ghost" @click="refreshIndicesSummary(cat.id)" :disabled="summariesLoading"
+              <button type="button" class="btn small ghost" @click="refreshIndicesSummary(cat.id)" :disabled="summariesLoading"
                       title="Recalculer les stats de cette catégorie">↻</button>
-              <button class="btn small ghost" @click="deleteCategory(cat)">Supprimer</button>
+              <button type="button" class="btn small ghost" @click="deleteCategory(cat)">Supprimer</button>
             </div>
-            <table class="cell-table">
+            <table class="cell-table idx-table">
               <thead>
                 <tr>
                   <th>Indice</th>
@@ -1432,41 +1432,54 @@
               <tbody>
                 <template x-for="ix in cat.indices" :key="ix.id">
                   <tr>
-                    <td>
+                    <td class="idx-cell-name">
                       <span class="idx-name" @click="openIndex(ix)" x-text="ix.name"></span>
                       <span class="idx-tickers" x-text="ix.tickers.join(', ')"></span>
                       <span class="chip warn idx-err" x-show="sumError(ix)" :title="sumError(ix)" x-text="'⚠'"></span>
                     </td>
-                    <td>
+                    <td class="idx-cell-stat">
                       <template x-if="statSv(ix, 'distance_sigma')">
-                        <div class="cell">
-                          <span class="cell-val" x-text="statDisplay(ix, 'distance_sigma')"></span>
-                          <span class="cell-label" :class="'cell-label ' + polarity(statSv(ix, 'distance_sigma').good)"
-                                x-text="statSv(ix, 'distance_sigma').label || ''"></span>
+                        <div class="idx-stat-stack">
+                          <span class="idx-stat-pill"
+                                :class="polarity(statSv(ix, 'distance_sigma').good)"
+                                x-text="statDisplay(ix, 'distance_sigma')"></span>
+                          <span class="idx-stat-label" x-text="statSv(ix, 'distance_sigma').label || ''"></span>
                         </div>
                       </template>
                       <span class="cell-val muted" x-show="!statSv(ix, 'distance_sigma')" x-text="sumError(ix) ? '—' : '…'"></span>
                     </td>
-                    <td>
+                    <td class="idx-cell-stat">
                       <template x-if="statSv(ix, 'pente')">
-                        <div class="cell">
-                          <span class="cell-val" x-text="statDisplay(ix, 'pente')"></span>
-                          <span class="cell-label" :class="'cell-label ' + polarity(statSv(ix, 'pente').good)"
+                        <div class="idx-stat-stack">
+                          <span class="idx-stat-value" x-text="statDisplay(ix, 'pente')"></span>
+                          <span class="idx-stat-label"
+                                :class="'idx-stat-label ' + polarity(statSv(ix, 'pente').good)"
                                 x-text="statSv(ix, 'pente').label || ''"></span>
                         </div>
                       </template>
                       <span class="cell-val muted" x-show="!statSv(ix, 'pente')" x-text="sumError(ix) ? '—' : '…'"></span>
                     </td>
-                    <td>
+                    <td class="idx-cell-stat">
                       <template x-if="statSv(ix, 'trend')">
-                        <span class="cell-label" :class="'cell-label ' + polarity(statSv(ix, 'trend').good)"
+                        <span class="idx-trend-pill"
+                              :class="polarity(statSv(ix, 'trend').good)"
                               x-text="statSv(ix, 'trend').label || '—'"></span>
                       </template>
                       <span class="cell-val muted" x-show="!statSv(ix, 'trend')" x-text="sumError(ix) ? '—' : '…'"></span>
                     </td>
                     <td class="idx-actions">
-                      <button class="btn small ghost" @click="startEdit(ix, cat)" title="Modifier">✎</button>
-                      <button class="btn small ghost" @click="deleteIndex(ix)" title="Supprimer">🗑</button>
+                      <button type="button" class="idx-icon-btn" @click="startEdit(ix, cat)" title="Modifier" aria-label="Modifier">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>
+                        </svg>
+                      </button>
+                      <button type="button" class="idx-icon-btn idx-icon-danger" @click="deleteIndex(ix)" title="Supprimer" aria-label="Supprimer">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/>
+                        </svg>
+                      </button>
                     </td>
                   </tr>
                 </template>
@@ -1478,7 +1491,8 @@
       <div class="idx-hint" x-show="!indicesData.length">Aucun indice pour l'instant. Crée ta première catégorie et ton premier indice ci-dessous.</div>
 
       <!-- Formulaire de création / édition -->
-      <div class="idx-form">
+      <div class="idx-form idx-form-card">
+        <h2 class="idx-form-title" x-text="edt.id ? 'Modifier l’indice' : 'Créer un indice'"></h2>
         <div class="idx-form-row">
           <label>Nom de l'indice</label>
           <input class="search-input" type="text" x-model="edt.name" placeholder="Ex. CAC Tech" />
