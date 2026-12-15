@@ -783,6 +783,54 @@ export const chartsMixin = {
     return this.cardPills(c);
   },
 
+  // Dernière valeur promue en tête de carte : les pastilles de métriques
+  // (Quantitatif, Payout, Retour à l'actionnaire) quittent le pied de carte
+  // pour la lecture « où en est-on ». Les stats de fenêtre (High/Médiane/Low,
+  // Perf/CAGR) restent, elles, des pastilles secondaires sous le graphe.
+  cardLeadOf(c) {
+    if (this.isValuationCard(c)) return [];
+    if (typeof this.dividendSeriesPills === "function" && this.isDividendCard(c)) {
+      if (c.type === "lines" || c.type === "stacked") return this.dividendSeriesPills(c);
+      return [];
+    }
+    if (c.type === "line" || c.type === "bars" || c.type === "shares") return this.cardPills(c);
+    return [];
+  },
+
+  cardSecondaryPillsOf(c) {
+    if (this.isValuationCard(c) && typeof this.valuationPills === "function") {
+      return this.valuationPills(c);
+    }
+    if (typeof this.dividendSeriesPills === "function" && this.isDividendCard(c)) {
+      if (c.type === "yield") return this.yieldPills(c);
+      if (c.type === "divbars") return this.dividendPerfPills();
+      return [];
+    }
+    return [];
+  },
+
+  // Sépare le nombre de son unité pour la hiérarchie typographique de la dernière
+  // valeur (Oswald 300 28 px + unité 13 px encre douce). Aucun calcul : on ne
+  // coupe qu'un affichage déjà formaté (« 10 % », « 8,2× », « 1,2 Md€ »).
+  splitPillDisplay(display) {
+    const s = String(display ?? "");
+    const m = s.match(/^([+\-−]?[\d\s\u00a0\u202f.,]+)\s*(.*)$/);
+    if (!m || !m[2]) return { value: s, unit: "" };
+    return { value: m[1].trim(), unit: m[2].trim() };
+  },
+
+  pillValue(p) {
+    return this.splitPillDisplay(p?.display).value;
+  },
+
+  pillUnit(p) {
+    return this.splitPillDisplay(p?.display).unit;
+  },
+
+  pillIsNumeric(p) {
+    return /^[+\-−]?\d/.test(this.pillValue(p));
+  },
+
   // --- Rendu des cartes : route selon le type --------------------------
 
   drawMinis() {
@@ -828,19 +876,30 @@ export const chartsMixin = {
     // toutes les cartes d'une section : une série de 4 ans occupe alors 4/17 de
     // la largeur d'une série de 17 ans — l'échelle est relative au nombre de
     // données réellement disponibles (pas d'étirement trompeur).
-    const { xRange, ...rest } = extra;
-    const xaxis = xRange
-      ? { gridcolor: C.grid, type: "linear", range: xRange, nticks: 6, tickformat: "d" }
-      : { gridcolor: C.grid, type: "category" };
+    // Charte #48 : fond transparent, grille horizontale seule, axes 12 px en
+    // encre douce, aucune ligne d'axe, marges serrées.
+    const { xRange, xaxis: xExtra, yaxis: yExtra, ...rest } = extra;
+    const axisCommon = {
+      showgrid: false, zeroline: false, showline: false, ticks: "",
+      color: C.text, tickfont: { size: 12, color: C.text },
+    };
+    const baseX = xRange
+      ? { ...axisCommon, type: "linear", range: xRange, nticks: 6, tickformat: "d" }
+      : { ...axisCommon, type: "category" };
+    const baseY = {
+      showgrid: true, gridcolor: C.grid, zeroline: false, showline: false, ticks: "",
+      color: C.text, tickfont: { size: 12, color: C.text },
+    };
     return {
       // Hauteur par défaut = standard mini-chart (config.py -> /api/meta). Les
       // appelants peuvent la surcharger (héro, modale, cartes pleine largeur).
-      margin: { l: 44, r: 12, t: 6, b: 36 }, height: CHART_HEIGHTS.mini,
+      margin: { l: 46, r: 10, t: 8, b: 30 }, height: CHART_HEIGHTS.mini,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: C.fontText, size: 10, color: C.text },
-      xaxis, yaxis: { gridcolor: C.grid },
+      font: { family: C.fontText, size: 12, color: C.text },
+      xaxis: { ...baseX, ...(xExtra || {}) },
+      yaxis: { ...baseY, ...(yExtra || {}) },
       showlegend: false,
-      legend: { orientation: "h", y: -0.3, xanchor: "center", x: 0.5, font: { size: 10 } },
+      legend: { orientation: "h", y: -0.28, xanchor: "center", x: 0.5, font: { size: 12, color: C.text } },
       ...rest,
     };
   },
@@ -866,7 +925,7 @@ export const chartsMixin = {
       if (t && !seen.has(t[0])) {
         seen.add(t[0]);
         shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: t[0], y1: t[0],
-          line: { color: C.neutral, width: 1, dash: "dash" } });
+          line: { color: C.neutralHalf, width: 1, dash: "dash" } });
       }
     });
     return shapes;
@@ -960,59 +1019,77 @@ export const chartsMixin = {
     return { years: pairs.map((p) => p[0]), values: pairs.map((p) => p[1]) };
   },
 
-  // Lignes + marqueurs (N métriques, une couleur par métrique). Palette unifiée
-  // sans rouge ni vert (bleu, teal, violet, ambre) — cf. conventions du projet.
-  // Les lignes de seuil (pointillés) sont ajoutées quand la métrique en a un.
+  // Lignes (N métriques, une couleur par métrique). Palette catégorielle de la
+  // charte : accent, teal, mauve-ink, pêche-ink — jamais rouge ni vert.
+  // Marqueurs 6 px blancs cerclés de la couleur de série pour ≤ 6 points ;
+  // area fill 7 % sur les mono-séries ; lignes de seuil 1 px pointillées.
+
+  _lineTrace(x, y, name, color, short, simple) {
+    return {
+      x, y, name,
+      mode: short ? "lines+markers" : "lines",
+      line: { color, width: 2 },
+      ...(short ? { marker: { size: 6, color: C.card, line: { color, width: 2 } } } : {}),
+      ...(simple ? { fill: "tozeroy", fillcolor: C.lineFill } : {}),
+    };
+  },
+
+  _barColor(color, strong) {
+    if (color === C.accent) return strong ? C.bar : C.barDim;
+    if (color === C.teal) return strong ? C.barTeal : C.barTealDim;
+    return color;
+  },
 
   drawLines(el, card, height = CHART_HEIGHTS.mini) {
-    const palette = [C.accent, C.teal, C.ma2, C.ma1];
-    const traces = (card.metrics || []).map((m, i) => {
+    const palette = [C.accent, C.teal, C.mauveInk, C.pecheInk];
+    const metrics = card.metrics || [];
+    const traces = metrics.map((m, i) => {
       const { years, values } = this.metricSeries(card, m);
-      return { x: years, y: values, name: m, mode: "lines+markers",
-        line: { color: palette[i % palette.length], width: 2 }, marker: { size: 6 } };
+      return this._lineTrace(years, values, m, palette[i % palette.length], values.length <= 6, metrics.length === 1);
     });
     // Lignes de seuil uniquement sur une carte à UNE métrique : sur une famille
     // de ratios (Marges, Rentabilités), plusieurs seuils différents coexisteraient
     // (ROE 10 % vs ROCE 15 %) et l'utilisateur ne saurait plus quelle ligne
     // s'applique à quelle courbe.
-    const single = (card.metrics || []).length === 1;
-    const shapes = single ? this.thresholdShapes(card.metrics || []) : [];
-    const suffix = (card.metrics || []).every((m) => this.metricUnit(m) === "pct") ? " %" : "";
+    const single = metrics.length === 1;
+    const shapes = single ? this.thresholdShapes(metrics) : [];
+    const suffix = metrics.every((m) => this.metricUnit(m) === "pct") ? " %" : "";
     Plotly.react(el, traces, this.miniLayout({
       xRange: this.yearRange(card), shapes, height, showlegend: traces.length > 1,
-      yaxis: { gridcolor: C.grid, ticksuffix: suffix },
+      yaxis: { ticksuffix: suffix },
     }), { displayModeBar: false, responsive: true });
   },
 
   // Barres groupées (flux : CA, bénéfice, cash, trésorerie/dette, capitaux…).
   // Si ≤6 points, lignes+marqueurs (un histogramme de 4 barres est illisible).
+  // Sinon barres à 0.85 (dernier exercice plein) / 0.55 (précédents) : la
+  // tendance se lit, le dernier exercice ressort.
 
   drawBars(el, card, height = CHART_HEIGHTS.mini) {
-    const palette = [C.accent, C.teal];
+    const palette = [C.accent, C.teal, C.mauveInk, C.pecheInk];
     const first = this.metricSeries(card, card.metrics[0]);
     const useLines = first.values.length <= 6;
     const traces = card.metrics.map((m, i) => {
       const { years, values } = this.metricSeries(card, m);
+      const color = palette[i % palette.length];
       if (useLines) {
-        // Area fill uniquement sur une courbe SIMPLE (convention projet : pas de
-        // fill sur les multi-séries, la superposition serait illisible).
-        const simple = card.metrics.length === 1;
-        return { x: years, y: values, name: m, mode: "lines+markers",
-          line: { color: palette[i % palette.length], width: 2 }, marker: { size: 6 },
-          ...(simple ? { fill: "tozeroy", fillcolor: "rgba(45,75,255,.06)" } : {}),
-          showlegend: true };
+        return { ...this._lineTrace(years, values, m, color, values.length <= 6, card.metrics.length === 1), showlegend: true };
       }
-      return { x: years, y: values, type: "bar", name: m, marker: { color: palette[i % palette.length] },
-        showlegend: true };
+      return {
+        x: years, y: values, type: "bar", name: m,
+        marker: { color: values.map((_, idx) => this._barColor(color, idx === values.length - 1)) },
+        showlegend: true,
+      };
     });
     Plotly.react(el, traces, this.miniLayout({
-      xRange: this.yearRange(card), height,
+      xRange: this.yearRange(card), height, bargap: 0.4,
       ...(useLines ? { showlegend: true } : { barmode: "group", showlegend: true }),
     }), { displayModeBar: false, responsive: true });
   },
 
-  // Actions en circulation : barres du nombre d'actions + variation (CAGR) en
-  // annotation, pour lire d'un coup d'œil dilution (hausse) vs rachats (baisse).
+  // Actions en circulation : nombre d'actions + variation (CAGR) en annotation,
+  // pour lire d'un coup d'œil dilution (hausse) vs rachats (baisse). ≤6 points :
+  // ligne + marqueurs (invariant « jamais de barres ») ; sinon barres allégées.
 
   drawShares(el, card, height = CHART_HEIGHTS.mini) {
     const { years, values } = this.metricSeries(card, card.metrics[0]);
@@ -1020,14 +1097,20 @@ export const chartsMixin = {
     const change = (first > 0 && values.length > 1)
       ? (Math.pow(last / first, 1 / (values.length - 1)) - 1) * 100 : null;
     const note = change == null ? "" : (change >= 0 ? "+" : "") + change.toFixed(2) + " %/an";
-    Plotly.react(el, [{ x: years, y: values, type: "bar", marker: { color: C.accent } }],
+    const trace = values.length <= 6
+      ? { ...this._lineTrace(years, values, card.metrics[0], C.accent, true, true) }
+      : {
+          x: years, y: values, type: "bar",
+          marker: { color: values.map((_, idx) => this._barColor(C.accent, idx === values.length - 1)) },
+        };
+    Plotly.react(el, [trace],
       this.miniLayout({
-        xRange: this.yearRange(card), height,
+        xRange: this.yearRange(card), height, bargap: 0.4,
         // Marge haute élargie : l'annotation vit AU-DESSUS des barres (jamais
         // par-dessus le tracé, qui remplit la zone sur des valeurs proches).
-        margin: { l: 44, r: 12, t: 26, b: 36 },
+        margin: { l: 46, r: 10, t: 26, b: 30 },
         annotations: note ? [{ xref: "paper", yref: "paper", x: 0.99, y: 1.14, text: note,
-          showarrow: false, xanchor: "right", yanchor: "top", font: { size: 11, color: C.text } }] : [],
+          showarrow: false, xanchor: "right", yanchor: "top", font: { size: 12, color: C.text } }] : [],
       }), { displayModeBar: false, responsive: true });
   },
 
@@ -1092,13 +1175,12 @@ export const chartsMixin = {
       try { Plotly.purge(el); } catch { /* vide */ }
       return;
     }
-    const palette = [C.accent, C.teal, C.ma2];
+    const palette = [C.accent, C.teal, C.mauveInk];
     const traces = keys.map((k, i) => {
       const { years, values } = this.metricSeries({}, k);
       const base = values.find((v) => v != null && v !== 0);
       const y = base ? values.map((v) => (v == null ? null : (v / base) * 100)) : values;
-      return { x: years, y, name: k, mode: "lines+markers",
-        line: { color: palette[i % palette.length], width: 2 }, marker: { size: 6 } };
+      return this._lineTrace(years, y, k, palette[i % palette.length], values.length <= 6, false);
     });
     // Plage commune aux métriques sélectionnées (échelle relative à la donnée).
     const years = keys.flatMap((k) => this.cardYears({ metrics: [k] }));
@@ -1107,7 +1189,7 @@ export const chartsMixin = {
       xRange, height: CHART_HEIGHTS.mini, showlegend: true,
       // Pas de suffixe « % » : les séries sont rebasées à un INDICE base 100
       // (150 = +50 % depuis la 1re année), pas des pourcentages.
-      yaxis: { gridcolor: C.grid, title: { text: "Base 100", font: { size: 10, color: C.text } } },
+      yaxis: { title: { text: "Base 100", font: { size: 12, color: C.text } } },
     }), { displayModeBar: false, responsive: true });
   },
 
@@ -1258,6 +1340,27 @@ export const chartsMixin = {
       if (this.activeSection === "resume") this.drawChart();
       this.drawMinis();
     });
+  },
+
+  detailPresetActive(years) {
+    const dates = this.data?.chart?.dates;
+    if (!dates || !dates.length || this.rangeStart == null || this.rangeEnd == null) return false;
+    const end = dates.length - 1;
+    const [s, e] = this.visibleRange();
+    if (e !== end) return false;
+    let expected;
+    if (years === "ytd") {
+      const y = new Date(dates[end]).getFullYear();
+      expected = end;
+      for (let i = 0; i <= end; i++) {
+        if (new Date(dates[i]).getFullYear() === y) { expected = i; break; }
+      }
+    } else if (years === "max") {
+      expected = 0;
+    } else {
+      expected = this.idxStartBeforeWindow(end, Number(years));
+    }
+    return s === expected;
   },
 
   detailRangeLabel() {

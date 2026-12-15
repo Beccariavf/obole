@@ -49,6 +49,15 @@ export const C = {
   // Familles de polices (vendorisées dans `web/vendor/`).
   fontNum: "Oswald, Inter, sans-serif",
   fontText: "Inter, sans-serif",
+  // lot 2 · équipe C : barres, remplissages et seuils des mini-graphes.
+  bar: "rgba(45,75,255,.85)",
+  barDim: "rgba(45,75,255,.55)",
+  barTeal: "rgba(13,122,112,.85)",
+  barTealDim: "rgba(13,122,112,.55)",
+  lineFill: "rgba(45,75,255,.07)",
+  goodHalf: "rgba(45,75,255,.5)",
+  badHalf: "rgba(200,30,69,.5)",
+  neutralHalf: "rgba(95,96,116,.5)",
 };
 
 // Échelle SÉQUENTIELLE monochrome de la matrice de corrélation (section Risque
