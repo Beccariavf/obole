@@ -114,18 +114,22 @@
       <div class="fiche-main">
       <!-- Header -->
       <div class="header">
-        <div class="name" x-text="data.identity.name || data.identity.ticker"></div>
-        <div class="price">
-          <span x-text="fmt(data.identity.last_price)"></span><span class="ccy" x-text="data.identity.currency"></span>
-        </div>
-        <div class="meta">
-          <span class="chip" x-show="isRatio()" style="color:var(--accent);border-color:var(--accent)">Ratio</span>
-          <span class="chip" x-show="isBasket()" style="color:var(--accent);border-color:var(--accent)">Indice</span>
-          <span class="chip" x-text="data.identity.ticker"></span>
-          <span class="chip" x-show="data.identity.sector" x-text="data.identity.sector"></span>
-          <span class="chip" x-show="data.identity.country" x-text="data.identity.country"></span>
-          <span class="chip" x-show="data.identity.market_cap" x-text="'Capi ' + fmtCap(data.identity.market_cap)"></span>
-          <template x-for="w in data.warnings"><span class="chip warn" x-text="w"></span></template>
+        <div class="header-identity">
+          <div class="header-line">
+            <div class="name" x-text="data.identity.name || data.identity.ticker"></div>
+            <div class="price">
+              <span x-text="fmt(data.identity.last_price)"></span><span class="ccy" x-text="data.identity.currency"></span>
+            </div>
+          </div>
+          <div class="meta">
+            <span class="meta-item meta-kind" x-show="isRatio()">Ratio</span>
+            <span class="meta-item meta-kind" x-show="isBasket()">Indice</span>
+            <span class="meta-item meta-ticker" x-text="data.identity.ticker"></span>
+            <span class="meta-item" x-show="data.identity.sector" x-text="data.identity.sector"></span>
+            <span class="meta-item" x-show="data.identity.country" x-text="data.identity.country"></span>
+            <span class="meta-item" x-show="data.identity.market_cap" x-text="'Capi ' + fmtCap(data.identity.market_cap)"></span>
+            <template x-for="w in data.warnings"><span class="chip warn" x-text="w"></span></template>
+          </div>
         </div>
         <!-- Étoile watchlist (#25) : ajout/déplacement/retrait en un geste. Le
              rail reste du contenu ; l'action vit près de l'identité du titre. -->

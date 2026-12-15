@@ -84,12 +84,12 @@
   --head-top: 16px;
   --search-h: 44px;
   --head-gap: 10px;
-  /* Hauteur du rang d'onglets. Mesurée (10 px de padding vertical + 2 px de
-     soulignement + libellé) : elle ne suit pas le contenu, donc elle est à
-     revérifier si `.section-tab` change de padding ou passe sur deux rangs
-     (`.section-tabs` est en `flex-wrap`). Le e2e `entete.spec.js` compare la
-     valeur calculée à celle du CSS pour que la dérive se voie. */
-  --tabs-h: 39px;
+  /* Hauteur du rang d'onglets. Mesurée (12 px de padding vertical + libellé
+     14 px/500) : elle ne suit pas le contenu, donc elle est à revérifier si
+     `.section-tab` change de padding ou passe sur deux rangs (`.section-tabs`
+     est en `flex-wrap`). Le e2e `entete.spec.js` compare la valeur calculée à
+     celle du CSS pour que la dérive se voie. */
+  --tabs-h: 41px;
   --head-h: calc(var(--head-top) + var(--search-h) + var(--head-gap) + var(--tabs-h));
   /* lot 2 · équipe A (coquille) */
   --glass: rgba(250,246,238,.92);
@@ -228,26 +228,33 @@ body {
   position: sticky;
   top: calc(var(--head-top) + var(--search-h) + var(--head-gap));
   z-index: 14;
-  display: flex; flex-wrap: wrap; gap: 2px;
+  display: flex; flex-wrap: wrap; gap: 0 28px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg);
-  margin: 4px 0 18px;
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  backdrop-filter: saturate(180%) blur(12px);
+  margin: 0 0 24px;
 }
 .section-tab {
   position: relative;
   display: flex; align-items: center; gap: 7px;
-  padding: 10px 12px; margin-bottom: -1px;
-  border: none; border-bottom: 2px solid transparent; background: none;
-  font-family: inherit; font-size: 13.5px; font-weight: 500;
+  padding: 12px 0; margin-bottom: -1px;
+  border: none; background: none;
+  font-family: inherit; font-size: 14px; font-weight: 500;
   color: var(--text-soft); cursor: pointer;
   transition: color .12s;
 }
+.section-tab::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
+  height: 2px; border-radius: 2px; background: transparent;
+}
 .section-tab:hover { color: var(--text); }
-.section-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+.section-tab.active { color: var(--text); }
+.section-tab.active::after { background: var(--accent); }
 .section-tab.disabled { opacity: .38; cursor: not-allowed; }
 .section-tab.disabled:hover { color: var(--text-soft); }
 .section-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.section-tab-ico { display: flex; width: 17px; height: 17px; }
+.section-tab-ico { display: flex; width: 16px; height: 16px; }
 .section-tab-ico svg { width: 100%; height: 100%; }
 .section-tab-label { white-space: nowrap; }
 .section-tab-dot {
@@ -255,16 +262,17 @@ body {
   background: var(--accent); flex: 0 0 6px;
 }
 /* Huit onglets doivent tenir sur UN rang tant que la colonne le permet : sous
-   1280 px (rail en icônes), on resserre le rembourrage plutôt que de laisser
+   1280 px (rail en icônes), on resserre l'écart plutôt que de laisser
    « Risque & dynamique » passer seul à la ligne (deux rangs d'onglets doubleraient
    l'en-tête collant). */
 @media (max-width: 1279px) {
-  .section-tab { padding: 10px 9px; gap: 6px; }
+  .section-tab { gap: 6px; }
 }
 @media (max-width: 720px) {
   /* Les icônes se retirent avant les libellés : c'est le sens des onglets. */
+  .section-tabs { gap: 0 16px; }
   .section-tab-ico { display: none; }
-  .section-tab { padding: 9px 10px; font-size: 13px; }
+  .section-tab { padding: 11px 0; font-size: 13px; }
 }
 
 /* Le « breakout » de la section Valorisation a disparu avec son motif : il
@@ -817,20 +825,31 @@ input:focus-visible, a:focus-visible {
 .btn:disabled:active { transform: none; }
 
 /* --- Header valeur --- */
-.header { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
+.header { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-bottom: 24px; }
+.header-identity { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.header-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .header .name {
-  font-family: var(--font-title); font-size: 32px; font-weight: 400;
-  letter-spacing: -.01em; line-height: 1.1;
+  font-family: var(--font-title); font-size: 36px; font-weight: 400;
+  letter-spacing: -.01em; line-height: 1.05;
 }
 .header .price {
   font-family: var(--font-num); font-size: 34px; font-weight: 300;
-  letter-spacing: -.01em; line-height: 1;
+  letter-spacing: -.01em; line-height: 1; display: inline-flex; align-items: baseline;
 }
 .header .ccy {
   font-family: var(--font-text); font-weight: 400;
-  font-size: 15px; color: var(--text-soft); margin-left: 4px;
+  font-size: 14px; color: var(--text-soft); margin-left: 4px;
 }
-.meta { display: flex; gap: 8px; flex-wrap: wrap; }
+.meta {
+  display: flex; align-items: center; gap: 0 8px; flex-wrap: wrap;
+  font-size: 13px; line-height: 1.4; color: var(--text-soft);
+}
+.meta-item { display: inline-flex; align-items: center; gap: 8px; }
+.meta-item + .meta-item::before { content: "·"; }
+.meta-ticker::before { content: none !important; }
+.meta-kind { color: var(--accent); font-weight: 500; }
+.meta-kind::after { content: "·"; color: var(--text-soft); font-weight: 400; }
+.meta .chip.warn { margin-left: 4px; height: 24px; }
 .chip {
   display: inline-flex; align-items: center; gap: 4px;
   height: 26px; padding: 0 10px; font-size: 12px; font-weight: 500;
@@ -2299,11 +2318,13 @@ input:focus-visible, a:focus-visible {
 
 /* --- Watchlist (#25) ------------------------------------------------------- */
 /* Étoile de la fiche : action, pas section. Le popover est ancré dessous. */
-.header-watch { position: relative; margin-left: auto; align-self: flex-end; }
+.header-watch { position: relative; margin-left: auto; align-self: center; }
 .watch-star {
-  font-size: 13px; font-weight: 600; color: var(--text-soft);
-  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-  padding: 8px 12px; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 40px; padding: 0 16px;
+  font-family: inherit; font-size: 13px; font-weight: 500; color: var(--text);
+  background: var(--card); border: 1px solid var(--border-strong);
+  border-radius: var(--r-pill); cursor: pointer; white-space: nowrap;
 }
 .watch-star:hover { border-color: var(--accent); color: var(--accent); }
 .watch-star.active { color: var(--accent); border-color: var(--accent); background: var(--good-bg); }

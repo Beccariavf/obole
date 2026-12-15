@@ -58,7 +58,7 @@ describe("rang de recherche — collant", () => {
     expect(regles).toMatch(
       /top:\s*calc\(var\(--head-top\)\s*\+\s*var\(--search-h\)\s*\+\s*var\(--head-gap\)\)/,
     );
-    expect(bloc(".section-tabs")).toMatch(/background:\s*var\(--bg\)/);
+    expect(bloc(".section-tabs")).toMatch(/background:\s*var\(--glass\)/);
   });
 
   it("le collant du rang s'éteint à l'accueil (un héros collé n'en est plus un)", () => {
