@@ -340,7 +340,7 @@ export const riskMixin = {
         height: CHART_HEIGHTS.risk,
         paper_bgcolor: "rgba(0,0,0,0)",
         plot_bgcolor: "rgba(0,0,0,0)",
-        font: { family: "Inter, sans-serif", size: 11, color: C.text },
+        font: { family: C.fontText, size: 11, color: C.text },
         xaxis: { type: "date", color: C.text, showgrid: false, zeroline: false },
         yaxis: {
           domain: [0.56, 1],

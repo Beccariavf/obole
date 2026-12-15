@@ -1111,7 +1111,7 @@ export const valorisationMixin = {
       height: m.height,
       paper_bgcolor: C.surface,
       plot_bgcolor: C.surface,
-      font: { family: "Inter, sans-serif", size: 11, color: C.text },
+      font: { family: C.fontText, size: 11, color: C.text },
       showlegend: false,
       hovermode: "x unified",
       // Axe X ancré SOUS l'étage dividende quand il existe (sinon sous le prix).
@@ -1269,12 +1269,12 @@ export const valorisationMixin = {
     if (isStep) { lineStyle.shape = "spline"; lineStyle.smoothing = 0.3; }
     // Marqueurs annuels discrets (cercles blancs bordés de la couleur de ligne) :
     // on voit où tombent les exercices, sans alourdir la courbe lissée.
-    const marker = { size: 6, color: "#fff", line: { color: C.accent, width: 1.5 } };
+    const marker = { size: 6, color: C.surface, line: { color: C.accent, width: 1.5 } };
     const trace = corners
       ? { x: corners.x, y: corners.y, mode: "lines+markers", line: lineStyle, marker,
-          fill: "tozeroy", fillcolor: "rgba(37,99,235,.06)", name: card.title }
+          fill: "tozeroy", fillcolor: "rgba(45,75,255,.06)", name: card.title }
       : { x: xs, y: ys, mode: "lines", line: lineStyle,
-          fill: "tozeroy", fillcolor: "rgba(37,99,235,.06)", name: card.title };
+          fill: "tozeroy", fillcolor: "rgba(45,75,255,.06)", name: card.title };
     Plotly.react(el, [trace], this.miniLayout({
       xaxis: { gridcolor: C.grid, type: "date", nticks: 6 },
       shapes, height: range ? CHART_HEIGHTS.detail : CHART_HEIGHTS.mini,

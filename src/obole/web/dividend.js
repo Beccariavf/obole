@@ -227,7 +227,7 @@ export const dividendMixin = {
       : card.wide ? CHART_HEIGHTS.dividend_hero : CHART_HEIGHTS.mini;
     Plotly.react(el, [{
       x: xs, y: ys, mode: "lines", line: { color: C.accent, width: 2 },
-      fill: "tozeroy", fillcolor: "rgba(37,99,235,.06)", name: card.title,
+      fill: "tozeroy", fillcolor: "rgba(45,75,255,.06)", name: card.title,
     }], this.miniLayout({
       // Axe X DATE (et non « category ») : une série quotidienne compte plus de
       // 1000 points, une catégorie par point produirait un axe illisible.

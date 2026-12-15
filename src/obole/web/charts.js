@@ -462,7 +462,7 @@ export const chartsMixin = {
       const { maShort, maLong } = this._maBySeries(series);
       if (maShort && maLong) {
         traces.push({ x: xs, y: maShort.slice(i0, i1 + 1), name: "MM" + this._maShort, mode: "lines", line: { color: C.ma1, width: 1.2 } });
-        traces.push({ x: xs, y: maLong.slice(i0, i1 + 1), name: "MM" + this._maLong, mode: "lines", line: { color: C.ma2, width: 1.2 } });
+        traces.push({ x: xs, y: maLong.slice(i0, i1 + 1), name: "MM" + this._maLong, mode: "lines", line: { color: C.ma2, width: 1.2, dash: "dot" } });
       }
     }
 
@@ -523,7 +523,7 @@ export const chartsMixin = {
     const layout = {
       margin: { l: 52, r: CURSOR_MARGIN_R, t: 16, b: 28 },
       height: CHART_HEIGHTS.hero, paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 12, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       // `showspikes:false` : on supprime la ligne verticale native de Plotly,
       // remplacée par celle, discrète, de l'overlay du curseur.
       xaxis: { gridcolor: C.grid, showline: false, range: [xs[0], lastX], showspikes: false },
@@ -837,7 +837,7 @@ export const chartsMixin = {
       // appelants peuvent la surcharger (héro, modale, cartes pleine largeur).
       margin: { l: 44, r: 12, t: 6, b: 36 }, height: CHART_HEIGHTS.mini,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
+      font: { family: C.fontText, size: 10, color: C.text },
       xaxis, yaxis: { gridcolor: C.grid },
       showlegend: false,
       legend: { orientation: "h", y: -0.3, xanchor: "center", x: 0.5, font: { size: 10 } },
@@ -999,7 +999,7 @@ export const chartsMixin = {
         const simple = card.metrics.length === 1;
         return { x: years, y: values, name: m, mode: "lines+markers",
           line: { color: palette[i % palette.length], width: 2 }, marker: { size: 6 },
-          ...(simple ? { fill: "tozeroy", fillcolor: "rgba(37,99,235,.06)" } : {}),
+          ...(simple ? { fill: "tozeroy", fillcolor: "rgba(45,75,255,.06)" } : {}),
           showlegend: true };
       }
       return { x: years, y: values, type: "bar", name: m, marker: { color: palette[i % palette.length] },

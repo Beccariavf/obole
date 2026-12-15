@@ -580,7 +580,7 @@ export const portfolioMixin = {
     return {
       margin: { l: 48, r: 16, t: 12, b: 28 }, height,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 11, color: C.text },
+      font: { family: C.fontText, size: 11, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false },
       yaxis: { gridcolor: C.grid, showline: false, ticksuffix: " %" },
       showlegend: false,
@@ -607,7 +607,7 @@ export const portfolioMixin = {
       {
         x: dates, y: s.portfolio.slice(from), name: this.pfPortfolioTraceName(), mode: "lines",
         line: { color: C.accent, width: 2 },
-        fill: "tozeroy", fillcolor: "rgba(37,99,235,.08)",
+        fill: "tozeroy", fillcolor: "rgba(45,75,255,.08)",
       },
       {
         x: dates, y: s.benchmark_curve.slice(from), name: this.pfBenchmarkTraceName(),
@@ -717,7 +717,7 @@ export const portfolioMixin = {
       margin: { l: 0, r: 0, t: 0, b: 0 }, width, height,
       autosize: false,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 11, color: C.text },
+      font: { family: C.fontText, size: 11, color: C.text },
       showlegend: false,
     }, { displayModeBar: false, responsive: false });
     this._pfDonutW = { ...(this._pfDonutW || {}), [el]: width };
@@ -1206,7 +1206,7 @@ export const portfolioMixin = {
     const benchLabel = this.pfDetail?.benchmark?.label || this.pfDetailBenchmark;
     Plotly.react(el, [
       { x: xs, y: ys, name: "Titre", mode: "lines",
-        line: { color: C.accent, width: 2 }, fill: "tozeroy", fillcolor: "rgba(37,99,235,.08)" },
+        line: { color: C.accent, width: 2 }, fill: "tozeroy", fillcolor: "rgba(45,75,255,.08)" },
       { x: xs, y: benchBase, name: benchLabel, mode: "lines",
         line: { color: C.ma1, width: 2 } },
       ...txTraces,
@@ -1214,7 +1214,7 @@ export const portfolioMixin = {
       margin: { l: 48, r: 16, t: 12, b: 28 },
       height: CHART_HEIGHTS.portfolio_drawdown,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 11, color: C.text },
+      font: { family: C.fontText, size: 11, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false },
       yaxis: { gridcolor: C.grid, showline: false, ticksuffix: " %" },
       showlegend: false, hovermode: false,
@@ -1277,7 +1277,7 @@ export const portfolioMixin = {
       margin: { l: 44, r: 12, t: 6, b: 40 }, height: CHART_HEIGHTS.portfolio_monthly,
       barmode: "group", bargap: 0.25, bargroupgap: 0.08,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
+      font: { family: C.fontText, size: 10, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, type: "category" },
       yaxis: { gridcolor: C.grid, showline: false, zeroline: true,
         zerolinecolor: C.neutral, ticksuffix: " %" },
@@ -1331,7 +1331,7 @@ export const portfolioMixin = {
       // larges sans ça) : même grammaire, mais silhouette plus légère.
       bargap: 0.6,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
+      font: { family: C.fontText, size: 10, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, type: "category",
         tickangle: long ? -30 : 0, automargin: true },
       yaxis: { gridcolor: C.grid, showline: false, zeroline: true,
@@ -1596,7 +1596,7 @@ export const portfolioMixin = {
       margin: { l: 48, r: 16, t: 34, b: 28 },
       height: CHART_HEIGHTS.portfolio_drawdown,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 11, color: C.text },
+      font: { family: C.fontText, size: 11, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, zeroline: false },
       yaxis: { gridcolor: C.grid, showline: false, zeroline: false, ticksuffix: " %" },
       showlegend: false,
@@ -1660,7 +1660,7 @@ export const portfolioMixin = {
       height,
       shapes: diagonal,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
+      font: { family: C.fontText, size: 10, color: C.text },
       xaxis: {
         tickmode: "array", tickvals: idx, ticktext: labels,
         tickangle: -45, showgrid: false, range: [-0.5, labels.length - 0.5],
@@ -1856,7 +1856,7 @@ export const portfolioMixin = {
         margin: { l: 92, r: 16, t: 6, b: 52 },
         height: CHART_HEIGHTS.portfolio_corr_test,
         paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-        font: { family: "Inter, sans-serif", size: 10, color: C.text },
+        font: { family: C.fontText, size: 10, color: C.text },
         xaxis: {
           tickmode: "array", tickvals: idx, ticktext: t.tickers,
           tickangle: -45, showgrid: false, range: [-0.5, t.tickers.length - 0.5],

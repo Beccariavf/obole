@@ -373,7 +373,7 @@ export const portfolioDividendsMixin = {
       height: CHART_HEIGHTS.portfolio_dividends || 300,
       paper_bgcolor: "transparent",
       plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
+      font: { family: C.fontText, size: 10, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, type: "category" },
       yaxis: {
         gridcolor: C.grid,
@@ -431,7 +431,7 @@ export const portfolioDividendsMixin = {
       bargap: 0.6,
       paper_bgcolor: "transparent",
       plot_bgcolor: "transparent",
-      font: { family: "Inter, sans-serif", size: 10, color: C.text },
+      font: { family: C.fontText, size: 10, color: C.text },
       xaxis: { gridcolor: C.grid, showline: false, ticksuffix: " %" },
       yaxis: { gridcolor: C.grid, showline: false, type: "category", automargin: true },
       showlegend: false,

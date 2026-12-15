@@ -1,42 +1,54 @@
-// Obole — charte couleur et constantes visuelles (charte §8 : bleu=bien / rouge=mal).
+// Obole — charte couleur et constantes visuelles (charte #48 : bleu = bien /
+// rouge = mal ; palette crème, électrique, mauve, pêche). Miroir de
+// `config.COLOR_*` et des jetons `:root` de `style.css` (parité testée).
 export const C = {
-  accent: "#2563EB", good: "#2563EB", bad: "#DC2626", neutral: "#6B7280",
-  goodFill: "rgba(37,99,235,.10)", badFill: "rgba(220,38,38,.08)",
-  grid: "#EEF1F5", text: "#6B7280", ma1: "#F59E0B", ma2: "#7C3AED",
+  // Rôles communs serveur / CSS / Plotly.
+  bg: "#FAF6EE", card: "#FFFFFF", border: "#EEE6D6",
+  accent: "#2D4BFF", good: "#2D4BFF", bad: "#C81E45", neutral: "#6B6C80",
+  goodBg: "#E9EDFF", badBg: "#F8E0E6",
+  goodFill: "rgba(45,75,255,.10)", badFill: "rgba(200,30,69,.08)",
+  grid: "#F1ECE2", text: "#55566E", ma1: "#55566E", ma2: "#1A1A2E",
+  // Palette catégorielle et pastels de la charte : mauve = droite d'Obole /
+  // bandes σ / badge « Paiement », pêche = valorisation / prix juste.
+  mauve: "#E4CBEE", mauveInk: "#9550B4",
+  peche: "#F9D2B4", pecheInk: "#C9611E",
   // Teinte « terre de sienne » : indice de consensus de la calculatrice de
-  // prix juste (`.val-forecast`). Le dividende du graphe #34 est en `teal`.
-  brown: "#B45309",
+  // prix juste (`.val-forecast`), désormais peint en pêche.
+  brown: "#C9611E",
   // 2e couleur de la palette catégorielle unifiée (cf. conventions projet) :
-  // sert les séries secondaires (rachats, 2e ligne de ratios) sans rouge ni vert.
-  teal: "#0D9488",
+  // sert les séries secondaires (rachats, 2e ligne de ratios, dividende) sans
+  // rouge ni vert.
+  teal: "#0F8A7E",
   // Bleu clair : anneau de la diagonale de la matrice de corrélation (#17.3).
   // Contraste sur la cellule la plus saturée (corrélation 100 %) où l'accent
   // serait noyé.
-  accentLight: "#BFDBFE",
+  accentLight: "#C7D0FF",
   // Surlignage de la bande σ contenant le cours (curseur du graphe héro) :
   // mêmes teintes que goodFill/badFill, un cran plus dense pour rester lisible
   // par-dessus les bandes déjà remplies. Sorti des littéraux de cursor.js pour
   // rester dans la charte centralisée.
-  goodBandFill: "rgba(37,99,235,.14)",
-  badBandFill: "rgba(220,38,38,.14)",
+  goodBandFill: "rgba(45,75,255,.14)",
+  badBandFill: "rgba(200,30,69,.14)",
   // Aire neutre de la section Risque & dynamique (#33) : la chute n'est ni
   // « bonne » ni « mauvaise », elle se lit en gris/ardoise.
-  neutralFill: "rgba(107,114,128,.08)",
+  neutralFill: "rgba(107,108,128,.08)",
   // Graphe « Prix et valorisation » (#34) : trois familles de couleurs
-  // seulement. Bleu = cours et prix juste (C.accent), ambre = valorisation,
-  // projection et éventail, vert = dividende (C.teal). `valo` est l'ambre
-  // propre à ce graphe (distinct du `ma1` des moyennes mobiles).
-  valo: "#D97706",
-  // Aire de l'éventail (couche Scénarios) : même ambre, très dilué.
-  valoFill: "rgba(217,119,6,.08)",
+  // seulement. Bleu = cours et prix juste (C.accent), pêche = valorisation,
+  // projection et éventail, teal = dividende (C.teal).
+  valo: "#C9611E",
+  // Aire de l'éventail (couche Scénarios) : même pêche, très dilué.
+  valoFill: "rgba(201,97,30,.08)",
   // Zone « future » du graphe (après aujourd'hui) et filet des repères : des
-  // gris de structure, pas des couleurs de série.
-  valoZone: "#FAFAFB",
-  axis: "#D1D5DB",
-  // Pastilles grises de l'éventail (bornes pessimiste/optimiste).
-  mutedPill: "#9CA3AF",
+  // tons de papier, pas des couleurs de série.
+  valoZone: "#FBF8F2",
+  axis: "#E2D9C6",
+  // Pastilles de l'éventail (bornes pessimiste/optimiste).
+  mutedPill: "#8A8BA0",
   // Fond blanc du tracé (le graphe est posé sur une carte blanche).
   surface: "#FFFFFF",
+  // Familles de polices (vendorisées dans `web/vendor/`).
+  fontNum: "Oswald, Inter, sans-serif",
+  fontText: "Inter, sans-serif",
 };
 
 // Échelle SÉQUENTIELLE monochrome de la matrice de corrélation (section Risque
@@ -48,7 +60,5 @@ export const C = {
 // borne 0.0 = blanc et la borne 1.0 = `C.accent` ; les valeurs négatives sont
 // bornées au blanc.
 C.corrScale = [
-  [0.0, "#FFFFFF"], [0.25, "#E8EFFD"], [0.5, "#BFD3FA"], [0.75, "#6E9BEF"], [1.0, C.accent],
+  [0.0, "#FFFFFF"], [0.25, "#EEF1FF"], [0.5, "#C9D2FF"], [0.75, "#7F93FF"], [1.0, C.accent],
 ];
-
-
