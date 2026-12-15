@@ -716,9 +716,15 @@ export const portfolioMixin = {
     const totalText = typeof this.portfolioMoney === "function"
       ? this.portfolioMoney(total) + " €"
       : "";
+    // Beaucoup de parts (ex. 13 lignes en Performance) : les noms autour du
+    // disque se chevaucheraient. On garde les étiquettes DEHORS (12 px) mais en
+    // pourcentage seul, le nom restant lisible au survol et dans le tableau
+    // « Lignes du portefeuille » voisin.
+    const dense = labels.length > 6;
     Plotly.react(el, [{
       type: "pie", hole: 0.72, labels, values,
-      textinfo: "label+percent", textposition: "outside",
+      textinfo: dense ? "percent" : "label+percent", textposition: "outside",
+      hovertemplate: "%{label}<br>%{percent}<extra></extra>",
       textfont: { family: C.fontText, size: 12, color: C.text },
       marker: { colors: labels.map((_, i) => palette[i % palette.length]) },
       sort: false,

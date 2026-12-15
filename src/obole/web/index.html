@@ -2411,7 +2411,8 @@
                       <td class="cell-val pf-num" x-text="portfolioMoney(p.pru)"></td>
                       <td class="cell-val pf-num" x-text="portfolioMoney(p.cost_basis)"></td>
                       <td class="cell-val pf-num">
-                        <span class="pf-pastille" :class="polarity(p.realized)"
+                        <span class="pf-pastille"
+                              :class="p.realized > 0 ? 'good' : p.realized < 0 ? 'bad' : 'neutral'"
                               x-text="portfolioMoney(p.realized)"></span>
                       </td>
                       <td class="cell-val pf-tag-cell">

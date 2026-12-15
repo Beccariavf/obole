@@ -403,6 +403,12 @@ body {
 @media (max-width: 720px) {
   .pf-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 899px) {
+  /* La coquille en colonne ne contraint pas la largeur de `.app-main` : on
+     borne la vue à la colonne utile pour qu'aucun en-tête ni bandeau ne
+     déborde à 390 px (les tableaux larges gèrent leur propre défilement). */
+  .view-portfolio { width: calc(100vw - 48px); max-width: 100%; min-width: 0; }
+}
 
 /* --- Risque du portefeuille (#17.3) ----------------------------------------
    Drawdown (aire rouge + référence ambre) puis matrice de corrélation
@@ -598,8 +604,10 @@ select.pf-ctl {
   padding: 10px; box-shadow: var(--shadow); min-width: 280px;
 }
 .pf-bench-free-pop .search-input { flex: 1 1 auto; min-width: 0; height: 34px; }
-.pf-perf-top { display: grid; grid-template-columns: 1fr 1.4fr; gap: 14px; align-items: start; }
+.pf-perf-top { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; align-items: start; }
 .pf-perf-top .mini-chart { height: 240px; }
+.pf-perf-top > * { min-width: 0; }
+@media (max-width: 900px) { .pf-perf-top { grid-template-columns: minmax(0, 1fr); } }
 .pf-stat-panel { max-height: 420px; overflow-y: auto; }
 .pf-stat-group { margin-top: 12px; }
 .pf-stat-group:first-of-type { margin-top: 4px; }
@@ -617,6 +625,7 @@ select.pf-ctl {
 .pf-stat-value.bad { color: var(--bad); }
 .pf-stat-value.neutral { color: var(--text); }
 .pf-perf-ra, .pf-perf-monthly, .pf-perf-contrib { margin-top: 14px; }
+.pf-perf-table { overflow-x: auto; }
 .pf-perf-ra h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pf-perf-ra .pf-presets { margin-left: auto; }
 /* Carte pleine largeur : sans ça, la 1re colonne (label) ne fait pas « ressort » et
@@ -627,6 +636,12 @@ select.pf-ctl {
 .pf-perf-ra .pf-table td:first-child { width: 100%; }
 .pf-perf-ra .pf-table th,
 .pf-perf-ra .pf-table td { white-space: nowrap; }
+/* À 390 px, les en-têtes de colonnes (benchmark long) passent à la ligne au
+   lieu d'élargir la fiche au-delà de la fenêtre. */
+@media (max-width: 600px) {
+  .pf-perf-ra .pf-table th, .pf-perf-ra .pf-table td { white-space: normal; }
+  .pf-perf-ra .pf-table th, .pf-perf-ra .pf-table td { padding-left: 6px; padding-right: 6px; }
+}
 .pf-perf-monthly h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pf-perf-monthly .pf-presets { margin-left: auto; }
 .pf-perf-contrib h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -795,11 +810,11 @@ select.pf-ctl {
 .pf-acc-kpi-value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 900px) {
-  .pf-summary-grid { grid-template-columns: 1fr; }
+  .pf-summary-grid { grid-template-columns: minmax(0, 1fr); }
+  .pf-summary-grid > * { min-width: 0; }
   .pf-kpis { grid-template-columns: 1fr; }
   .pf-hero-kpi { padding: var(--sp-5); }
   .view-portfolio .idx-cat { padding: var(--sp-4); }
-  .pf-hero-value { font-size: 48px; }
   .pf-topflop { grid-template-columns: 1fr; }
   .pf-acc-kpis { margin-left: 0; }
   .pf-acc-kpi { border-left: none; padding-left: 0; }
@@ -2381,7 +2396,7 @@ input:focus-visible, a:focus-visible {
 /* Hauteur MINIMALE seulement : le tracé pose la hauteur réelle (une barre par
    payeur). Une hauteur figée faisait déborder le graphe sur la carte suivante. */
 .pf-div-conc-chart { width: 100%; min-height: var(--chart-h-pf-div-conc); }
-.pf-div-table-card { margin-bottom: 14px; }
+.pf-div-table-card { margin-bottom: 14px; overflow-x: auto; }
 .pf-div-table-card .pf-table td:first-child { font-weight: 600; }
 /* Micro-barre divergente de la colonne Écart : lecture du SIGNE sans lire le
    chiffre. Bleu = la ligne pèse plus en revenu qu'en capital (elle travaille
@@ -2463,12 +2478,13 @@ input:focus-visible, a:focus-visible {
 .wl-tiers { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 16px; }
 .wl-tier-seg {
   display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  max-width: 100%; overflow-x: auto;
   background: var(--bg-sunk); border-radius: var(--r-pill);
 }
 .wl-tier-btn {
   font-family: inherit; font-size: 13px; font-weight: 500; color: var(--text-soft);
   background: transparent; border: 1px solid transparent; border-radius: var(--r-pill);
-  padding: 6px 12px; cursor: pointer;
+  padding: 6px 12px; cursor: pointer; white-space: nowrap; flex: 0 0 auto;
   display: inline-flex; align-items: center; gap: 6px;
   transition: background .15s, color .15s;
 }
@@ -2488,6 +2504,7 @@ input:focus-visible, a:focus-visible {
 .wl-generated { white-space: nowrap; }
 /* Tableau de la spec : en-tête 36 px, rangées 40 px, chiffres à droite,
    première colonne gelée conservée (`.screen-col-anchor`). */
+.view-watchlist .idx-list { overflow-x: auto; max-width: 100%; }
 .view-watchlist .screen-table-wrap {
   margin: 0 0 16px; background: var(--card);
   border: 1px solid var(--border); border-radius: var(--r-card);
@@ -2650,8 +2667,12 @@ input:focus-visible, a:focus-visible {
   color: var(--text-soft); font-size: 12px; text-align: center; padding: 14px 0;
   border: 1px dashed var(--border); border-radius: var(--r-card);
 }
-@media (max-width: 640px) {
-  .wl-card-metrics { grid-template-columns: 1fr; }
+@media (max-width: 520px) {
+  .wl-card-metrics { gap: 8px; }
+  .wl-tier-btn { padding: 6px 10px; }
+  .wl-coverage { gap: 6px 10px; }
+  .wl-hide-fallback { flex-wrap: wrap; max-width: 100%; }
+  .wl-generated { white-space: normal; }
 }
 @media (max-width: 1100px) {
   .wl-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2659,6 +2680,9 @@ input:focus-visible, a:focus-visible {
 }
 @media (max-width: 900px) {
   .wl-board { grid-template-columns: 1fr; }
+}
+@media (max-width: 899px) {
+  .view-watchlist { width: calc(100vw - 48px); max-width: 100%; min-width: 0; }
 }
 .wl-tier-select {
   font-size: 12px; color: var(--text); background-color: var(--field);
@@ -2792,7 +2816,7 @@ input:focus-visible, a:focus-visible {
 @media (max-width: 800px) {
   .modal.modal-conviction { padding: var(--sp-4); }
   .modal-conviction .idx-head h3 { font-size: 26px; }
-  .cv-duel { grid-template-columns: 1fr; gap: 12px; }
+  .cv-duel { grid-template-columns: 1fr; gap: 12px; flex: 0 0 auto; min-height: auto; }
   .cv-side:first-of-type { grid-column: 1; grid-row: 1; }
   .cv-side:last-of-type { grid-column: 1; grid-row: 3; }
   .cv-vs {
@@ -2800,6 +2824,8 @@ input:focus-visible, a:focus-visible {
     font-size: 28px; display: block;
   }
   .cv-card { padding: var(--sp-4); }
+  .cv-card-dial .wl-dial { max-width: 170px; }
+  .cv-foot { margin-top: 4px; }
   /* Résultat lisible à 390 px : le nom long disparaît (le ticker suffit), la
      colonne Rang s'efface (l'ordre du tableau la donne déjà) et le cadran se
      resserre ; la table reste dans la largeur, sans coupe. */
@@ -2812,7 +2838,8 @@ input:focus-visible, a:focus-visible {
   .cv-score { width: 52px; }
   .cv-score .wl-dial { max-width: 50px; }
   .cv-score .wl-dial-text { font-size: 17px; }
-  .cv-badge { margin-left: 3px; padding: 1px 4px; }
+  .cv-delta { white-space: normal; }
+  .cv-badge { margin-left: 2px; padding: 1px 5px; }
   .cv-duels { font-size: 12px; }
   /* Le compteur du header est déjà répété dans le pied ; à 390 px il se coupe
      et s'intercale dans le titre. On le masque, le pied garde l'information. */
