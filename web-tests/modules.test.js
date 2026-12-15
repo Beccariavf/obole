@@ -114,6 +114,7 @@ describe("découpage du front (modules ES)", () => {
       "util.js",
       "watchlist-dials.js",
       "conviction.js",
+      "hero-zones.js",
     ]);
     const modules = readdirSync(WEB_DIR).filter(
       (f) => f.endsWith(".js") && f !== "app.js",

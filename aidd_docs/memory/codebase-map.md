@@ -55,5 +55,6 @@ vues d'espace, retour à l'accueil), `search.js`, `screener.js`, `indices.js`, `
 historique des fiches), `watchlist.js`, `watchlist-dials.js`, `calendar.js`,
 `conviction.js`, `conviction-mixin.js`, `markdown.js`.
 Utilitaires : `api.js` (centralise tous les `fetch`), `thresholds.js`
-(maths et seuils reçus de `/api/meta`), `theme.js` (charte couleur), `util.js` (slug,
+(maths et seuils reçus de `/api/meta`), `theme.js` (charte couleur), `hero-zones.js`
+(zones σ du graphe héro, présentation pure), `util.js` (slug,
 parsing CSV et nombres).

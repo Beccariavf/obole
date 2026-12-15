@@ -23,15 +23,16 @@ export const C = {
   // Contraste sur la cellule la plus saturée (corrélation 100 %) où l'accent
   // serait noyé.
   accentLight: "#C7D0FF",
-  // Surlignage de la bande σ contenant le cours (curseur du graphe héro) :
-  // mêmes teintes que goodFill/badFill, un cran plus dense pour rester lisible
-  // par-dessus les bandes déjà remplies. Sorti des littéraux de cursor.js pour
-  // rester dans la charte centralisée.
-  goodBandFill: "rgba(45,75,255,.14)",
-  badBandFill: "rgba(200,30,69,.14)",
+  // Surlignage de la bande σ contenant le cours (graphe héro + curseur) :
+  // deux fois plus dense que goodFill/badFill pour que la zone du cours
+  // ressorte sans changer de teinte (charte #48 §4.12). `neutralBandFill` est
+  // l'équivalent neutre de la bande allumée.
+  goodBandFill: "rgba(45,75,255,.20)",
+  badBandFill: "rgba(200,30,69,.16)",
   // Aire neutre de la section Risque & dynamique (#33) : la chute n'est ni
   // « bonne » ni « mauvaise », elle se lit en gris/ardoise.
   neutralFill: "rgba(107,108,128,.08)",
+  neutralBandFill: "rgba(95,96,116,.16)",
   // Graphe « Prix et valorisation » (#34) : trois familles de couleurs
   // seulement. Bleu = cours et prix juste (C.accent), pêche = valorisation,
   // projection et éventail, teal = dividende (C.teal).

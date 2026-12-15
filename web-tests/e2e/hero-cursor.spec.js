@@ -26,6 +26,9 @@ async function plotGeometry(page) {
 }
 
 async function hoverPlot(page, fx, fy) {
+  // La bande verdict pousse le graphe sous le pli du viewport e2e : on l'amène
+  // dans la zone visible avant de viser ses coordonnées.
+  await page.locator("#chart").scrollIntoViewIfNeeded();
   const geo = await plotGeometry(page);
   const x = geo.left + geo.plotLeft + geo.plotW * fx;
   const y = geo.top + geo.plotTop + geo.plotH * fy;

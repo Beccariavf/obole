@@ -722,10 +722,10 @@ test("référence : la fiche suit la droite persistée et le popover est lisible
     ((state.stats.line * Math.exp(state.stats.b * 5)) / state.price) ** (1 / 5) - 1;
   expect(state.live.distance_sigma.value).toBeCloseTo(expectedZ, 2);
   expect(state.live.potential_5y.value).toBeCloseTo(expectedPot5 * 100, 1);
-  await expect(page.locator(".kpi", { hasText: "Potentiel / an (5 ans)" })).toContainText(
+  await expect(page.locator(".block-fill", { hasText: "Potentiel / an (5 ans)" })).toContainText(
     (expectedPot5 * 100).toFixed(1),
   );
-  await expect(page.locator(".kpi", { hasText: "Performance passée" })).toContainText("3");
+  await expect(page.locator(".block-fill", { hasText: "Performance passée" })).toContainText("3");
 
   // Popover : items bloc lisibles (définition sur deux lignes, autres sur une).
   await page.locator(".watch-ref-btn").click();
