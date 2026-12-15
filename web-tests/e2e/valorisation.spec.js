@@ -33,8 +33,11 @@ test("section Valorisation : KPI, graphique et bascule Matrice", async ({ page }
   await page.goto("/#RI.PA/valorisation");
   await expect(page.locator(".header")).toBeVisible();
 
-  // En-tête : titre + segmented control.
-  await expect(page.locator(".val-head h2")).toHaveText("Calculatrice de prix juste");
+  // En-tête : titre serif « Prix juste », sous-titre (objectif + méthode) et
+  // segmented control.
+  await expect(page.locator(".val-head h2")).toHaveText("Prix juste");
+  await expect(page.locator(".val-sub")).toContainText("Objectif de rendement");
+  await expect(page.locator(".val-sub")).toContainText("Méthode");
   await expect(page.locator(".seg-btn", { hasText: "Graphique" })).toBeVisible();
   await expect(page.locator(".seg-btn", { hasText: "Matrice" })).toBeVisible();
 

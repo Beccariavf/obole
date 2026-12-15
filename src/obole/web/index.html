@@ -639,39 +639,127 @@
       <!-- Partie 1 : calculatrice de prix juste (pleine largeur) + partie 2 :
            courbes continues (croissance, multiples). Le calcul est fait côté
            client (miroir de engine/valuation_calc.py) : aucun aller-retour. -->
-      <div class="section" x-show="activeSection === 'valorisation' && valuationAvailable()">
+      <div class="section val-section" x-show="activeSection === 'valorisation' && valuationAvailable()">
         <div class="val-head">
-          <h2>Calculatrice de prix juste</h2>
+          <div class="val-head-titles">
+            <h2>Prix juste</h2>
+            <p class="val-sub">
+              <span x-text="'Objectif de rendement ' + fmt(valTarget) + ' %/an'"></span>
+              <span class="val-sub-sep" aria-hidden="true">·</span>
+              <span>Méthode : croissance par action puis multiple de sortie</span>
+            </p>
+          </div>
+          <div class="seg-control">
+            <button type="button" class="seg-btn" :class="{ on: valView === 'graph' }"
+                    @click="valView = 'graph'; $nextTick(() => drawValuationChart())">Graphique</button>
+            <button type="button" class="seg-btn" :class="{ on: valView === 'matrix' }"
+                    @click="valView = 'matrix'">Matrice</button>
+          </div>
         </div>
 
-        <!-- KPI de résultat -->
+        <!-- Trois blocs pleins : les chiffres clés de la calculatrice. -->
         <div class="val-kpis">
-          <div class="val-kpi">
+          <div class="val-kpi val-kpi-fair">
             <div class="val-kpi-label" x-text="'Prix juste (objectif ' + fmt(valTarget) + ' %/an)'"></div>
-            <div class="val-kpi-value accent" x-text="fmt(valFairPrice()) + ' ' + (data.identity.currency || '')"></div>
+            <div class="val-kpi-value" x-text="fmt(valFairPrice()) + ' ' + (data.identity.currency || '')"></div>
           </div>
-          <div class="val-kpi">
+          <div class="val-kpi" :class="'val-kpi-' + polarity(valBeatsTarget())">
             <div class="val-kpi-label">Rendement estimé</div>
-            <div class="val-kpi-value" :class="polarity(valBeatsTarget())"
+            <div class="val-kpi-value"
                  x-text="valEstimatedReturn() == null ? '—' : fmt(valEstimatedReturn()) + '%/an'"></div>
           </div>
-          <div class="val-kpi">
+          <div class="val-kpi" :class="'val-kpi-' + polarity(valSafetyMargin() == null ? null : valSafetyMargin() >= 0)">
             <div class="val-kpi-label">Marge de sécurité</div>
-            <div class="val-kpi-value" :class="polarity(valSafetyMargin() == null ? null : valSafetyMargin() >= 0)"
+            <div class="val-kpi-value"
                  x-text="valSafetyMargin() == null ? '—' : fmt(valSafetyMargin()) + '%'"></div>
           </div>
         </div>
 
         <div class="val-layout">
-          <!-- Zone de données : toggle Graphique/Matrice en tête, sans emoji -->
-          <div class="val-view-head">
-            <div class="seg-control">
-              <button type="button" class="seg-btn" :class="{ on: valView === 'graph' }"
-                      @click="valView = 'graph'; $nextTick(() => drawValuationChart())">Graphique</button>
-              <button type="button" class="seg-btn" :class="{ on: valView === 'matrix' }"
-                      @click="valView = 'matrix'">Matrice</button>
+          <!-- Barre Paramètres compacte (Option A) -->
+          <aside class="card val-params">
+            <div class="val-bar">
+              <label class="val-cell">
+                <span>Données</span>
+                <select class="search-input" x-model="valMetric" @change="$nextTick(() => valOnBase())">
+                  <template x-for="m in valuationMetrics()" :key="m.key">
+                    <option :value="m.key" x-text="m.label"></option>
+                  </template>
+                </select>
+              </label>
+              <label class="val-cell">
+                <span>Période</span>
+                <select class="search-input" x-model.number="valPeriod" @change="$nextTick(() => valOnBase())">
+                  <template x-for="p in valPeriods()" :key="p">
+                    <option :value="p" x-text="p + ' ans'"></option>
+                  </template>
+                </select>
+              </label>
+              <label class="val-cell">
+                <span>Croissance %/an</span>
+                <input type="number" step="0.01" class="search-input" x-model.number="valGrowth"
+                       @input="$nextTick(() => valOnParam())" />
+              </label>
+              <label class="val-cell">
+                <span>Multiple final</span>
+                <input type="number" step="0.01" class="search-input" x-model.number="valMultiple"
+                       @input="$nextTick(() => valOnParam())" />
+              </label>
+              <label class="val-cell">
+                <span>Rendement cible %/an</span>
+                <input type="number" step="0.5" class="search-input" x-model.number="valTarget"
+                       @input="$nextTick(() => valOnParam())" />
+              </label>
+              <label class="val-cell val-cell-check">
+                <span>&nbsp;</span>
+                <span class="val-check-inline">
+                  <input type="checkbox" x-model="valIncludeDividends" @change="$nextTick(() => valOnParam())" />
+                  Dividendes
+                </span>
+              </label>
             </div>
-          </div>
+            <div class="val-bar-foot">
+              <div class="val-hints">
+                <span x-show="valForecast() != null">
+                  Prévisions : <b class="val-forecast" x-text="fmt(valForecast()) + '%'"></b>
+                </span>
+                <span x-show="valMedian() != null">
+                  <span x-text="'multiple médian ' + valPeriod + 'A : '"></span><b class="val-median" x-text="fmt(valMedian())"></b>
+                </span>
+                <span x-show="valMedianValue() != null">
+                  <span x-text="'Valeur médiane ' + valPeriod + 'A : '"></span><b class="val-median" x-text="fmt(valMedianValue()) + ' ' + (data.identity.currency || '')"></b>
+                </span>
+              </div>
+              <div class="val-bar-actions">
+                <button class="btn btn-icon" :disabled="valSaving || !canSaveValuation()"
+                        :title="canSaveValuation() ? 'Enregistrer le prix juste' : 'Prix juste non calculable — ajuste les paramètres'"
+                        aria-label="Enregistrer" @click="saveValuation()">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                    <path d="M17 21v-8H7v8M7 3v5h8"/>
+                  </svg>
+                </button>
+                <button class="btn ghost btn-icon" title="Télécharger (CSV)" aria-label="Télécharger"
+                        @click="downloadValuation()">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <path d="M7 10l5 5 5-5M12 15V3"/>
+                  </svg>
+                </button>
+                <button class="btn ghost btn-icon" :disabled="valSaving" title="Réinitialiser le prix juste enregistré"
+                        aria-label="Réinitialiser" @click="resetValuation()">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+                    <path d="M10 11v6M14 11v6"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <p class="val-error" x-show="valError" x-text="valError"></p>
+          </aside>
           <div class="val-main">
             <!-- Vue Graphique : carte « Prix et valorisation » à couches (#34).
                  Pastilles-interrupteurs HTML (pas de légende Plotly) ; un clic
@@ -763,96 +851,12 @@
             </div>
           </div>
 
-          <!-- Barre Paramètres compacte (Option A) -->
-          <aside class="card val-params">
-            <div class="val-bar">
-              <label class="val-cell">
-                <span>Données</span>
-                <select class="search-input" x-model="valMetric" @change="$nextTick(() => valOnBase())">
-                  <template x-for="m in valuationMetrics()" :key="m.key">
-                    <option :value="m.key" x-text="m.label"></option>
-                  </template>
-                </select>
-              </label>
-              <label class="val-cell">
-                <span>Période</span>
-                <select class="search-input" x-model.number="valPeriod" @change="$nextTick(() => valOnBase())">
-                  <template x-for="p in valPeriods()" :key="p">
-                    <option :value="p" x-text="p + ' ans'"></option>
-                  </template>
-                </select>
-              </label>
-              <label class="val-cell">
-                <span>Croissance %/an</span>
-                <input type="number" step="0.01" class="search-input" x-model.number="valGrowth"
-                       @input="$nextTick(() => valOnParam())" />
-              </label>
-              <label class="val-cell">
-                <span>Multiple final</span>
-                <input type="number" step="0.01" class="search-input" x-model.number="valMultiple"
-                       @input="$nextTick(() => valOnParam())" />
-              </label>
-              <label class="val-cell">
-                <span>Rendement cible %/an</span>
-                <input type="number" step="0.5" class="search-input" x-model.number="valTarget"
-                       @input="$nextTick(() => valOnParam())" />
-              </label>
-              <label class="val-cell val-cell-check">
-                <span>&nbsp;</span>
-                <span class="val-check-inline">
-                  <input type="checkbox" x-model="valIncludeDividends" @change="$nextTick(() => valOnParam())" />
-                  Dividendes
-                </span>
-              </label>
-            </div>
-            <div class="val-bar-foot">
-              <div class="val-hints">
-                <span x-show="valForecast() != null">
-                  Prévisions : <b class="val-forecast" x-text="fmt(valForecast()) + '%'"></b>
-                </span>
-                <span x-show="valMedian() != null">
-                  <span x-text="'multiple médian ' + valPeriod + 'A : '"></span><b class="val-median" x-text="fmt(valMedian())"></b>
-                </span>
-                <span x-show="valMedianValue() != null">
-                  <span x-text="'Valeur médiane ' + valPeriod + 'A : '"></span><b class="val-median" x-text="fmt(valMedianValue()) + ' ' + (data.identity.currency || '')"></b>
-                </span>
-              </div>
-              <div class="val-bar-actions">
-                <button class="btn btn-icon" :disabled="valSaving || !canSaveValuation()"
-                        :title="canSaveValuation() ? 'Enregistrer le prix juste' : 'Prix juste non calculable — ajuste les paramètres'"
-                        aria-label="Enregistrer" @click="saveValuation()">
-                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-                    <path d="M17 21v-8H7v8M7 3v5h8"/>
-                  </svg>
-                </button>
-                <button class="btn ghost btn-icon" title="Télécharger (CSV)" aria-label="Télécharger"
-                        @click="downloadValuation()">
-                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                    <path d="M7 10l5 5 5-5M12 15V3"/>
-                  </svg>
-                </button>
-                <button class="btn ghost btn-icon" :disabled="valSaving" title="Réinitialiser le prix juste enregistré"
-                        aria-label="Réinitialiser" @click="resetValuation()">
-                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
-                    <path d="M10 11v6M14 11v6"/>
-                  </svg>
-                </button>
-              </div>
-            </div>
-            <p class="val-error" x-show="valError" x-text="valError"></p>
-          </aside>
         </div>
       </div>
 
       <!-- Partie 2 : courbes continues (croissance par action + multiples) -->
       <template x-for="grp in (activeSection === 'valorisation' ? valuationGroups() : [])" :key="grp.title">
-        <div class="section">
+        <div class="section val-section">
           <h2 x-text="grp.title"></h2>
           <div class="charts-grid">
             <template x-for="c in grp.cards" :key="c.id">
@@ -884,21 +888,21 @@
       <!-- Partie 3 : table « monde de Markovitz » (#33, ex-onglet Momentum).
            Mesure le cours autour de la droite, recalculée côté client sur la
            fenêtre choisie ; les fenêtres viennent de /api/meta (MARKOWITZ). -->
-      <div class="section" x-show="activeSection === 'valorisation' && mkwAvailable()">
+      <div class="section val-section" x-show="activeSection === 'valorisation' && mkwAvailable()">
         <h2>Le monde de Markovitz</h2>
         <div class="charts-grid">
           <div class="card mini wide mkw-card">
             <div class="mkw-toolbar">
-              <div class="period-presets">
-                <button type="button" class="period-chip" :class="{ active: mkwWindow === null }"
+              <div class="seg-control mkw-presets" role="group" aria-label="Fenêtre de la table">
+                <button type="button" class="seg-btn period-chip" :class="{ on: mkwWindow === null }"
                         @click="mkwWindow = null"
                         title="Fenêtre de référence de la valorisation (20 ans, 30 pour les financières)">Réf.</button>
                 <template x-for="w in mkwWindows()" :key="w">
-                  <button type="button" class="period-chip" :class="{ active: mkwWindow === w }"
+                  <button type="button" class="seg-btn period-chip" :class="{ on: mkwWindow === w }"
                           @click="mkwWindow = w" x-text="w ? w + 'A' : 'MAX'"></button>
                 </template>
               </div>
-              <div class="mkw-series">
+              <div class="seg-control mkw-series" role="group" aria-label="Série de cours">
                 <label><input type="radio" name="mkw-series" value="raw" x-model="mkwSeries" /> brut</label>
                 <label :class="{ disabled: !mkwHasAdj() }"
                        :title="mkwHasAdj() ? '' : 'Série ajustée indisponible pour cet indice'">
@@ -1127,13 +1131,9 @@
            document : rien de ce qui est affiché ici n'est persisté en plus du
            texte (CA-TOC11). -->
       <div class="section" id="these-section" x-show="activeSection === 'these'">
-        <h2>Profil société</h2>
-        <div class="card mini profile-card">
-          <!-- Grille UNIQUE fluide (#21.4) : faits et agenda s'enchaînent dans la
-               même grille `auto-fit`. L'ancienne disposition en deux colonnes
-               fixes (`1.1fr 1fr`) réservait la moitié de la largeur à l'agenda,
-               qui ne porte souvent QU'UNE échéance : les 4/5 de la colonne
-               restaient vides. Le libellé de chaque ligne se décrit lui-même. -->
+        <div class="card profile-card">
+          <h2 class="profile-card-title">Profil société</h2>
+          <!-- Grille de définition : libellé 12 px au-dessus, valeur 14 px. -->
           <div class="profile-grid">
             <template x-if="!profileFacts().length && !profileAgenda().length">
               <p class="idx-hint">Aucune information société disponible pour ce titre.</p>
@@ -1165,6 +1165,7 @@
           <template x-if="data.profile?.summary">
             <div class="profile-summary">
               <button type="button" class="profile-toggle"
+                      :aria-expanded="showInfo['profile-summary'] ? 'true' : 'false'"
                       @click="showInfo['profile-summary'] = !showInfo['profile-summary']">
                 <span x-text="showInfo['profile-summary'] ? '▾' : '▸'"></span>
                 <span>Description de l'activité</span>
@@ -1180,7 +1181,7 @@
              bande de données manuelles — au lieu de flotter sur le fond de page. -->
         <div class="card thesis-card" id="thesis-card">
           <div class="thesis-card-head">
-            <span class="thesis-card-title">Thèse</span>
+            <h2 class="thesis-card-title">Thèse</h2>
             <span class="spacer"></span>
             <!-- Statut d'auto-save : jamais silencieux en cas d'échec. -->
             <span class="save-status" :class="thesisStatus" x-show="thesisStatus !== 'idle'">
@@ -1233,20 +1234,32 @@
         <!-- Un SEUL point d'écoute pour les clics du document (cases à cocher
              et ancres internes) : le déléguer aussi sur un ancêtre provoquerait
              un double traitement du même clic (bascule annulée). -->
-        <div class="thesis-body" :class="{ editing: thesisEditing, 'drag-over': thesisDragOver }"
+        <div class="thesis-body"
+             :class="{ editing: thesisEditing, 'drag-over': thesisDragOver, 'is-empty': thesisLoaded && !thesisHasContent() && !thesisEditing }"
              @dragover.prevent="thesisDragOver = true"
              @dragleave.prevent="thesisDragOver = false"
              @drop.prevent="thesisDrop($event)">
           <p class="thesis-loading" x-show="thesisLoading">Chargement de la thèse…</p>
 
-          <!-- ÉTAT VIDE : les trois chemins réels (prompt / écrire / importer),
-               plus le chemin MCP mis en avant — c'est le différenciateur. -->
+          <!-- ÉTAT VIDE (registre vitrine) : icône, titre serif, phrase, action
+               primaire « Écrire », puis les chemins secondaires (prompt, structure,
+               import) et le rappel MCP. -->
           <div class="thesis-empty" x-show="thesisLoaded && !thesisHasContent() && !thesisEditing">
-            <h3>Aucune thèse pour <span x-text="data.identity.name || data.identity.ticker"></span></h3>
-            <p>Une thèse relie les chiffres à ton raisonnement : ce que tu crois, pourquoi, et ce qui l'invaliderait.</p>
+            <div class="thesis-empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"/>
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+              </svg>
+            </div>
+            <h3>Écris ta thèse</h3>
+            <p class="thesis-empty-lead">
+              Pour <b x-text="data.identity.name || data.identity.ticker"></b>, relie les chiffres à
+              ton raisonnement : ce que tu crois, pourquoi, et ce qui l'invaliderait.
+            </p>
             <div class="thesis-empty-actions">
-              <button class="btn small" @click="copyThesisPrompt()">Copier le prompt</button>
-              <button class="btn small ghost" @click="startThesisEdit()">Écrire</button>
+              <button class="btn small" @click="startThesisEdit()">Écrire</button>
+              <button class="btn small ghost" @click="copyThesisPrompt()">Copier le prompt</button>
               <button class="btn small ghost" @click="insertSkeleton(); startThesisEdit()">Insérer une structure</button>
               <label class="btn small ghost thesis-file">
                 Importer un .md
@@ -1411,6 +1424,8 @@
                   <input type="checkbox" :checked="cp.done" :id="'cp-' + cp.id"
                          :disabled="cpBusy" @change="cpToggle(cp, $event.target.checked)" />
                   <label :for="'cp-' + cp.id" x-text="cp.label"></label>
+                  <span class="suivi-cp-pill" :class="{ done: cp.done }"
+                        x-text="cp.done ? 'Validé' : 'À faire'"></span>
                   <button type="button" class="suivi-cp-remove" title="Supprimer ce point"
                           :disabled="cpBusy" @click="cpRemove(cp)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -1443,7 +1458,7 @@
             <span class="earnings-count" x-show="earnLoaded && !earnReports.length && !earnError">
               Aucune fiche pour l'instant.</span>
             <span class="spacer"></span>
-            <button type="button" class="btn small" @click="earnCopyPrompt()"
+            <button type="button" class="btn" @click="earnCopyPrompt()"
                     :disabled="earnLoading">
               <span x-show="!earnCopied">Copier la consigne</span>
               <span x-show="earnCopied" aria-live="polite">Consigne copiée</span>
@@ -1514,7 +1529,7 @@
               <input class="search-input" type="text" x-model="earnSources.lei"
                      placeholder="20 caractères" maxlength="20" aria-label="LEI" />
             </label>
-            <button type="submit" class="btn small ghost earnings-save" :disabled="earnSavingSources">
+            <button type="submit" class="btn ghost earnings-save" :disabled="earnSavingSources">
               <span x-show="!earnSavingSources">Enregistrer</span>
               <span x-show="earnSavingSources">Enregistrement…</span>
             </button>

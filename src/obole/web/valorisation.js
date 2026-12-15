@@ -399,7 +399,8 @@ export function matrixGrid(centerGrowth, centerMultiple, rows, cols, growthStep,
   return { growths, multiples };
 }
 
-// Bucket de couleur d'une cellule (0=rouge, 1=brun, 2=jaune, 3=vert), ancré cible.
+// Bucket de couleur d'une cellule (0=framboise pâle, 1=neutre, 2/3=électrique pâle),
+// ancré sur la cible.
 export function colorBucket(value, targetPct, ratios) {
   if (value == null || targetPct <= 0) return null;
   if (value < 0) return 0;
@@ -1003,32 +1004,32 @@ export const valorisationMixin = {
     }
 
     // 2. Éventail (couche Scénarios) : bornes pessimiste/optimiste autour du
-    // cours actuel, remplissage ambre très pâle. Une valeur hors cadre ne trace
+    // cours actuel, remplissage pêche très pâle. Une valeur hors cadre ne trace
     // pas d'éventail (sa pastille et une note le signalent).
     if (layers.scenarios && m.fanFits && price != null && m.fan.pessimistic != null) {
       traces.push(
-        { x: [m.lastDate, m.horizonDate], y: [price, m.fan.pessimistic], mode: "lines", line: { color: C.valo, width: 1, dash: "dot" }, hoverinfo: "skip" },
-        { x: [m.lastDate, m.horizonDate], y: [price, m.fan.optimistic], mode: "lines", line: { color: C.valo, width: 1, dash: "dot" }, fill: "tonexty", fillcolor: C.valoFill, hoverinfo: "skip" },
+        { x: [m.lastDate, m.horizonDate], y: [price, m.fan.pessimistic], mode: "lines", line: { color: C.pecheInk, width: 1, dash: "dot" }, hoverinfo: "skip" },
+        { x: [m.lastDate, m.horizonDate], y: [price, m.fan.optimistic], mode: "lines", line: { color: C.pecheInk, width: 1, dash: "dot" }, fill: "tonexty", fillcolor: C.valoFill, hoverinfo: "skip" },
       );
     }
 
-    // 3. Cours (bleu), valorisation (ambre, escalier), scénario central.
+    // 3. Cours (électrique), valorisation (pêche, escalier), scénario central.
     traces.push({
       x: m.dates, y: m.priceSeries, name: "Cours", mode: "lines",
-      line: { color: C.accent, width: 1.5 }, hovertemplate: "%{y:.2f}",
+      line: { color: C.accent, width: 2 }, hovertemplate: "%{y:.2f}",
     });
     if (m.hasValo) {
       traces.push({
         x: m.valo.x, y: m.valo.y, name: "Valorisation", mode: "lines",
-        line: { color: C.valo, width: 2.2, shape: "hv" }, hovertemplate: "%{y:.2f}",
+        line: { color: C.pecheInk, width: 2.2, shape: "hv" }, hovertemplate: "%{y:.2f}",
       });
     }
     if (m.fan.central != null && m.fan.central <= m.yMax && price != null) {
       traces.push({
         x: [m.lastDate, m.horizonDate], y: [price, m.fan.central],
         name: "Central", mode: "lines+markers",
-        line: { color: C.valo, width: 1.8, dash: "dot" },
-        marker: { size: [0, 7], color: C.valo }, hovertemplate: "%{y:.2f}",
+        line: { color: C.pecheInk, width: 1.8, dash: "dot" },
+        marker: { size: [0, 7], color: C.pecheInk }, hovertemplate: "%{y:.2f}",
       });
     }
 
@@ -1042,8 +1043,8 @@ export const valorisationMixin = {
       });
     }
 
-    // 5. Dividende/action : bâtons verts dans un étage dédié (axe y2) ; l'année
-    // civile en cours est un bâton CREUX (fond blanc, bord vert).
+    // 5. Dividende/action : bâtons teal dans un étage dédié (axe y2) ; l'année
+    // civile en cours est un bâton CREUX (fond blanc, bord teal).
     if (hasDiv) {
       traces.push({
         x: m.dividends.x, y: m.dividends.y, type: "bar", yaxis: "y2",
@@ -1063,14 +1064,14 @@ export const valorisationMixin = {
     // Pastilles : repères du haut (« aujourd'hui », « horizon N ans »), valeurs
     // de la colonne de droite (au moins 16 px d'écart) et prix juste à gauche.
     const annotations = [
-      { x: m.lastDate, y: 1, yref: "paper", text: "aujourd’hui", showarrow: false, xanchor: "right", yanchor: "bottom", xshift: -4, font: { size: 10, color: C.text } },
-      { x: m.horizonDate, y: 1, yref: "paper", text: `horizon ${m.horizonYears} ans`, showarrow: false, xanchor: "left", yanchor: "bottom", xshift: 4, font: { size: 10, color: C.text } },
+      { x: m.lastDate, y: 1, yref: "paper", text: "aujourd’hui", showarrow: false, xanchor: "right", yanchor: "bottom", xshift: -4, font: { size: 12, color: C.text } },
+      { x: m.horizonDate, y: 1, yref: "paper", text: `horizon ${m.horizonYears} ans`, showarrow: false, xanchor: "left", yanchor: "bottom", xshift: 4, font: { size: 12, color: C.text } },
     ];
     const pill = (x, y, text, color, xanchor = "left") => ({
       x, y, text, showarrow: false, xanchor, yanchor: "middle",
       xshift: xanchor === "left" ? 6 : -6,
-      bgcolor: C.surface, bordercolor: color, borderwidth: 1, borderpad: 2,
-      font: { color, size: 11 },
+      bgcolor: C.surface, bordercolor: color, borderwidth: 1, borderpad: 3,
+      font: { color, size: 12 },
     });
     const plotHeight = Math.max(1, m.height - m.margin.t - m.margin.b);
     const priceHeight = Math.max(1, plotHeight * (hasDiv ? 0.7 : 1));
@@ -1085,7 +1086,7 @@ export const valorisationMixin = {
       minGapPx: 16,
     });
     for (const item of rightPills) {
-      const color = item.key === "central" ? C.valo : C.mutedPill;
+      const color = item.key === "central" ? C.pecheInk : C.mutedPill;
       const text = (item.value > m.yMax ? "↑ " : "") + this.fmt(item.value);
       annotations.push(pill(m.horizonDate, item.y, text, color));
     }
@@ -1097,7 +1098,7 @@ export const valorisationMixin = {
       annotations.push(pill(m.lastDate, fairY, fairText, C.accent, "right"));
     }
     if (hasDiv) {
-      annotations.push({ x: m.dates[m.fromIndex], y: 0.215, yref: "paper", xanchor: "left", yanchor: "bottom", text: "Dividende / action", showarrow: false, font: { size: 11, color: C.text } });
+      annotations.push({ x: m.dates[m.fromIndex], y: 0.215, yref: "paper", xanchor: "left", yanchor: "bottom", text: "Dividende / action", showarrow: false, font: { size: 12, color: C.text } });
     }
 
     const shapes = [
@@ -1111,7 +1112,7 @@ export const valorisationMixin = {
       height: m.height,
       paper_bgcolor: C.surface,
       plot_bgcolor: C.surface,
-      font: { family: C.fontText, size: 11, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       showlegend: false,
       hovermode: "x unified",
       // Axe X ancré SOUS l'étage dividende quand il existe (sinon sous le prix).
