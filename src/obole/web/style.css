@@ -69,6 +69,9 @@
   --font-text: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-num: "Oswald", "Inter", sans-serif;
   --font-title: "Instrument Serif", Georgia, serif;
+  /* lot 2 · équipe F */
+  --pf-glass: color-mix(in srgb, var(--bg) 92%, transparent);
+  --pf-teal-12: color-mix(in srgb, var(--teal) 12%, var(--card));
   /* Texte posé SUR un aplat `--accent` (chips actives, boutons pleins) : un
      token, pour qu'aucune surface ne code sa couleur en dur. */
   /* Chevron des selects (`appearance: none`) : une image de fond ne peut pas
@@ -278,16 +281,18 @@ body {
    disputeraient la même hauteur. */
 .pf-main { flex: 1; min-width: 0; }
 
-/* Onglets horizontaux : remplacent le rail vertical (libellés lisibles). */
-.pf-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; flex-shrink: 0; }
+/* Onglets horizontaux : même langage que les onglets de section de la fiche
+   (texte + trait électrique, jamais de fond coloré). */
+.pf-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 16px; flex-shrink: 0; }
 .pf-tab {
   display: flex; align-items: center; gap: 6px;
-  padding: 9px 16px; font-size: 13.5px; font-weight: 500;
+  padding: 10px 12px; font-family: inherit; font-size: 14px; font-weight: 500;
   color: var(--text-soft); background: none; border: none; cursor: pointer;
   border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: color .12s;
 }
 .pf-tab:hover { color: var(--text); }
-.pf-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.pf-tab.active { color: var(--text); border-bottom-color: var(--accent); }
 .pf-tab.disabled { opacity: .38; cursor: not-allowed; }
 .pf-tab.disabled:hover { color: var(--text-soft); }
 .pf-tab-soon { font-size: 12px; color: var(--neutral); }
@@ -398,8 +403,54 @@ body {
 /* --- Résumé du portefeuille (#17.1) ----------------------------------------
    Grille de lecture rapide : 3 KPI, courbe TWR (vedette) + donut, Top/Flop,
    bandeau compte. Tokens CSS uniquement (aucune couleur en dur). */
-.pf-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.pf-kpis { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); margin-bottom: var(--sp-4); align-items: stretch; }
 .pf-kpi-sub { font-size: 12px; color: var(--text-soft); margin-top: 6px; }
+/* Chiffre-héro : la valeur totale en Oswald 200 56 px, non pleine, puis les
+   deux blocs pleins (Total Return + Dividendes) — jamais plus de trois surfaces
+   de valeurs à l'écran. */
+.pf-hero-kpi {
+  display: flex; flex-direction: column; justify-content: center;
+  padding: var(--sp-5) var(--sp-6); border-radius: var(--r-card);
+}
+.pf-hero-kpi .k-title { font-size: 12px; font-weight: 500; color: var(--text-soft); margin-bottom: 10px; }
+.pf-hero-value {
+  font-family: var(--font-num); font-size: 56px; font-weight: 200;
+  line-height: 1; letter-spacing: -.01em; color: var(--text);
+}
+.pf-hero-sub { font-size: 14px; line-height: 1.4; color: var(--text-soft); margin-top: 10px; }
+.pf-hero-badge {
+  display: inline-flex; align-self: flex-start; margin-top: 14px;
+  padding: 4px 12px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 600; line-height: 1.4;
+}
+.pf-hero-badge.good { color: var(--good-ink); background: var(--good-bg); }
+.pf-hero-badge.bad { color: var(--bad-ink); background: var(--bad-bg); }
+.pf-hero-badge.neutral { color: var(--text-soft); background: var(--neutral-bg); }
+/* Bloc plein (spec §2) : fond pastel, ni filet ni ombre, rayon 16. */
+.pf-block-fill {
+  display: flex; flex-direction: column; justify-content: center;
+  border: none; box-shadow: none; border-radius: var(--r-card);
+  padding: var(--sp-5); background: var(--neutral-bg); color: var(--text);
+}
+.pf-block-fill .k-title {
+  font-size: 12px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; margin-bottom: 10px;
+}
+.pf-block-value { font-family: var(--font-num); font-size: 32px; font-weight: 300; line-height: 1.05; }
+.pf-block-fill .pf-kpi-sub { margin-top: 8px; font-size: 12px; color: var(--text-soft); }
+.pf-block-fill .pf-block-note {
+  display: inline-block; align-self: flex-start; margin-top: 8px;
+  padding: 0; border-radius: 0; background: transparent;
+  font-size: 12px; font-weight: 600; color: var(--text-soft);
+}
+.pf-block-fill.good { background: var(--good-bg); color: var(--good-ink); }
+.pf-block-fill.good .pf-kpi-sub, .pf-block-fill.good .pf-block-note { color: var(--good-ink); }
+.pf-block-fill.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.pf-block-fill.bad .pf-kpi-sub, .pf-block-fill.bad .pf-block-note { color: var(--bad-ink); }
+.pf-block-fill.neutral { background: var(--neutral-bg); color: var(--text); }
+.pf-block-fill.neutral .pf-kpi-sub, .pf-block-fill.neutral .pf-block-note { color: var(--text-soft); }
+.pf-block-div { background: var(--pf-teal-12); color: var(--teal); }
+.pf-block-div .pf-kpi-sub, .pf-block-div .pf-block-note { color: var(--teal); }
 
 /* --- Performance du portefeuille (#17.4) -----------------------------------
    Donut « Répartition des titres » + panneau de stats pondérées, ratios ajustés
@@ -416,21 +467,23 @@ body {
 .pf-context {
   position: sticky; top: var(--head-top); z-index: 6;
   display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap;
-  padding: 10px 16px; margin-bottom: 14px;
-  background: var(--card); border: 1px solid var(--border);
-  border-radius: 12px; box-shadow: var(--shadow);
+  padding: 12px 16px; margin-bottom: 16px;
+  background: var(--pf-glass);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card); box-shadow: var(--shadow);
 }
 .pf-context.busy { opacity: .72; transition: opacity .12s; }
-.pf-context-group { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pf-context-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pf-context-group--bench { margin-left: auto; }
 .pf-context-label {
-  font-size: 12px; font-weight: 700; letter-spacing: .06em;
+  font-size: 12px; font-weight: 600; letter-spacing: .08em;
   text-transform: uppercase; color: var(--text-soft);
 }
 .pf-context-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-/* Contrôle de contexte : hauteur UNIQUE 34 px, rayon 9 px, mêmes bordures pour
-   selects, boutons et chips. Le chevron SVG remplace celui du navigateur
-   (`appearance: none`) pour que les trois familles de contrôles s'alignent. */
+/* Contrôle de contexte : hauteur UNIQUE 34 px, rayon 10 px (spec), mêmes
+   bordures pour selects, boutons et chips. Le chevron SVG remplace celui du
+   navigateur (`appearance: none`) pour que les familles s'alignent. */
 .pf-ctl {
   box-sizing: border-box; height: 34px; min-height: 34px;
   padding: 0 11px; font-size: 13px; line-height: 32px;
@@ -445,20 +498,31 @@ select.pf-ctl {
 }
 .pf-ctl:hover { border-color: var(--accent); color: var(--accent); }
 .pf-ctl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* Bouton du bandeau (« Autre… ») : même gabarit que les selects — inline-flex
-   pour centrer le libellé, sans le line-height de champ. */
+/* Bouton du bandeau (« Autre… ») : bouton secondaire (fond blanc, contour). */
 .pf-ctl-btn {
   display: inline-flex; align-items: center; justify-content: center;
   padding: 0 13px; line-height: 1; font-weight: 500; white-space: nowrap;
-  color: var(--text-soft);
+  color: var(--text); background: var(--card); border-color: var(--border-strong);
 }
+.pf-ctl-btn:hover { border-color: var(--accent); color: var(--accent); }
 .pf-context .pf-presets { margin-left: 0; }
+/* Horizon en segmented control : capsule `--bg-sunk`, onglet actif blanc avec
+   l'ombre légère de la charte. */
+.pf-seg-ctl {
+  display: inline-flex; align-items: center; gap: 2px; padding: 0 2px;
+  height: 34px; background: var(--bg-sunk); border-radius: var(--r-ctl);
+}
 .pf-context .period-chip {
   box-sizing: border-box; height: 34px; min-height: 34px;
-  padding: 0 14px; font-size: 12.5px; line-height: 32px;
-  border-radius: var(--r-ctl); background: var(--card);
+  padding: 0 12px; font-family: inherit; font-size: 13px; font-weight: 500;
+  line-height: 1; border: 1px solid transparent;
+  border-radius: var(--r-ctl); background: transparent; color: var(--text-soft);
 }
-.pf-context .period-chip.active { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.pf-context .period-chip:hover { color: var(--text); border-color: transparent; }
+.pf-context .period-chip.active {
+  color: var(--text); background: var(--card);
+  border-color: var(--border); box-shadow: var(--shadow);
+}
 /* Popover « ticker libre » : ancré SOUS le bouton « Autre… » (aucune modale
    empilée, donc un seul niveau de focus). */
 .pf-bench-free-anchor { position: relative; display: inline-flex; }
@@ -656,6 +720,8 @@ select.pf-ctl {
 @media (max-width: 900px) {
   .pf-summary-grid { grid-template-columns: 1fr; }
   .pf-kpis { grid-template-columns: 1fr; }
+  .pf-hero-kpi { padding: var(--sp-5); }
+  .pf-hero-value { font-size: 48px; }
   .pf-topflop { grid-template-columns: 1fr; }
   .pf-acc-kpis { margin-left: 0; }
   .pf-acc-kpi { border-left: none; padding-left: 0; }

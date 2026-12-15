@@ -580,9 +580,15 @@ export const portfolioMixin = {
     return {
       margin: { l: 48, r: 16, t: 12, b: 28 }, height,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: C.fontText, size: 11, color: C.text },
-      xaxis: { gridcolor: C.grid, showline: false },
-      yaxis: { gridcolor: C.grid, showline: false, ticksuffix: " %" },
+      font: { family: C.fontText, size: 12, color: C.text },
+      xaxis: {
+        gridcolor: C.grid, showline: false,
+        tickfont: { family: C.fontText, size: 12, color: C.text },
+      },
+      yaxis: {
+        gridcolor: C.grid, showline: false, ticksuffix: " %",
+        tickfont: { family: C.fontText, size: 12, color: C.text },
+      },
       showlegend: false,
       ...extra,
     };
@@ -607,11 +613,11 @@ export const portfolioMixin = {
       {
         x: dates, y: s.portfolio.slice(from), name: this.pfPortfolioTraceName(), mode: "lines",
         line: { color: C.accent, width: 2 },
-        fill: "tozeroy", fillcolor: "rgba(45,75,255,.08)",
+        fill: "tozeroy", fillcolor: "rgba(45,75,255,.06)",
       },
       {
         x: dates, y: s.benchmark_curve.slice(from), name: this.pfBenchmarkTraceName(),
-        mode: "lines", line: { color: C.ma1, width: 2 },
+        mode: "lines", line: { color: C.ma1, width: 1.5, dash: "dash" },
       },
     ];
     const height = detail ? CHART_HEIGHTS.detail : CHART_HEIGHTS.portfolio_resume;
@@ -703,22 +709,34 @@ export const portfolioMixin = {
     }
     const width = node.clientWidth || DONUT_FALLBACK_W;
     const height = node.clientHeight || CHART_HEIGHTS.portfolio_donut;
-    const palette = [C.accent, C.teal, C.ma2, C.ma1];
+    // Palette catégorielle ordonnée de la charte : électrique → mauve-ink →
+    // pêche-ink → teal → encre douce (jamais rouge/vert décoratif).
+    const palette = [C.accent, C.mauveInk, C.pecheInk, C.teal, C.ma1];
+    const total = (values || []).reduce((sum, v) => sum + (Number(v) || 0), 0);
+    const totalText = typeof this.portfolioMoney === "function"
+      ? this.portfolioMoney(total) + " €"
+      : "";
     Plotly.react(el, [{
-      type: "pie", hole: 0.62, labels, values,
-      textinfo: "label+percent", textposition: "inside",
-      insidetextorientation: "horizontal",
+      type: "pie", hole: 0.72, labels, values,
+      textinfo: "label+percent", textposition: "outside",
+      textfont: { family: C.fontText, size: 12, color: C.text },
       marker: { colors: labels.map((_, i) => palette[i % palette.length]) },
       sort: false,
-      // Domain plein cadre : le disque occupe tout le conteneur, donc son centre
-      // est le centre du SVG (et non un point flottant recalculé par Plotly).
-      domain: { x: [0, 1], y: [0, 1] },
+      automargin: true,
+      // Domaine centré mais resserré : les étiquettes sont EN DEHORS du disque
+      // (12 px) et doivent rester dans le cadre du conteneur.
+      domain: { x: [0.18, 0.82], y: [0.14, 0.86] },
     }], {
       margin: { l: 0, r: 0, t: 0, b: 0 }, width, height,
       autosize: false,
       paper_bgcolor: "transparent", plot_bgcolor: "transparent",
-      font: { family: C.fontText, size: 11, color: C.text },
+      font: { family: C.fontText, size: 12, color: C.text },
       showlegend: false,
+      annotations: totalText ? [{
+        text: totalText, x: 0.5, y: 0.5, xref: "paper", yref: "paper",
+        showarrow: false,
+        font: { family: C.fontNum, size: 28, color: C.text },
+      }] : [],
     }, { displayModeBar: false, responsive: false });
     this._pfDonutW = { ...(this._pfDonutW || {}), [el]: width };
     // Traceur mémorisé : `_pfRedrawDonut` le rejoue au redimensionnement sans

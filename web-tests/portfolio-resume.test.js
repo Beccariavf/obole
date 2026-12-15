@@ -87,7 +87,7 @@ describe("parité des benchmarks du portefeuille (config.py -> front)", () => {
     const block = css.slice(start, css.indexOf(".pf-perf-top {", start));
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     expect(block).toMatch(/var\(--chevron-soft\)/);
-    expect(block).toMatch(/var\(--on-accent\)/);
+    expect(block).toMatch(/var\(--pf-glass\)/);
   });
 });
 
@@ -407,13 +407,18 @@ describe("mixin Résumé — donut centré (layout explicite + resize)", () => {
     expect(seen.layout.height).toBe(320);
     expect(seen.layout.autosize).toBe(false);
     expect(seen.layout.showlegend).toBe(false);
-    // La galette reste un cercle (hauteur = largeur du disque côté Plotly).
-    expect(seen.traces[0].hole).toBe(0.62);
-    expect(seen.traces[0].domain).toEqual({ x: [0, 1], y: [0, 1] });
-    // Libellés DANS le disque : en « outside », les noms longs des parts
-    // étroites débordaient du SVG et étaient rognés.
-    expect(seen.traces[0].textposition).toBe("inside");
-    expect(seen.traces[0].insidetextorientation).toBe("horizontal");
+    // La galette reste un cercle fin (trou 72 %) et centrée dans le cadre.
+    expect(seen.traces[0].hole).toBe(0.72);
+    expect(seen.traces[0].domain.x[0] + seen.traces[0].domain.x[1]).toBeCloseTo(1);
+    expect(seen.traces[0].domain.y[0] + seen.traces[0].domain.y[1]).toBeCloseTo(1);
+    // Étiquettes EN DEHORS du disque (12 px) ; la marge du domaine les garde
+    // dans le SVG sans les rogner.
+    expect(seen.traces[0].textposition).toBe("outside");
+    expect(seen.traces[0].automargin).toBe(true);
+    expect(seen.traces[0].textfont.size).toBe(12);
+    // Total au centre, en Oswald.
+    expect(seen.layout.annotations[0].text).toContain("€");
+    expect(seen.layout.annotations[0].font.family).toContain("Oswald");
     spy.mockRestore();
   });
 

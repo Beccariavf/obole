@@ -2202,7 +2202,7 @@
         <div class="pf-context-group" x-show="portfolioControls().period">
           <span class="pf-context-label">Période</span>
           <div class="pf-context-row">
-            <span class="period-presets pf-presets">
+            <span class="period-presets pf-presets pf-seg-ctl" role="group" aria-label="Horizon">
               <template x-for="p in pfPeriods" :key="p">
                 <button type="button" class="period-chip"
                         :class="{ active: pfPeriod === p }"
@@ -2538,29 +2538,31 @@
           <p class="idx-hint" x-show="pfSummaryError" style="color:var(--bad)" x-text="pfSummaryError"></p>
           <p class="idx-hint" x-show="pfSummaryLoading" style="color:var(--accent)">Calcul de la performance…</p>
 
-          <!-- 3 cartes KPI : Valeur totale · Total Return · Dividendes -->
+          <!-- Chiffre-héro + deux blocs pleins : Valeur totale (non pleine) ·
+               Total Return · Dividendes (3 surfaces de valeurs maximum). -->
           <div class="pf-kpis">
-            <div class="card kpi">
+            <div class="card kpi pf-hero-kpi">
               <div class="k-title">Valeur totale</div>
-              <div class="k-value" x-text="pfKpis().total_value.value"></div>
-              <div class="pf-kpi-sub" x-text="pfKpis().total_value.sub"></div>
-              <span class="k-label" :class="polarity(pfKpis().total_value.good)"
+              <div class="k-value pf-hero-value" x-text="pfKpis().total_value.value"></div>
+              <div class="pf-hero-sub" x-text="pfKpis().total_value.sub"></div>
+              <span class="pf-hero-badge k-label" :class="polarity(pfKpis().total_value.good)"
                     x-show="pfKpis().total_value.label"
                     x-text="pfKpis().total_value.label + ' ' + pfKpis().total_value.sub2"></span>
             </div>
-            <div class="card kpi">
+            <div class="card kpi block-fill pf-block-fill pf-block-tr"
+                 :class="polarity(pfKpis().total_return.good)">
               <div class="k-title">Total Return</div>
-              <div class="k-value" x-text="pfKpis().total_return.value"></div>
+              <div class="k-value pf-block-value" x-text="pfKpis().total_return.value"></div>
               <div class="pf-kpi-sub" x-text="pfKpis().total_return.sub"></div>
-              <span class="k-label" :class="polarity(pfKpis().total_return.good)"
+              <span class="k-label pf-block-note" :class="polarity(pfKpis().total_return.good)"
                     x-show="pfKpis().total_return.label"
                     x-text="pfKpis().total_return.label + ' ' + pfKpis().total_return.sub2"></span>
             </div>
-            <div class="card kpi">
+            <div class="card kpi block-fill pf-block-fill pf-block-div">
               <div class="k-title">Dividendes</div>
-              <div class="k-value" x-text="pfKpis().dividends.value"></div>
+              <div class="k-value pf-block-value" x-text="pfKpis().dividends.value"></div>
               <div class="pf-kpi-sub" x-text="pfKpis().dividends.sub"></div>
-              <span class="k-label" :class="polarity(pfKpis().dividends.good)"
+              <span class="k-label pf-block-note" :class="polarity(pfKpis().dividends.good)"
                     x-show="pfKpis().dividends.label"
                     x-text="pfKpis().dividends.label + ' ' + pfKpis().dividends.sub2"></span>
             </div>
