@@ -41,13 +41,11 @@ export function zoneIndex(z, labels) {
   return 0;
 }
 
-// Remplissage d'une bande σ : teinte de polarité serveur (`good`), densifiée
-// quand la bande est celle du dernier cours. `C` est injecté pour garder ce
-// module testable sans DOM.
+// Remplissage d'une bande σ : voile léger selon la polarité serveur (`good`),
+// densifié quand c'est la zone du dernier cours (`active`) ; neutre = aucun
+// voile. `C` est injecté pour garder ce module testable sans DOM.
 export function zoneFill(good, active, C) {
-  const key = good === true ? "good" : good === false ? "bad" : "neutral";
-  if (active) {
-    return key === "good" ? C.goodBandFill : key === "bad" ? C.badBandFill : C.neutralBandFill;
-  }
-  return key === "good" ? C.goodFill : key === "bad" ? C.badFill : C.neutralFill;
+  if (good === true) return active ? C.zoneGoodLit : C.zoneGood;
+  if (good === false) return active ? C.zoneBadLit : C.zoneBad;
+  return null;
 }

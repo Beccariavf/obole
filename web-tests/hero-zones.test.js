@@ -52,7 +52,7 @@ describe("zones σ du graphe héro (source unique /api/meta)", () => {
     }
   });
 
-  it("allume la bande de la zone courante avec sa teinte de polarité", () => {
+  it("allume la bande de la zone courante avec son voile de polarité", () => {
     const zones = heroZones(labels);
     zones.forEach((zone, i) => {
       const z = sampleZ(zone);
@@ -60,10 +60,14 @@ describe("zones σ du graphe héro (source unique /api/meta)", () => {
       const good = scored(z, "distance", 2).good;
       const activeFill = zoneFill(good, active === i, C);
       const calmFill = zoneFill(good, false, C);
+      if (good == null) {
+        expect(activeFill).toBeNull();
+        expect(calmFill).toBeNull();
+        return;
+      }
       expect(activeFill).not.toBe(calmFill);
-      expect(activeFill).toBe(
-        good === true ? C.goodBandFill : good === false ? C.badBandFill : C.neutralBandFill,
-      );
+      expect(activeFill).toBe(good === true ? C.zoneGoodLit : C.zoneBadLit);
+      expect(calmFill).toBe(good === true ? C.zoneGood : C.zoneBad);
     });
   });
 

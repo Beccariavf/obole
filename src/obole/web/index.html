@@ -219,7 +219,7 @@
           <div class="verdict-head">
             <div class="verdict-kicker">Distance à la droite d'Obole</div>
             <div class="verdict-z-row">
-              <span class="verdict-z" x-text="ind('distance_sigma').value ?? '—'"></span>
+              <span class="verdict-z" x-text="fmtVerdictZ(ind('distance_sigma').value)"></span>
               <span class="verdict-sigma">σ</span>
             </div>
             <span class="k-label" :class="polarity(ind('distance_sigma').good)"
@@ -301,21 +301,22 @@
 
         <div class="hero-chart-row">
           <div class="chart-stack"><div id="chart"></div></div>
-          <!-- Règle des zones (fiche 4.13) : libellés et bornes serveur. -->
-          <aside class="hero-zones" aria-label="Zones de distance à la droite d'Obole">
-            <template x-for="zone in heroZoneList()" :key="zone.label">
-              <div class="hero-zone"
-                   :class="'z-' + (zone.good === true ? 'good' : zone.good === false ? 'bad' : 'neutral') + (zone.current ? ' is-current' : '')"
-                   :aria-current="zone.current ? 'true' : null"
-                   :data-zone="zone.label">
-                <span class="hero-zone-tri" x-show="zone.current" aria-hidden="true">◀</span>
-                <span class="hero-zone-text">
-                  <span class="hero-zone-label" x-text="zone.label"></span>
-                  <span class="hero-zone-bound" x-text="zone.bound"></span>
-                </span>
-              </div>
-            </template>
-          </aside>
+        </div>
+
+        <!-- Règle des zones (fiche 4.13) : libellés et bornes serveur, en
+             rangée horizontale sous le graphe (du plus décoté au plus cher). -->
+        <div class="hero-zones" role="group" aria-label="Zones de distance à la droite d'Obole">
+          <template x-for="zone in heroZoneList()" :key="zone.label">
+            <div class="hero-zone"
+                 :class="'z-' + (zone.good === true ? 'good' : zone.good === false ? 'bad' : 'neutral') + (zone.current ? ' is-current' : '')"
+                 :aria-current="zone.current ? 'true' : null"
+                 :data-zone="zone.label">
+              <span class="hero-zone-text">
+                <span class="hero-zone-label" x-text="zone.label"></span>
+                <span class="hero-zone-bound" x-text="zone.bound"></span>
+              </span>
+            </div>
+          </template>
         </div>
 
         <!-- Slider de période à deux poignées (style référence) -->
