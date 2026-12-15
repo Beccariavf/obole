@@ -35,7 +35,7 @@ test("fiche RI.PA : le graphe héro se trace", async ({ page }) => {
     .toBeGreaterThan(0);
 
   // Les indicateurs de la fiche sont calculés (pas d'état vide).
-  await expect(page.locator(".kpi").first()).toBeVisible();
+  await expect(page.locator(".hero-read-card[data-card='perf']")).toBeVisible();
 
   expect(externalRequests, "aucune requête hors localhost (C14)").toEqual([]);
   expect(consoleErrors, "aucune erreur JS en console").toEqual([]);

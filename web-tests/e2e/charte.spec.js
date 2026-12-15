@@ -17,7 +17,7 @@ test("charte : polices locales et aucune requête hors 127.0.0.1", async ({ page
   // Attend que les fontes déclarées soient effectivement chargées.
   const polices = await page.evaluate(async () => {
     await document.fonts.ready;
-    const cs = getComputedStyle(document.querySelector(".kpi .k-value"));
+    const cs = getComputedStyle(document.querySelector(".hero-read-card.is-perf .hero-read-value"));
     return {
       oswald: document.fonts.check("300 32px Oswald"),
       fontFamily: cs.fontFamily,
@@ -28,7 +28,7 @@ test("charte : polices locales et aucune requête hors 127.0.0.1", async ({ page
   expect(polices.oswald, "Oswald 300 doit être chargée").toBe(true);
   expect(polices.fontFamily).toContain("Oswald");
   expect(polices.fontWeight).toBe("300");
-  // Tuile calme du Résumé : chiffre-clé Oswald 300 28 px (charte #48 §1).
-  expect(polices.fontSize).toBe("28px");
+  // Colonne de lecture du Résumé : chiffre-clé Oswald 300 48 px (charte #48 §1).
+  expect(polices.fontSize).toBe("48px");
   expect(requetesExternes, "aucune requête ne doit sortir de 127.0.0.1").toEqual([]);
 });
