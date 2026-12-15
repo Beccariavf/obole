@@ -4,7 +4,7 @@
 export const C = {
   // Rôles communs serveur / CSS / Plotly.
   bg: "#FAF6EE", card: "#FFFFFF", border: "#EEE6D6",
-  accent: "#2D4BFF", good: "#2D4BFF", bad: "#C81E45", neutral: "#6B6C80",
+  accent: "#2D4BFF", good: "#2D4BFF", bad: "#C81E45", neutral: "#5F6074",
   goodBg: "#E9EDFF", badBg: "#F8E0E6",
   goodFill: "rgba(45,75,255,.10)", badFill: "rgba(200,30,69,.08)",
   grid: "#F1ECE2", text: "#55566E", ma1: "#55566E", ma2: "#1A1A2E",
@@ -18,7 +18,7 @@ export const C = {
   // 2e couleur de la palette catégorielle unifiée (cf. conventions projet) :
   // sert les séries secondaires (rachats, 2e ligne de ratios, dividende) sans
   // rouge ni vert.
-  teal: "#0F8A7E",
+  teal: "#0D7A70",
   // Bleu clair : anneau de la diagonale de la matrice de corrélation (#17.3).
   // Contraste sur la cellule la plus saturée (corrélation 100 %) où l'accent
   // serait noyé.

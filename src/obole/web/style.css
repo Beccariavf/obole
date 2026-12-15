@@ -19,13 +19,17 @@
   --bad: #C81E45;
   --bad-bg: #F8E0E6;
   --bad-ink: #8E1230;
-  --neutral: #6B6C80;
+  --neutral: #5F6074;
   --neutral-bg: #F1ECE2;
   --mauve: #E4CBEE;
   --mauve-ink: #9550B4;
   --peche: #F9D2B4;
   --peche-ink: #C9611E;
-  --teal: #0F8A7E;
+  /* Texte posé SUR un fond pastel : l'encre saturée n'y atteint pas l'AA
+     (pêche 2.9:1, mauve 3.5:1) ; ces tons profonds montent à ~6:1. */
+  --peche-text: #7A3509;
+  --mauve-text: #6B2E86;
+  --teal: #0D7A70;
   --teal-bg: #DCF3F0;
   --warn-bg: #FDF1DC;
   --warn-ink: #8A4B0F;

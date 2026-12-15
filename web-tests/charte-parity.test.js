@@ -56,13 +56,13 @@ describe("charte #48 — jetons de :root", () => {
       "--bad": "#C81E45",
       "--bad-bg": "#F8E0E6",
       "--bad-ink": "#8E1230",
-      "--neutral": "#6B6C80",
+      "--neutral": "#5F6074",
       "--neutral-bg": "#F1ECE2",
       "--mauve": "#E4CBEE",
       "--mauve-ink": "#9550B4",
       "--peche": "#F9D2B4",
       "--peche-ink": "#C9611E",
-      "--teal": "#0F8A7E",
+      "--teal": "#0D7A70",
       "--warn-bg": "#FDF1DC",
       "--warn-ink": "#8A4B0F",
       "--warn-border": "#F2D3A0",
@@ -140,7 +140,7 @@ describe("charte #48 — parité config.py <-> theme.js::C <-> :root", () => {
     expect(parseJsColor("peche")).toBe("#F9D2B4");
     expect(parseJsColor("pecheInk")).toBe("#C9611E");
     expect(parseJsColor("valo")).toBe("#C9611E");
-    expect(parseJsColor("teal")).toBe("#0F8A7E");
+    expect(parseJsColor("teal")).toBe("#0D7A70");
     expect(themeSource).toMatch(/fontNum:\s*"Oswald, Inter, sans-serif"/);
     expect(themeSource).toMatch(/fontText:\s*"Inter, sans-serif"/);
   });
