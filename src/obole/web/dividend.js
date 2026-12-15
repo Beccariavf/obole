@@ -87,8 +87,8 @@ export const dividendMixin = {
     const push = (title, value, display, good = null) => {
       if (value != null) out.push({ title, display, good });
     };
-    push("Yield (TTM)", d.yield_pct, d.yield_pct != null ? d.yield_pct + " %" : null);
-    push("Payout (TTM)", d.payout_pct, d.payout_pct != null ? d.payout_pct + " %" : null,
+    push("Yield (TTM)", d.yield_pct, d.yield_pct != null ? this.fmt(d.yield_pct) + " %" : null);
+    push("Payout (TTM)", d.payout_pct, d.payout_pct != null ? this.fmt(d.payout_pct) + " %" : null,
       dividendGood("Earnings Payout Ratio", d.payout_pct));
     const inc = stats.increase_years;
     push("Années d'augmentation", inc, inc != null ? this.fmt(inc) + " an" + (inc > 1 ? "s" : "") : null);
@@ -96,7 +96,7 @@ export const dividendMixin = {
     push("Années sans baisse", noCut, noCut != null ? this.fmt(noCut) + " an" + (noCut > 1 ? "s" : "") : null);
     for (const h of DIVIDEND_CAGR_HORIZONS) {
       const g = (stats.cagr || {})[h];
-      push("CAGR " + h + "A", g, g == null ? null : (g >= 0 ? "+" : "") + g.toFixed(2) + " %",
+      push("CAGR " + h + "A", g, g == null ? null : (g >= 0 ? "+" : "") + this.fmt(g) + " %",
         g == null ? null : g >= 0);
     }
     if (stats.frequency) out.push({ title: "Fréquence", display: stats.frequency, good: null });
@@ -295,8 +295,10 @@ export const dividendMixin = {
     const years = this._divYears();
     const values = this._divValues();
     const trace = this._annualTrace(years, values, C.accent);
+    const amountTicks = this._frAmountAxis(values);
     Plotly.react(el, [trace],
-      this.miniLayout({ xRange: yearRange || this.defaultYearRange(years), height, bargap: 0.4 }),
+      this.miniLayout({ xRange: yearRange || this.defaultYearRange(years), height, bargap: 0.4,
+        ...(amountTicks ? { yaxis: amountTicks } : {}) }),
       { displayModeBar: false, responsive: true });
   },
 
@@ -329,7 +331,7 @@ export const dividendMixin = {
     const years = this.dividendSeriesYears(card);
     Plotly.react(el, traces, this.miniLayout({
       xRange: years.length ? [years[0] - 0.5, years[years.length - 1] + 0.5] : null,
-      showlegend: true, height, yaxis: { ticksuffix: " %" },
+      showlegend: traces.length > 1, height, yaxis: { ticksuffix: " %" },
     }), { displayModeBar: false, responsive: true });
   },
 
@@ -346,9 +348,11 @@ export const dividendMixin = {
         marker: { color: values.map((_, idx) => barShade(color, idx === values.length - 1)) } };
     });
     const years = this.dividendSeriesYears(card);
+    const amountTicks = this._frAmountAxis(traces.flatMap((t) => t.y || []));
     Plotly.react(el, traces, this.miniLayout({
       xRange: years.length ? [years[0] - 0.5, years[years.length - 1] + 0.5] : null,
-      barmode: "stack", showlegend: true, height, bargap: 0.4,
+      barmode: "stack", showlegend: traces.length > 1, height, bargap: 0.4,
+      ...(amountTicks ? { yaxis: amountTicks } : {}),
     }), { displayModeBar: false, responsive: true });
   },
 
@@ -385,8 +389,8 @@ export const dividendMixin = {
   dividendPerfPills() {
     const { perf, cagr } = this._divPerfAndCagr();
     const out = [];
-    if (perf != null) out.push({ label: "Perf", display: (perf >= 0 ? "+" : "") + perf.toFixed(2) + " %", good: perf >= 0 });
-    if (cagr != null) out.push({ label: "CAGR", display: (cagr >= 0 ? "+" : "") + cagr.toFixed(2) + " %", good: cagr >= 0 });
+    if (perf != null) out.push({ label: "Perf", display: (perf >= 0 ? "+" : "") + perf.toFixed(2).replace(".", ",") + " %", good: perf >= 0 });
+    if (cagr != null) out.push({ label: "CAGR", display: (cagr >= 0 ? "+" : "") + cagr.toFixed(2).replace(".", ",") + " %", good: cagr >= 0 });
     return out;
   },
 
