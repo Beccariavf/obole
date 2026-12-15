@@ -61,6 +61,8 @@ obole = [
     "web/vendor/*.js",
     "web/vendor/*.css",
     "web/vendor/inter/*",
+    "web/vendor/oswald/*",
+    "web/vendor/instrument-serif/*",
 ]
 
 # Source unique de la version : `src/obole/__init__.py::__version__`.
