@@ -114,6 +114,7 @@ chantier est classé selon ce qu'il risque de casser :
 | 46 | Résultats d'entreprise : analyse de chaque publication (MCP) | 🟡 Q2 | 🟢 | 1-2 sessions | **fait** | [→](chantiers/46-resultats-entreprise.md) |
 | 47 | Calendrier : résultats et dividendes à venir | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/47-calendrier.md) |
 | 48 | **Nouvelle charte graphique** (crème, électrique, mauve, pêche ; registres vitrine/outil) | 🟡 Q2 | 🟠 | 7 jalons | fait | [→](chantiers/48-charte-graphique.md) |
+| 50 | **Base de comptes officiels ESEF** (collecte AMF/DILA, historique 2020+, mise à jour hebdomadaire) | 🟡 Q2 | 🟠 | 2 jalons | en cours | [→](chantiers/50-base-comptes-esef.md) |
 | — | Screener (J0–J5ter ✅ · J6 Europe restant) | 🔵 Q3 | 🟠 | — | en cours | [→](chantiers/screener.md) |
 
 ### Sous-fiches Portefeuille (#17)
