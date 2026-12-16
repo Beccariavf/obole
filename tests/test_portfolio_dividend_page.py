@@ -608,7 +608,6 @@ class TestServiceDividendPage:
                     kind=CompanyKind.INDUSTRIAL,
                     available_years=0,
                     fetched_at=_dt.date(2024, 1, 1),
-                    market={},
                     health_rows={},
                     model_version=yahoo_mod.MODEL_VERSION,
                 ),

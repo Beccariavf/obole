@@ -105,7 +105,39 @@ def _derive(name: str, get):
         return _div(get("Résultat opérationnel"), _absv(interest))
     if name == "BFR / CA":
         return _div(get("BFR (working capital)"), get("Chiffre d'affaires"), 100)
+    # --- Schéma financier (#49 4.4) ------------------------------------------
+    if name == "Actif net tangible":
+        equity = get("Actif net")
+        intangibles = get("Écarts d'acquisition et incorporels")
+        if equity is None or intangibles is None:
+            return None
+        return equity - intangibles
+    if name == "Actif net tangible par action":
+        return _div(get("Actif net tangible"), get("Actions en circulation"))
+    if name == "BNPA dilué":
+        # Repli documenté quand yfinance n'expose pas `Diluted EPS`.
+        return _div(get("Bénéfice net"), get("Actions en circulation"))
+    if name == "ROTE":
+        # ROTE = Bénéfice net / actif net tangible moyen (ouverture + clôture si
+        # les deux exercices existent, sinon clôture — ROE reste sur la clôture).
+        tangible = get("Actif net tangible")
+        if tangible is None:
+            return None
+        prev = get("_tangible_prev")
+        base = tangible if prev is None else (tangible + prev) / 2
+        return _div(get("Bénéfice net"), base, 100)
+    if name == "Coefficient d'exploitation":
+        return _div(get("Charges d'exploitation"), get("Revenus"), 100)
+    if name == "Coût du risque (pb)":
+        return _div(get("Coût du risque"), get("Encours de crédits clients"), 10_000)
     return None
+
+
+def _sort_year_columns(table: pd.DataFrame) -> pd.DataFrame:
+    """Colonnes en années entières, triées du plus récent au plus ancien."""
+    table = table.copy()
+    table.columns = [c.year if hasattr(c, "year") else int(c) for c in table.columns]
+    return table.reindex(columns=sorted(table.columns, reverse=True))
 
 
 def build_table(
@@ -144,34 +176,66 @@ def build_table(
     fcf = _row(cashflow, "Free Cash Flow")
     capex = _row(cashflow, "Capital Expenditure")
     sbc = _row(cashflow, "Stock Based Compensation")
+    # Postes financiers (noms yfinance propres, #49 4.4).
+    fin_revenue = _first_row(financials, "Operating Revenue", "Total Revenue")
+    fin_operating_expense = _row(financials, "Operating Expense")
+    fin_net_income = _first_row(financials, "Net Income Common Stockholders", "Net Income")
+    intangibles = _row(balance_sheet, "Goodwill And Other Intangible Assets")
 
     data: dict[str, pd.Series] = {}
 
     if kind is CompanyKind.FINANCIAL:
-        # Schéma bancaire : postes propres, sans CA/marge op.
+        # Schéma bancaire / assurance : postes propres, sans CA/marge op.
         sources = {
+            "Revenus": fin_revenue,
+            "Charges d'exploitation": fin_operating_expense,
+            "Bénéfice net": fin_net_income,
+            "BNPA dilué": diluted_eps,
             "Total de l'actif": total_assets,
             "Actif net": equity,
-            "Bénéfice net": net_income,
+            "Écarts d'acquisition et incorporels": intangibles,
+            "Actions en circulation": shares,
         }
         for name, series in sources.items():
             if series is not None:
                 data[name] = series
-        # Getter depuis les données déjà posées (Series) : ROA/ROE se dérivent de
-        # « Bénéfice net » / « Total de l'actif » / « Actif net ». `_total_assets`
-        # et « Capitaux propres » (alias d'« Actif net ») sont câblés pour que la
-        # dérivation financière partage EXACTEMENT les formules du recalcul manuel.
-        getter = lambda key: {  # noqa: E731 — accesseur de postes dérivés
-            "Bénéfice net": data.get("Bénéfice net"),
-            "_total_assets": data.get("Total de l'actif"),
-            "Capitaux propres": data.get("Actif net"),
-        }.get(key)
-        for name, role in config.FINANCIAL_METRICS:
-            if role != "derived":
-                continue
-            value = _derive(name, getter)
-            if value is not None:
-                data[name] = value
+        if data:
+            # Aligne les séries sources avant dérivation : le ROTE lit
+            # l'exercice précédent (moyenne ouverture/clôture) et l'ordre des
+            # colonnes doit être déterministe (récent d'abord).
+            source_df = _sort_year_columns(pd.DataFrame(data).T)
+            data = {name: source_df.loc[name] for name in source_df.index}
+
+            def getter(key: str):  # noqa: E306 — accesseur local partagé
+                if key == "Capitaux propres":
+                    return data.get("Actif net")
+                if key == "_total_assets":
+                    return data.get("Total de l'actif")
+                if key == "_tangible_prev":
+                    tangible = data.get("Actif net tangible")
+                    if tangible is None:
+                        return None
+                    # Colonnes décroissantes : shift(-1) ramène l'exercice
+                    # précédent (ouverture) sur la ligne de clôture. Sans
+                    # exercice précédent, on retombe sur la clôture.
+                    prev = tangible.shift(-1)
+                    return prev.where(prev.notna(), tangible)
+                return data.get(key)
+
+            # BNPA dilué : source yfinance si présente, sinon Bénéfice net /
+            # Actions en circulation (dérivation documentée, #49 4.4).
+            if "BNPA dilué" not in data:
+                diluted = _derive("BNPA dilué", getter)
+                if diluted is not None:
+                    data["BNPA dilué"] = diluted
+            # Getter unique : la dérivation financière partage EXACTEMENT les
+            # formules du recalcul après saisie manuelle (`_derive`).
+            for name, role in config.FINANCIAL_METRICS:
+                if role != "derived":
+                    continue
+                value = _derive(name, getter)
+                if value is not None:
+                    data[name] = value
     else:
         # Schéma industriel/commercial.
         # -- Croissance --
@@ -247,14 +311,22 @@ def build_table(
     if not data:
         return pd.DataFrame()
     table = pd.DataFrame(data).T  # lignes = métriques, colonnes = années
-    table.columns = [c.year for c in table.columns]
+    # Normalise les colonnes en années entières puis les trie du plus récent au
+    # plus ancien, QUELLE QUE SOIT la source (yfinance rend parfois les colonnes
+    # croissantes selon le titre — #49 4.3). Tout le reste du code lit la
+    # colonne 0 comme l'exercice le plus récent.
+    table = _sort_year_columns(table)
     # Ordre des lignes : celui de la taxonomie (source puis dérivé), pour un CSV
     # et un affichage stables. Les lignes hors taxonomie (postes internes d'un
     # merge manuel) restent en fin, dans leur ordre d'insertion.
-    ordered = [m for m in (*_INDUSTRIAL_SOURCE, *_INDUSTRIAL_DERIVED) if m in table.index]
     if kind is CompanyKind.FINANCIAL:
         fin_order = [m for m, _role in config.FINANCIAL_METRICS]
-        ordered = [m for m in fin_order if m in table.index]
+        # Les postes métier absents de yfinance (coût du risque, encours, CSM,
+        # CET1, Solvabilité II) restent des lignes vides du schéma : le template
+        # CSV et l'import manuel les voient sans invention de valeur. `reindex`
+        # ajoute ces lignes vides sans concaténation de blocs all-NA.
+        return table.reindex(fin_order + [m for m in table.index if m not in fin_order])
+    ordered = [m for m in (*_INDUSTRIAL_SOURCE, *_INDUSTRIAL_DERIVED) if m in table.index]
     extra = [m for m in table.index if m not in ordered]
     return table.reindex(ordered + extra)
 
@@ -313,23 +385,26 @@ def cagr(series: pd.Series, years: int) -> float | None:
 
 
 def growth_inputs(table: pd.DataFrame, kind: CompanyKind) -> dict:
-    """CAGR (3 et 5 ans) du CA, du BNPA et du FCF, en %.
+    """CAGR (3 et 5 ans) du CA/Revenus, du BNPA et du FCF, en %.
 
     Clés : 'cagr_revenue_3y', 'cagr_revenue_5y', 'cagr_eps_3y', … (None si N/A).
-    Pas de croissance pour les financières (pas de CA dans leur schéma).
+    Pour une financière : Revenus et BNPA dilué ; pas de FCF (#49).
     """
     out: dict[str, float | None] = {}
-    if kind is CompanyKind.FINANCIAL or table.empty:
+    if table.empty:
         return out
 
-    series_by_key = {
-        "revenue": "Chiffre d'affaires",
+    financial = kind is CompanyKind.FINANCIAL
+    series_by_key: dict[str, str | None] = {
+        "revenue": "Revenus" if financial else "Chiffre d'affaires",
         "eps": "BNPA dilué",
-        "fcf": "Free Cash Flow",
+        "fcf": None if financial else "Free Cash Flow",
     }
     for key, metric in series_by_key.items():
         for h in config.CAGR_HORIZONS:
-            out[f"cagr_{key}_{h}y"] = cagr(table.loc[metric], h) if metric in table.index else None
+            out[f"cagr_{key}_{h}y"] = (
+                cagr(table.loc[metric], h) if metric and metric in table.index else None
+            )
     return out
 
 
@@ -337,26 +412,43 @@ def valuation_rows(
     financials: pd.DataFrame,
     balance_sheet: pd.DataFrame,
     cashflow: pd.DataFrame,
+    kind: CompanyKind = CompanyKind.INDUSTRIAL,
 ) -> dict[str, pd.Series]:
     """Postes BRUTS (non normalisés en %) requis par engine/valuation.build.
 
     Indexés par Timestamp de clôture. Chaque clé est optionnelle : un poste absent
     n'est simplement pas dans le dict -> les ratios qui en dépendent seront None.
     'shares' privilégie le nombre d'actions au bilan (instantané fin d'exercice).
+    Pour une financière (#49) : Bénéfice net (part des actions ordinaires),
+    Revenus d'exploitation, actif net et actif net tangible (pour P/TBV).
     """
     rows: dict[str, pd.Series] = {}
-    candidates = {
-        "shares": _first_row(balance_sheet, "Ordinary Shares Number", "Share Issued"),
-        "net_income": _row(financials, "Net Income"),
-        "revenue": _row(financials, "Total Revenue"),
-        "ebitda": _row(financials, "EBITDA"),
-        "equity": _first_row(
+    if kind is CompanyKind.FINANCIAL:
+        equity = _first_row(
             balance_sheet, "Stockholders Equity", "Total Equity Gross Minority Interest"
-        ),
-        "net_debt": _row(balance_sheet, "Net Debt"),
-        "fcf": _row(cashflow, "Free Cash Flow"),
-        "ocf": _row(cashflow, "Operating Cash Flow"),
-    }
+        )
+        candidates: dict[str, pd.Series | None] = {
+            "shares": _first_row(balance_sheet, "Ordinary Shares Number", "Share Issued"),
+            "net_income": _first_row(financials, "Net Income Common Stockholders", "Net Income"),
+            "revenue": _first_row(financials, "Operating Revenue", "Total Revenue"),
+            "equity": equity,
+        }
+        intangibles = _row(balance_sheet, "Goodwill And Other Intangible Assets")
+        if equity is not None and intangibles is not None:
+            candidates["tangible_equity"] = equity - intangibles
+    else:
+        candidates = {
+            "shares": _first_row(balance_sheet, "Ordinary Shares Number", "Share Issued"),
+            "net_income": _row(financials, "Net Income"),
+            "revenue": _row(financials, "Total Revenue"),
+            "ebitda": _row(financials, "EBITDA"),
+            "equity": _first_row(
+                balance_sheet, "Stockholders Equity", "Total Equity Gross Minority Interest"
+            ),
+            "net_debt": _row(balance_sheet, "Net Debt"),
+            "fcf": _row(cashflow, "Free Cash Flow"),
+            "ocf": _row(cashflow, "Operating Cash Flow"),
+        }
     for key, series in candidates.items():
         if series is not None:
             rows[key] = series
@@ -422,7 +514,22 @@ def _recompute_derived(
     for year in years:
         if year not in table.columns:
             continue
-        get = _manual_getter(table, year, aliases)
+        base_get = _manual_getter(table, year, aliases)
+
+        def get(key: str, _base=base_get, _year=year):
+            # ROTE : l'exercice précédent (ouverture) vient de la colonne la
+            # plus proche strictement antérieure ; absent -> clôture seule.
+            if key == "_tangible_prev" and financial:
+                older = [int(c) for c in table.columns if int(c) < int(_year)]
+                if not older:
+                    return None
+                prev_get = _manual_getter(table, max(older), aliases)
+                value = prev_get("Actif net tangible")
+                if value is None:
+                    value = _derive("Actif net tangible", prev_get)
+                return value
+            return _base(key)
+
         for name in derived:
             value = _derive(name, get)
             if value is None:

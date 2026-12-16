@@ -344,6 +344,7 @@ class TestMeta:
         "labels",
         "label_polarity",
         "ratio_thresholds",
+        "summary_colors",
         "reg_years_default",
         "reg_years_financial",
         "beta_min_points",

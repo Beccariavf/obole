@@ -169,6 +169,25 @@ def target_entry_price(
     return projected / (1 + net_target) ** horizon
 
 
+def justified_ptbv(
+    rote_pct: float | None,
+    cost_of_equity_pct: float | None,
+    growth_pct: float | None,
+) -> float | None:
+    """P/TBV justifié par le ROTE : (ROTE − g) / (cost of equity − g).
+
+    Entrées en pourcentages, résultat en multiple. Renvoie None si le ROTE
+    manque, si un paramètre manque ou si le coût du capital ≤ la croissance
+    (dénominateur nul ou négatif : le modèle n'a pas de sens).
+    """
+    if rote_pct is None or cost_of_equity_pct is None or growth_pct is None:
+        return None
+    denom = cost_of_equity_pct - growth_pct
+    if denom <= 0:
+        return None
+    return (rote_pct - growth_pct) / denom
+
+
 def matrix_grid(
     center_growth_pct: float,
     center_multiple: float,

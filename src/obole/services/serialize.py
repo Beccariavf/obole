@@ -21,6 +21,7 @@ from obole import config
 from obole.data import cache
 from obole.data import events as events_data
 from obole.engine import risk as risk_engine
+from obole.engine.financial import financial_profile
 from obole.models import (
     BasketAnalysis,
     CompanyKind,
@@ -1053,6 +1054,9 @@ def analysis_to_dict(
             "volume": ident.volume,
             "avg_volume": ident.avg_volume,
             "kind": ident.kind.value,
+            "financial_profile": (
+                financial_profile(ident.industry) if ident.kind is CompanyKind.FINANCIAL else None
+            ),
         },
         "indicators": {
             "distance_sigma": _scored(ind.distance_sigma),

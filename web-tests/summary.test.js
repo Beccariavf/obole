@@ -88,6 +88,7 @@ describe("rendu de la grille", () => {
     expect(c.summaryValue({ value: 13, unit: "money" })).toBe("13 EUR");
     expect(c.summaryValue({ value: 194043428864, unit: "money" })).toBe("194,04 Md EUR");
     expect(c.summaryValue({ value: 13.5, unit: "score" })).toBe("13,5/20");
+    expect(c.summaryValue({ value: 35, unit: "bp" })).toBe("35 pb");
   });
 
   it("abrège les volumes et localise le range 52S", () => {

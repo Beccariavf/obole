@@ -25,12 +25,74 @@ from obole.engine import valuation_calc as vc
 from obole.engine.quality import quality_score
 from obole.models import (
     BasketAnalysis,
+    CompanyKind,
     Indicators,
     PriceSeries,
     RatioAnalysis,
     ScoredValue,
     StockAnalysis,
 )
+
+
+def _market_snapshot(identity) -> dict:
+    """Instantané de marché construit À LA REQUÊTE depuis l'identité (#49 4.1).
+
+    Plus de copie figée dans le cache des comptes : yfinance `info` est lu une
+    fois par `fetch_identity`, qui porte les scalaires ; chaque requête compose
+    ledict attendu par la synthèse « Résumé ». Un champ absent reste None.
+    """
+    return {
+        "market_cap": identity.market_cap,
+        "trailing_pe": identity.trailing_pe,
+        "forward_pe": identity.forward_pe,
+        "price_to_sales": identity.price_to_sales,
+        "price_to_book": identity.price_to_book,
+        "dividend_rate": identity.dividend_rate,
+        "ocf": identity.ocf,
+    }
+
+
+def _apply_dividend_snapshot(fundamentals, identity) -> None:
+    """Complète `fundamentals.dividend` avec les instantanés `info` de l'identité.
+
+    `_build_dividend` ne lit plus `info` : yield TTM, payout TTM et dernier
+    paiement sont posés ici, à la requête (#49 4.1). On ne remplace jamais un
+    champ par None quand l'identité ne le porte pas (identité factice / champ
+    absent), pour ne pas effacer un dividende déjà calculé.
+    """
+    if fundamentals is None:
+        return
+    snap = {
+        "yield_pct": (
+            round(identity.dividend_yield, 2) if identity.dividend_yield is not None else None
+        ),
+        "payout_pct": (
+            round(identity.payout_ratio * 100, 1) if identity.payout_ratio is not None else None
+        ),
+        "last_payment_value": identity.last_dividend_value,
+        "last_payment_date": identity.last_dividend_date,
+    }
+    if all(v is None for v in snap.values()):
+        return
+    div = fundamentals.dividend
+    if div is None:
+        div = {
+            "yield_pct": None,
+            "payout_pct": None,
+            "shareholder_payout_pct": None,
+            "buybacks_available": False,
+            "per_share": None,
+            "events": None,
+            "buyback_history": None,
+            "dividend_paid_history": None,
+            "payout_history": None,
+            "last_payment_value": None,
+            "last_payment_date": None,
+        }
+        fundamentals.dividend = div
+    for key, value in snap.items():
+        if value is not None:
+            div[key] = value
 
 
 def reference_window(ticker: str, raw: pd.Series) -> tuple[pd.Series, str | None]:
@@ -160,6 +222,16 @@ def _per_share_by_year(
     return out
 
 
+def _mean_last(table: pd.DataFrame, metric: str, years: int) -> float | None:
+    """Moyenne des `years` dernières valeurs non nulles d'une ligne du tableau."""
+    if table is None or table.empty or metric not in table.index:
+        return None
+    values = pd.to_numeric(table.loc[metric], errors="coerce").dropna()
+    if not len(values):
+        return None
+    return float(values.iloc[:years].mean())
+
+
 def _net_debt_per_share(rows: dict | None, shares: dict[int, float]) -> dict[int, float]:
     """Dette nette PAR ACTION par exercice (bridge EV -> capitaux propres).
 
@@ -202,10 +274,15 @@ def _valuation_series(fundamentals, prices: PriceSeries, ticker: str) -> dict | 
     if not shares:
         return None
     dates = prices.raw.index
+    financial = fundamentals.kind is CompanyKind.FINANCIAL
     eps_ps = _per_share_by_year(table, "BNPA dilué", shares, already_per_share=True)
     fcf_ps = _per_share_by_year(table, "Free Cash Flow", shares)
     sales_ps = _per_share_by_year(table, "Chiffre d'affaires", shares)
-    book_ps = _per_share_by_year(table, "Capitaux propres", shares)
+    book_metric = "Actif net" if financial else "Capitaux propres"
+    book_ps = _per_share_by_year(table, book_metric, shares)
+    tbv_ps = _per_share_by_year(
+        table, "Actif net tangible par action", shares, already_per_share=True
+    )
     ebitda_by_year = _raw_by_year(rows.get("ebitda"))
     net_debt_by_year = _raw_by_year(rows.get("net_debt"))
 
@@ -214,10 +291,12 @@ def _valuation_series(fundamentals, prices: PriceSeries, ticker: str) -> dict | 
         "fcf_ps": vc.step_series(dates, fcf_ps),
         "sales_ps": vc.step_series(dates, sales_ps),
         "book_ps": vc.step_series(dates, book_ps),
+        "tbv_ps": vc.step_series(dates, tbv_ps),
         "per": vc.price_over_step(dates, prices.raw, eps_ps),
         "p_fcf": vc.price_over_step(dates, prices.raw, fcf_ps),
         "p_s": vc.price_over_step(dates, prices.raw, sales_ps),
         "p_b": vc.price_over_step(dates, prices.raw, book_ps),
+        "p_tbv": vc.price_over_step(dates, prices.raw, tbv_ps),
         "ev_ebitda": vc.enterprise_multiple_series(
             dates, prices.raw, shares, ebitda_by_year, net_debt_by_year
         ),
@@ -257,8 +336,15 @@ def _valuation_calc_payload(fundamentals, prices: PriceSeries, ticker: str) -> d
     periods = list(config.VALUATION_PERIODS)
     rows = fundamentals.valuation_rows or {}
     net_debt_ps = _net_debt_per_share(rows, shares)
+    financial = fundamentals.kind is CompanyKind.FINANCIAL
+    specs = list(config.VALUATION_METRICS)
+    if financial:
+        allowed = set(config.VALUATION_METRICS_FINANCIAL)
+        specs = [spec for spec in specs if spec["key"] in allowed]
+    else:
+        specs = [spec for spec in specs if spec["key"] != "tbv"]
     metrics = []
-    for spec in config.VALUATION_METRICS:
+    for spec in specs:
         per_share = _per_share_by_year(
             table, spec["metric"], shares, already_per_share=spec["per_share"]
         )
@@ -300,8 +386,16 @@ def _valuation_calc_payload(fundamentals, prices: PriceSeries, ticker: str) -> d
         )
     if not metrics:
         return None
+    justified = None
+    if financial:
+        rote_5y = _mean_last(table, "ROTE", 5)
+        settings = cache.get_settings()
+        justified = vc.justified_ptbv(
+            rote_5y, settings["financial_cost_of_equity"], settings["financial_growth"]
+        )
     return {
         "metrics": metrics,
+        "justified_ptbv": justified,
         "periods": periods,
         "period_default": config.VALUATION_PERIOD_DEFAULT,
         "horizon": config.VALUATION_HORIZON_YEARS,
@@ -367,6 +461,7 @@ def analyze(ticker: str, prices: PriceSeries) -> StockAnalysis:
     last_price = float(prices.raw.iloc[-1])
     identity = yahoo.fetch_identity(ticker, last_price)
     fundamentals = yahoo.fetch_fundamentals(ticker, identity.kind)
+    _apply_dividend_snapshot(fundamentals, identity)
 
     # Rendement continu (dividende, puis dividende + rachats) : série dérivée du
     # cours, calculée en pleine résolution puis décimée comme le cours (même
@@ -465,6 +560,7 @@ def analyze(ticker: str, prices: PriceSeries) -> StockAnalysis:
         fitted_now=fair_price,
         quality_score=quality,
         fair_price_note=fair_price_note,
+        market=_market_snapshot(identity),
     )
 
     indicators = Indicators(

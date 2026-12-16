@@ -69,6 +69,7 @@ export const summaryMixin = {
     if (row.value == null) return "--";
     const v = row.value;
     if (row.unit === "pct") return this.fmt(v) + " %";
+    if (row.unit === "bp") return this.fmt(v) + " pb";
     if (row.unit === "score") return this.fmt(v) + "/20";
     if (row.unit === "money") {
       const ccy = this.summaryCurrency();

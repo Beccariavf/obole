@@ -71,6 +71,9 @@ def meta_payload() -> dict[str, Any]:
             },
             "label_polarity": config.LABEL_POLARITY,
             "ratio_thresholds": config.RATIO_THRESHOLDS,
+            # Seuils et polarités de la synthèse « Résumé », dont les seuils
+            # métier des financières (#49) : source unique SUMMARY_COLORS.
+            "summary_colors": config.SUMMARY_COLORS,
             "reg_years_default": config.REGRESSION_YEARS_DEFAULT,
             "reg_years_financial": config.REGRESSION_YEARS_FINANCIAL,
             "beta_min_points": config.BETA_MIN_POINTS,

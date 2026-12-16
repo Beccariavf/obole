@@ -65,6 +65,21 @@ class Identity:
     # Champ optionnel ajouté après coup (#47) : une identité déjà en cache sans
     # lui reste valable, elle vaut simplement « paiement inconnu » (None).
     dividend_date: str | None = None
+    # Instantanés de marché issus de `info` (yfinance), portés par l'identité :
+    # la synthèse « Résumé » les reconstruit à la requête (services/analysis)
+    # au lieu de les figer dans le cache des comptes (#49, 4.1).
+    trailing_pe: float | None = None
+    forward_pe: float | None = None
+    price_to_sales: float | None = None
+    price_to_book: float | None = None
+    dividend_rate: float | None = None
+    ocf: float | None = None
+    # Instantanés dividende de `info` (yield TTM, payout TTM, dernier paiement),
+    # appliqués à la requête sur `Fundamentals.dividend` (#49, 4.1).
+    dividend_yield: float | None = None
+    payout_ratio: float | None = None
+    last_dividend_value: float | None = None
+    last_dividend_date: str | None = None
     kind: CompanyKind = CompanyKind.INDUSTRIAL
     # Version du modèle (cf. `data/yahoo.MODEL_VERSION`) : un objet caché d'une
     # version antérieure est considéré comme périmé.
@@ -91,8 +106,6 @@ class Fundamentals:
     croisement prix×comptes (engine/valuation). None si non calculable.
     `dividend` : instantanés + historique du dividende (yield, payout, série/action).
     `growth` : CAGR (3a/5a) du CA, BNPA, FCF.
-    `market` : instantanés de marché issus de `info` (multiples courants, dividende
-        annuel, OCF) pour la synthèse « Résumé ». None si indisponibles.
     `health_rows` : postes BRUTS (indexés par Timestamp de clôture) requis par les
         scores de santé (Altman Z, Piotroski) et la couverture d'intérêts.
     `estimates` : consensus analystes (croissance CA / BNPA à 1 an), en %.
@@ -115,8 +128,8 @@ class Fundamentals:
     shareholder_yield: pd.Series | None = None
     # Années pour lesquelles l'utilisateur a fourni des données manuelles.
     manual_years: list[int] | None = None
-    # Synthèse « Résumé » : instantanés de marché, postes de santé, consensus.
-    market: dict | None = None
+    # Synthèse « Résumé » : postes de santé, consensus (l'instantané de marché
+    # est construit à la requête depuis l'identité, cf. #49 4.1).
     health_rows: dict | None = None
     estimates: dict | None = None
     # Section « Valorisation » : séries CONTINUES de multiples (cours quotidien ×

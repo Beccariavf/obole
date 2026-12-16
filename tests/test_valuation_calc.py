@@ -241,3 +241,22 @@ def test_module_pur_sans_io():
     assert "import obole.services" not in source
     assert "from obole.data" not in source
     assert "from obole.services" not in source
+
+
+def test_justified_ptbv_nominal():
+    # (12 - 2) / (10 - 2) = 1,25×
+    assert vc.justified_ptbv(12.0, 10.0, 2.0) == pytest.approx(1.25)
+
+
+@pytest.mark.parametrize(
+    "rote,ke,g",
+    [
+        (None, 10.0, 2.0),  # ROTE absent
+        (12.0, None, 2.0),
+        (12.0, 10.0, None),
+        (12.0, 2.0, 2.0),  # coût du capital = croissance
+        (12.0, 1.0, 2.0),  # coût du capital < croissance
+    ],
+)
+def test_justified_ptbv_invalide(rote, ke, g):
+    assert vc.justified_ptbv(rote, ke, g) is None

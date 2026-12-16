@@ -39,6 +39,16 @@ flowchart LR
 - La décimation des séries de graphe (`services/serialize._downsample`) conserve le premier
   **et le dernier** point : le dernier cours reste le point courant du graphe et des KPI
   live (sinon ils s'arrêtaient quelques séances avant l'en-tête).
+- **Schéma financier (#49)** : `config.FINANCIAL_METRICS` est la source unique des
+  postes (Revenus ← `Operating Revenue`/`Total Revenue`, Charges d'exploitation ←
+  `Operating Expense`, Bénéfice net ← `Net Income Common Stockholders`/`Net Income`,
+  BNPA dilué ← `Diluted EPS` sinon Bénéfice net ÷ actions, Actif net ←
+  `Stockholders Equity`, Écarts ← `Goodwill And Other Intangible Assets`, actions ←
+  `Ordinary Shares Number`). Coût du risque, encours de crédits, CSM, CET1 et
+  Solvabilité II ne sont jamais déduits de yfinance : saisie/import (#50). ROTE utilise
+  l'actif net tangible moyen (ouverture + clôture si les deux exercices existent, sinon
+  clôture) ; ROE reste sur la clôture. Les colonnes d'exercice sont triées du plus
+  récent au plus ancien pour tous les schémas.
 
 ## Reproducibility
 
@@ -106,6 +116,13 @@ flowchart LR
 - Chaque écriture **de données utilisateur** pilotée par l'IA copie la base au préalable
   (`cache.sqlite.bak`) ; les données dérivées (cache, journal `indicator_snapshots`,
   tables ESEF) en sont exclues.
+- **Rendement TTM d'ACA.PA (11,2 %) — limite de yfinance, non maquillée (#49 4.8).**
+  `yf.Ticker("ACA.PA").dividends` et `info` portent deux versements en 2026 : 1,13 € le
+  26/05/2026 et 0,57 € le 13/10/2026. yfinance en déduit `dividendYield = 11,22 %` et
+  `dividendRate = 1,70` sur douze mois glissants, alors que le dividende annuel de
+  référence est 1,13 €. Obole lit ces instantanés tels quels (`info` -> `Identity`) et
+  agrège les événements par année civile pour `per_share` (2026 = 1,70 €) sans corriger
+  la source : le rendement affiché reste celui de yfinance.
 
 ## Sauvegarde
 

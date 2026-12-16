@@ -157,8 +157,8 @@ class TestCards:
 
     def test_p_b_negative_is_neutralized(self):
         table = _table({"Bénéfice net": [10, 9, 8, 7, 6]})
-        fund = _fundamentals(table, market={"price_to_book": -6.0})
-        cards = sf.build_summary(_identity(), fund, 10.0, 50.0)
+        fund = _fundamentals(table)
+        cards = sf.build_summary(_identity(), fund, 10.0, 50.0, market={"price_to_book": -6.0})
         row = _row(cards, "valorisation", "p_b")
         # Un P/B négatif (capitaux propres négatifs) n'est pas interprétable -> --.
         assert row.value is None
@@ -166,8 +166,8 @@ class TestCards:
 
     def test_p_b_positive_is_kept(self):
         table = _table({"Bénéfice net": [10, 9, 8, 7, 6]})
-        fund = _fundamentals(table, market={"price_to_book": 0.98})
-        cards = sf.build_summary(_identity(), fund, 10.0, 50.0)
+        fund = _fundamentals(table)
+        cards = sf.build_summary(_identity(), fund, 10.0, 50.0, market={"price_to_book": 0.98})
         assert _row(cards, "valorisation", "p_b").value == 0.98
 
     def test_fair_price_note_when_saved(self):
@@ -283,3 +283,177 @@ class TestCards:
         card = _card(cards, "croissance")
         assert card.columns == ["1A", "5A", "10A", "Futur"]
         assert all(c is None for r in card.rows for c in r.cells)
+
+
+class TestFinancialSummary:
+    """#49 4.2 — une financière n'émet aucune ligne industrielle sans objet."""
+
+    def _cards(self, kind=CompanyKind.FINANCIAL, industry="Banks - Diversified"):
+        table = _table(
+            {
+                "Revenus": [100, 90, 80, 70, 60],
+                "Bénéfice net": [10, 9, 8, 7, 6],
+                "BNPA dilué": [2.0, 1.8, 1.6, 1.4, 1.2],
+                "Total de l'actif": [2000, 1900, 1800, 1700, 1600],
+                "Actif net": [100, 95, 90, 85, 80],
+                "Écarts d'acquisition et incorporels": [20, 19, 18, 17, 16],
+                "Actions en circulation": [5, 5, 5, 5, 5],
+                "ROE": [10, 9, 8, 7, 6],
+                "ROTE": [12, 11, 10, 9, 8],
+                "ROCE": [1, 1, 1, 1, 1],
+                "ROIC": [1, 1, 1, 1, 1],
+            }
+        )
+        fund = _fundamentals(table, kind=kind)
+        cards = sf.build_summary(
+            _identity(kind=kind, industry=industry),
+            fund,
+            10.0,
+            50.0,
+            market={"trailing_pe": 7.2, "price_to_book": 0.56},
+        )
+        return cards
+
+    def test_aucune_ligne_industrielle_sans_objet(self):
+        cards = self._cards()
+        ids = [c.id for c in cards]
+        assert "marges" not in ids
+        all_keys = {r.key for c in cards for r in c.rows}
+        assert all(
+            key not in all_keys
+            for key in (
+                "gross_margin",
+                "op_margin",
+                "net_margin",
+                "fcf_margin",
+                "capex_sales",
+                "roce_1y",
+                "roce_5y",
+                "roic_1y",
+                "roic_5y",
+                "net_debt_ebitda",
+                "interest_coverage",
+                "p_fcf",
+                "p_ocf",
+                "p_s",
+            )
+        )
+        growth = _card(cards, "croissance")
+        assert growth.rows[0].key == "revenus"
+        assert growth.rows[0].label == "Revenus"
+        assert all(r.key != "ca" for r in growth.rows)
+
+    def test_cartes_industrielles_inchangees(self):
+        table = _table({"Chiffre d'affaires": [100, 90, 80, 70, 60]})
+        cards = sf.build_summary(_identity(), _fundamentals(table), 10.0, 50.0)
+        assert [c.id for c in cards] == [
+            "profil",
+            "marche",
+            "valorisation",
+            "dividende",
+            "croissance",
+            "marges",
+            "rentabilite",
+            "sante",
+        ]
+        assert _card(cards, "croissance").rows[0].key == "ca"
+        assert _card(cards, "croissance").rows[0].label == "CA"
+        sante = {r.key for r in _card(cards, "sante").rows}
+        assert {"net_debt_ebitda", "interest_coverage"} <= sante
+
+
+class TestFinancialSummaryValues:
+    """#49 4.4-4.6 — Résumé complet d'une banque et d'un assureur."""
+
+    def _table(self, include_csm=False, include_cet1=False, include_cr=False):
+        rows = {
+            "Revenus": [1000, 900, 800, 700, 600],
+            "Bénéfice net": [120, 100, 90, 80, 70],
+            "BNPA dilué": [1.2, 1.0, 0.9, 0.8, 0.7],
+            "Actif net": [1000, 900, 800, 700, 600],
+            "Écarts d'acquisition et incorporels": [200, 200, 200, 200, 200],
+            "Actions en circulation": [100, 100, 100, 100, 100],
+            "Actif net tangible": [800, 700, 600, 500, 400],
+            "Actif net tangible par action": [8, 7, 6, 5, 4],
+            "ROE": [12, 11, 10, 9, 8],
+            "ROTE": [15, 14, 13, 12, 11],
+            "Coefficient d'exploitation": [59, 60, 61, 62, 63],
+        }
+        if include_csm:
+            rows["CSM"] = [220, 200, 180, 160, 140]
+        if include_cet1:
+            rows["Ratio CET1"] = [13.5, 13.0, 12.5, 12.0, 11.5]
+        if include_cr:
+            rows["Coût du risque (pb)"] = [35, 30, 25, 20, 15]
+        return _table(rows)
+
+    def _cards(self, table, industry, market=None):
+        fund = _fundamentals(table, kind=CompanyKind.FINANCIAL)
+        return sf.build_summary(
+            _identity(kind=CompanyKind.FINANCIAL, industry=industry, last_price=10.0),
+            fund,
+            10.0,
+            50.0,
+            market=market or {"trailing_pe": 7.2, "price_to_book": 0.56},
+        )
+
+    def test_banque_valorisation_rentabilite_metier_sante(self):
+        table = self._table(include_cet1=True, include_cr=True)
+        cards = self._cards(table, "Banks - Diversified")
+        # Valorisation : P/E, P/B, P/TBV, forward P/E
+        val = _card(cards, "valorisation")
+        keys = [r.key for r in val.rows]
+        assert {"per", "p_b", "p_tbv", "forward_per"} <= set(keys)
+        assert "p_fcf" not in keys and "p_s" not in keys
+        # Actif net tangible 800 / 100 actions = 8 ; cours 10 -> P/TBV 1,25
+        p_tbv = next(r for r in val.rows if r.key == "p_tbv")
+        assert p_tbv.value == pytest.approx(1.25)
+        # Rentabilité : ROE + ROTE 1A/5A
+        rent = {r.key: r for r in _card(cards, "rentabilite").rows}
+        assert set(rent) == {"roe_1y", "rote_1y", "roe_5y", "rote_5y"}
+        assert rent["rote_1y"].value == pytest.approx(15.0)
+        assert rent["rote_5y"].value == pytest.approx(13.0)
+        assert rent["rote_1y"].good is True
+        # Métier : coefficient d'exploitation + coût du risque (pb)
+        metier = {r.key: r for r in _card(cards, "metier").rows}
+        assert metier["coefficient_operationnel"].value == pytest.approx(59.0)
+        assert metier["coefficient_operationnel"].good is True
+        assert metier["cost_of_risk_bp"].value == pytest.approx(35.0)
+        assert metier["cost_of_risk_bp"].unit == "bp"
+        assert metier["cost_of_risk_bp"].good is True
+        # Santé : CET1 + Goodwill/Assets + actions, sans dette nette ni intérêts
+        sante = {r.key: r for r in _card(cards, "sante").rows}
+        assert sante["cet1"].value == pytest.approx(13.5)
+        assert sante["cet1"].good is True
+        assert "net_debt_ebitda" not in sante and "interest_coverage" not in sante
+        assert "solvency2" not in sante
+
+    def test_banque_cout_du_risque_non_saisi_affiche_vide(self):
+        cards = self._cards(self._table(include_cet1=True), "Banks - Diversified")
+        metier = {r.key: r for r in _card(cards, "metier").rows}
+        assert metier["cost_of_risk_bp"].value is None
+        assert metier["cost_of_risk_bp"].good is None
+
+    def test_assureur_csm_et_solvabilite(self):
+        table = self._table(include_csm=True)
+        cards = self._cards(table, "Insurance - Diversified")
+        metier = {r.key: r for r in _card(cards, "metier").rows}
+        assert metier["csm_growth_1y"].value == pytest.approx(10.0)
+        assert metier["csm_growth_1y"].good is True
+        sante = {r.key: r for r in _card(cards, "sante").rows}
+        assert "solvency2" in sante
+        assert "cet1" not in sante
+        assert sante["solvency2"].value is None
+        assert "net_debt_ebitda" not in sante
+
+    def test_seuils_analyste(self):
+        assert sf._good("cet1", 12.0) is True
+        assert sf._good("cet1", 11.9) is False
+        assert sf._good("solvency2", 150.0) is True
+        assert sf._good("solvency2", 149.0) is False
+        assert sf._good("coefficient_operationnel", 60.0) is True
+        assert sf._good("coefficient_operationnel", 60.1) is False
+        assert sf._good("cost_of_risk_bp", 40.0) is True
+        assert sf._good("cost_of_risk_bp", 40.1) is False
+        assert sf._good("rote_5y", 10.0) is True
+        assert sf._good("rote_5y", 9.9) is False

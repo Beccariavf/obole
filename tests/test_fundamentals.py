@@ -435,3 +435,22 @@ def test_shareholder_payout_no_buybacks_available():
     out = f.shareholder_payout(cf, net_income=1000.0)
     assert out["buybacks_available"] is False
     assert out["payout_pct"] == pytest.approx(10.0)
+
+
+def test_year_columns_normalized_same_order_for_both_schemas():
+    """#49 4.3 — années décroissantes quel que soit l'ordre rendu par yfinance."""
+    rows = {
+        "Total Revenue": [100, 90, 80],
+        "Net Income": [10, 9, 8],
+    }
+    rows_bs = {"Stockholders Equity": [50, 48, 45], "Total Assets": [120, 115, 110]}
+    for years in ((2025, 2024, 2023), (2023, 2024, 2025)):
+        # `_df` pose les colonnes dans l'ordre demandé avec les valeurs associées.
+        vals_fin = {k: (v if years[0] == 2025 else list(reversed(v))) for k, v in rows.items()}
+        vals_bs = {k: (v if years[0] == 2025 else list(reversed(v))) for k, v in rows_bs.items()}
+        fin = _df(vals_fin, years=years)
+        bs = _df(vals_bs, years=years)
+        for kind in (CompanyKind.INDUSTRIAL, CompanyKind.FINANCIAL):
+            table = f.build_table(fin, bs, pd.DataFrame(), kind)
+            assert list(table.columns) == [2025, 2024, 2023]
+            assert (table.columns == sorted(table.columns, reverse=True)).all()
