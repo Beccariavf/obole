@@ -2600,6 +2600,15 @@ input:focus-visible, a:focus-visible {
 .val-hints { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--text-soft); }
 .val-hints .val-forecast { color: var(--peche-text); font-weight: 600; }
 .val-hints .val-median { color: var(--text); font-weight: 600; }
+/* Multiple suggéré P/TBV justifié : pêche = valorisation, jamais bleu/rouge. */
+.val-suggested {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  border: 1px solid var(--peche-ink); border-radius: var(--r-pill);
+  background: var(--peche); color: var(--peche-text);
+  padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 600;
+}
+.val-suggested:hover { border-color: var(--peche-text); }
+.val-suggested b { font-weight: 700; }
 .val-error { color: var(--bad); font-size: 12px; margin: 8px 0 0; }
 
 /* Sous 900 px l'en-tête d'analyse n'est plus collant et le shell passe en

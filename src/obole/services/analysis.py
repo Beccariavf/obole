@@ -25,6 +25,7 @@ from obole.engine import valuation_calc as vc
 from obole.engine.quality import quality_score
 from obole.models import (
     BasketAnalysis,
+    CompanyKind,
     Indicators,
     PriceSeries,
     RatioAnalysis,
@@ -221,6 +222,16 @@ def _per_share_by_year(
     return out
 
 
+def _mean_last(table: pd.DataFrame, metric: str, years: int) -> float | None:
+    """Moyenne des `years` dernières valeurs non nulles d'une ligne du tableau."""
+    if table is None or table.empty or metric not in table.index:
+        return None
+    values = pd.to_numeric(table.loc[metric], errors="coerce").dropna()
+    if not len(values):
+        return None
+    return float(values.iloc[:years].mean())
+
+
 def _net_debt_per_share(rows: dict | None, shares: dict[int, float]) -> dict[int, float]:
     """Dette nette PAR ACTION par exercice (bridge EV -> capitaux propres).
 
@@ -263,10 +274,15 @@ def _valuation_series(fundamentals, prices: PriceSeries, ticker: str) -> dict | 
     if not shares:
         return None
     dates = prices.raw.index
+    financial = fundamentals.kind is CompanyKind.FINANCIAL
     eps_ps = _per_share_by_year(table, "BNPA dilué", shares, already_per_share=True)
     fcf_ps = _per_share_by_year(table, "Free Cash Flow", shares)
     sales_ps = _per_share_by_year(table, "Chiffre d'affaires", shares)
-    book_ps = _per_share_by_year(table, "Capitaux propres", shares)
+    book_metric = "Actif net" if financial else "Capitaux propres"
+    book_ps = _per_share_by_year(table, book_metric, shares)
+    tbv_ps = _per_share_by_year(
+        table, "Actif net tangible par action", shares, already_per_share=True
+    )
     ebitda_by_year = _raw_by_year(rows.get("ebitda"))
     net_debt_by_year = _raw_by_year(rows.get("net_debt"))
 
@@ -275,10 +291,12 @@ def _valuation_series(fundamentals, prices: PriceSeries, ticker: str) -> dict | 
         "fcf_ps": vc.step_series(dates, fcf_ps),
         "sales_ps": vc.step_series(dates, sales_ps),
         "book_ps": vc.step_series(dates, book_ps),
+        "tbv_ps": vc.step_series(dates, tbv_ps),
         "per": vc.price_over_step(dates, prices.raw, eps_ps),
         "p_fcf": vc.price_over_step(dates, prices.raw, fcf_ps),
         "p_s": vc.price_over_step(dates, prices.raw, sales_ps),
         "p_b": vc.price_over_step(dates, prices.raw, book_ps),
+        "p_tbv": vc.price_over_step(dates, prices.raw, tbv_ps),
         "ev_ebitda": vc.enterprise_multiple_series(
             dates, prices.raw, shares, ebitda_by_year, net_debt_by_year
         ),
@@ -318,8 +336,15 @@ def _valuation_calc_payload(fundamentals, prices: PriceSeries, ticker: str) -> d
     periods = list(config.VALUATION_PERIODS)
     rows = fundamentals.valuation_rows or {}
     net_debt_ps = _net_debt_per_share(rows, shares)
+    financial = fundamentals.kind is CompanyKind.FINANCIAL
+    specs = list(config.VALUATION_METRICS)
+    if financial:
+        allowed = set(config.VALUATION_METRICS_FINANCIAL)
+        specs = [spec for spec in specs if spec["key"] in allowed]
+    else:
+        specs = [spec for spec in specs if spec["key"] != "tbv"]
     metrics = []
-    for spec in config.VALUATION_METRICS:
+    for spec in specs:
         per_share = _per_share_by_year(
             table, spec["metric"], shares, already_per_share=spec["per_share"]
         )
@@ -361,8 +386,16 @@ def _valuation_calc_payload(fundamentals, prices: PriceSeries, ticker: str) -> d
         )
     if not metrics:
         return None
+    justified = None
+    if financial:
+        rote_5y = _mean_last(table, "ROTE", 5)
+        settings = cache.get_settings()
+        justified = vc.justified_ptbv(
+            rote_5y, settings["financial_cost_of_equity"], settings["financial_growth"]
+        )
     return {
         "metrics": metrics,
+        "justified_ptbv": justified,
         "periods": periods,
         "period_default": config.VALUATION_PERIOD_DEFAULT,
         "horizon": config.VALUATION_HORIZON_YEARS,

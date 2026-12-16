@@ -718,10 +718,13 @@ test("espaces : la vue défile avec le document, sans hauteur imposée", async (
     const colle = await page.locator(".app-rail").boundingBox();
     await defiler(page, 400);
     const encore = await page.locator(".app-rail").boundingBox();
-    expect(Math.round(encore.y), "rail collé pendant le défilement de la vue").toBe(
-      Math.round(colle.y),
+    // `Math.round(-0.4)` vaut `-0` : on normalise le zéro négatif pour comparer
+    // la position collée (la nouvelle section Financières rend la vue défilable).
+    const arrondi = (v) => Math.round(v) || 0;
+    expect(arrondi(encore.y), "rail collé pendant le défilement de la vue").toBe(
+      arrondi(colle.y),
     );
-    expect(Math.abs(Math.round(colle.y)), "rail collé en haut de fenêtre").toBeLessThanOrEqual(1);
+    expect(Math.abs(arrondi(colle.y)), "rail collé en haut de fenêtre").toBeLessThanOrEqual(1);
   }
 });
 

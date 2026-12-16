@@ -362,7 +362,7 @@ def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
     if manual:
         table, _ = fundamentals.merge_manual(table, manual, kind)
 
-    rows = fundamentals.valuation_rows(fin, bs, cf) if kind is not CompanyKind.FINANCIAL else {}
+    rows = fundamentals.valuation_rows(fin, bs, cf, kind)
 
     fund = Fundamentals(
         table=table,

@@ -122,6 +122,10 @@ export function applyMeta(m) {
   LABELS = m.labels || LABELS;
   LABEL_POLARITY = m.label_polarity || {};
   RATIO_THRESHOLDS = m.ratio_thresholds || {};
+  // Seuils et polarités de la synthèse « Résumé » (dont les seuils métier
+  // financiers #49) : même source config.SUMMARY_COLORS, consommée ici via
+  // /api/meta en plus de /api/summary-meta.
+  SUMMARY_COLORS = m.summary_colors || SUMMARY_COLORS;
   REG_YEARS_DEFAULT = m.reg_years_default;
   REG_YEARS_FINANCIAL = m.reg_years_financial;
   BETA_MIN_POINTS = m.beta_min_points || 0;

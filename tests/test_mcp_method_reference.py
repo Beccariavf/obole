@@ -79,6 +79,9 @@ def test_labels_et_seuils_viennent_de_config(isolated_db):
     assert payload["ratio_thresholds"] == {
         key: list(value) for key, value in config.RATIO_THRESHOLDS.items()
     }
+    assert payload["summary_colors"] == {
+        key: list(value) for key, value in config.SUMMARY_COLORS.items()
+    }
     assert payload["reg_years_default"] == config.REGRESSION_YEARS_DEFAULT
     assert payload["reg_years_financial"] == config.REGRESSION_YEARS_FINANCIAL
     assert payload["potential_horizons"] == list(config.POTENTIAL_HORIZONS)

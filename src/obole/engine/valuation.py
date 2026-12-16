@@ -60,7 +60,9 @@ def build(
     `table` : tableau de comptes normalisé (déjà construit, colonnes = année int).
     `raw_rows` : postes bruts nécessaires non normalisés en %, indexés par
         Timestamp de clôture — 'shares', 'net_income', 'fcf', 'ocf', 'ebitda',
-        'equity', 'net_debt' (chacun optionnel ; absent -> ratios dépendants None).
+        'equity', 'net_debt', 'tangible_equity' (chacun optionnel ; absent ->
+        ratios dépendants None). `tangible_equity` alimente P/TBV (financières,
+        #49) et n'est fourni que par le schéma financier.
     `price_raw` : cours brut (Close), pour le prix à chaque date de clôture.
 
     Renvoie un DataFrame vide si rien n'est calculable.
@@ -75,6 +77,7 @@ def build(
     ebitda = raw_rows.get("ebitda")
     equity = raw_rows.get("equity")
     net_debt = raw_rows.get("net_debt")
+    tangible_equity = raw_rows.get("tangible_equity")
 
     out: dict[str, dict] = {}
 
@@ -92,6 +95,7 @@ def build(
         p_fcf = _safe_ratio(market_cap, _at(fcf, ts))
         p_s = _safe_ratio(market_cap, _at(revenue, ts))
         p_b = _safe_ratio(market_cap, _at(equity, ts))
+        p_tbv = _safe_ratio(market_cap, _at(tangible_equity, ts))
         fcf_v = _at(fcf, ts)
         fcf_yield = (fcf_v / market_cap * 100) if (fcf_v is not None and fcf_v > 0) else None
         nd = _at(net_debt, ts)
@@ -103,6 +107,7 @@ def build(
             "P/FCF": p_fcf,
             "P/CA": p_s,
             "Price / Book": p_b,
+            "P/TBV": p_tbv,
             "EV / EBITDA": ev_ebitda,
             "FCF yield": fcf_yield,
         }

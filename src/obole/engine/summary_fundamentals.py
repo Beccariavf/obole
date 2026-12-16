@@ -19,6 +19,7 @@ import pandas as pd
 
 from obole import config
 from obole.engine import dividends as dividends_mod
+from obole.engine.financial import financial_profile
 from obole.models import CompanyKind, Fundamentals, Identity, SummaryCard, SummaryRow
 
 
@@ -224,13 +225,16 @@ def _valuation_card(
         _row("price", "Prix communiqué", last_price, "money"),
     ]
     if kind is CompanyKind.FINANCIAL:
-        # Une financière se lit sur le P/E et le book (pas de FCF, d'OCF ni de
-        # chiffre d'affaires au sens industriel) — #49 4.2/4.6.
+        # Une financière se lit sur le P/E, le book et le P/TBV (cours / actif
+        # net tangible par action) — pas de FCF, d'OCF ni de CA (#49 4.2/4.6).
+        table = fundamentals.table if fundamentals else None
+        p_tbv = _ratio(last_price, _latest(table, "Actif net tangible par action"))
         rows = [
             *head,
             _positive_row("per", "P/E", market.get("trailing_pe")),
-            _positive_row("forward_per", "Forward P/E", market.get("forward_pe")),
             _positive_row("p_b", "P/B", market.get("price_to_book")),
+            _positive_row("p_tbv", "P/TBV", p_tbv),
+            _positive_row("forward_per", "Forward P/E", market.get("forward_pe")),
         ]
         return SummaryCard(id="valorisation", title="Valorisation", rows=rows)
     rows = [
@@ -389,7 +393,9 @@ def _profitability_card(
     if kind is CompanyKind.FINANCIAL:
         rows = [
             _row("roe_1y", "ROE 1A", _latest(table, "ROE"), "pct"),
+            _row("rote_1y", "ROTE 1A", _latest(table, "ROTE"), "pct"),
             _row("roe_5y", "ROE 5A", _mean_last(table, "ROE", 5), "pct"),
+            _row("rote_5y", "ROTE 5A", _mean_last(table, "ROTE", 5), "pct"),
         ]
         return SummaryCard(id="rentabilite", title="Rentabilité", rows=rows)
     roic = _roic_series(health)
@@ -507,12 +513,50 @@ def _piotroski(health: dict | None) -> float | None:
     return float(score)
 
 
+def _business_card(fundamentals: Fundamentals | None, profile: str | None) -> SummaryCard | None:
+    """Carte « Métier » d'une financière (#49 4.6) : banque ou assureur.
+
+    - banque : coefficient d'exploitation (coût/revenu) et coût du risque (pb) ;
+    - assureur : croissance de la CSM sur 1 an.
+    Un profil `other` n'a pas de carte métier (aucune métrique imposée).
+    """
+    if profile not in ("bank", "insurer"):
+        return None
+    table = fundamentals.table if fundamentals else None
+    if profile == "bank":
+        rows = [
+            _row(
+                "coefficient_operationnel",
+                "Coefficient d'exploitation",
+                _latest(table, "Coefficient d'exploitation"),
+                "pct",
+            ),
+            _row(
+                "cost_of_risk_bp",
+                "Coût du risque (pb)",
+                _latest(table, "Coût du risque (pb)"),
+                "bp",
+            ),
+        ]
+        return SummaryCard(id="metier", title="Métier", rows=rows)
+    csm = (
+        table.loc["CSM"]
+        if (table is not None and not table.empty and "CSM" in table.index)
+        else None
+    )
+    rows = [
+        _row("csm_growth_1y", "Croissance CSM 1A", _growth(_by_year(csm), 1), "pct"),
+    ]
+    return SummaryCard(id="metier", title="Métier", rows=rows)
+
+
 def _health_card(
     fundamentals: Fundamentals | None,
     health: dict | None,
     market: dict | None,
     market_cap: float | None,
     kind: CompanyKind,
+    profile: str | None = None,
 ) -> SummaryCard:
     market = market or {}
     table = fundamentals.table if fundamentals else None
@@ -562,6 +606,17 @@ def _health_card(
                 _row("interest_coverage", "Interest Coverage", interest_coverage, "num"),
             ]
         )
+    elif profile == "bank":
+        rows.append(_row("cet1", "Ratio CET1", _latest(table, "Ratio CET1"), "pct"))
+    elif profile == "insurer":
+        rows.append(
+            _row(
+                "solvency2",
+                "Ratio Solvabilité II",
+                _latest(table, "Ratio Solvabilité II"),
+                "pct",
+            )
+        )
     rows.extend(
         [
             _row("goodwill_assets", "Goodwill/Assets", goodwill_assets, "pct"),
@@ -601,6 +656,7 @@ def build_summary(
     kind = identity.kind
 
     financial = kind is CompanyKind.FINANCIAL
+    profile = financial_profile(identity.industry) if financial else None
     cards = [
         _profil_card(identity, quality_score),
         _market_card(identity),
@@ -620,12 +676,16 @@ def build_summary(
             kind,
         ),
     ]
-    if not financial:
+    if financial:
+        business = _business_card(fundamentals, profile)
+        if business is not None:
+            cards.append(business)
+    else:
         cards.append(_margins_card(fundamentals, health))
     cards.extend(
         [
             _profitability_card(fundamentals, health, kind),
-            _health_card(fundamentals, health, market, market_cap, kind),
+            _health_card(fundamentals, health, market, market_cap, kind, profile),
         ]
     )
     return cards

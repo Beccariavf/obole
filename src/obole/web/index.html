@@ -826,6 +826,14 @@
                 <span x-show="valMedianValue() != null">
                   <span x-text="'Valeur médiane ' + valPeriod + 'A : '"></span><b class="val-median" x-text="fmt(valMedianValue()) + ' ' + (data.identity.currency || '')"></b>
                 </span>
+                <!-- P/TBV justifié par le ROTE 5A (#49 4.7) : multiple suggéré
+                     cliquable, pêche (valorisation) et jamais une couleur de jugement. -->
+                <button type="button" class="val-suggested" x-show="valHasJustifiedPtbv()"
+                        @click="applyJustifiedPtbv()"
+                        title="Appliquer le P/TBV justifié par le ROTE moyen 5A">
+                  <span>P/TBV justifié</span>
+                  <b x-text="fmt(valJustifiedPtbv()) + '×'"></b>
+                </button>
               </div>
               <div class="val-bar-actions">
                 <button class="btn btn-icon" :disabled="valSaving || !canSaveValuation()"
@@ -2023,6 +2031,23 @@
             <input type="number" :min="spec.min" :max="spec.max"
                    x-model.number="settingsForm[key]" />
             <span class="settings-preview" x-text="settingsForm[key] + ' / 100'"></span>
+          </div>
+        </template>
+      </section>
+
+      <!-- Financières (#49 4.7) : réglages du P/TBV justifié, source unique
+           config.SETTING_DEFS via /api/settings. -->
+      <section class="idx-cat settings-card" x-show="hasGroup('financieres')">
+        <h2 class="settings-card-title">Financières</h2>
+        <p class="idx-hint">
+          Paramètres du P/TBV justifié : (ROTE moyen 5A − croissance) ÷ (coût du capital − croissance).
+        </p>
+        <template x-for="(spec, key) in groupDefs('financieres')" :key="key">
+          <div class="settings-field">
+            <label x-text="spec.label"></label>
+            <input type="number" :min="spec.min" :max="spec.max"
+                   x-model.number="settingsForm[key]" />
+            <span class="settings-preview" x-text="settingsForm[key] + ' %'"></span>
           </div>
         </template>
       </section>
