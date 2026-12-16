@@ -84,11 +84,12 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   la colonne de gauche ; à droite, une **seule disposition** : la colonne de 320 px
   (`aside.hero-read`) **à côté** du graphe, sans bascule utilisateur ni préférence
   `localStorage`. Seul le **repli responsive** subsiste : sous 1100 px de fenêtre, elle passe
-  sous le graphe (rangée de cartes ; adaptation à l'écran, pas un choix). Elle porte quatre
-  **cartes compactes** — Performance passée (mauve), Écart-type (mauve clair `--mauve-soft`),
-  Distance à la droite (blanche), Potentiel / an · 5 ans avec le 10 ans en sous-ligne 12 px
-  (bleu) — puis une liste blanche compacte (Prix juste + note en `title`, tendance ou
-  corrélation/bêta pour un ratio, lignes de 32 px). Carte compacte : rembourrage 12 × 16 px ;
+  sous le graphe en grille de deux cartes par rangée (adaptation à l'écran, pas un choix).
+  Elle porte quatre **cartes compactes** — Performance passée (mauve), Écart-type (mauve clair
+  `--mauve-soft`), Distance à la droite (blanche), Potentiel / an · 5 ans avec le 10 ans en
+  sous-ligne 12 px (bleu) — puis une liste blanche compacte (Prix juste + note en `title`,
+  tendance ou corrélation/bêta pour un ratio, lignes de 32 px sur une seule ligne, libellé
+  long tronqué avec le texte complet en `title`). Carte compacte : rembourrage 12 × 16 px ;
   ligne 1 = titre 13 px/600 + bouton « i » à droite ; ligne 2 = valeur Oswald 32 px + unité à
   sa suite, et **pastille de jugement alignée à droite sur la même ligne** (plus de pastille
   sur sa propre ligne). Le champ `good` pilote le point de 6 px (bleu/rouge, jamais vert) et

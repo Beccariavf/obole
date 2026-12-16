@@ -466,7 +466,8 @@
                 </div>
               </template>
               <template x-for="kpi in kpiList()" :key="kpi.key">
-                <div class="hero-list-row">
+                <div class="hero-list-row"
+                     :title="kpi.title + (kpi.sv?.label ? ' — ' + kpi.sv.label : '')">
                   <span class="hero-list-title" x-text="kpi.title"></span>
                   <span class="hero-list-right">
                     <span class="hero-read-dot" :class="polarity(kpi.sv?.good)" aria-hidden="true"></span>

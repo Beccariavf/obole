@@ -71,6 +71,36 @@ test("colonne de lecture : le « i » ouvre puis referme son texte, un seul à l
   await expect(perf.locator(".hero-info-btn")).toHaveAttribute("aria-expanded", "false");
 });
 
+const measureColumn = () => {
+  const a = document.querySelector(".hero-read").getBoundingClientRect();
+  const c = document.querySelector(".hero-chart-row").getBoundingClientRect();
+  const chart = document.getElementById("chart").getBoundingClientRect();
+  const period = document.querySelector(".hero-period-row").getBoundingClientRect();
+  const rows = [...document.querySelectorAll(".hero-list-row")];
+  const cards = [...document.querySelectorAll(".hero-read-card")];
+  const overlaps = [...document.querySelectorAll(".hero-read-value-row")].filter((row) => {
+    const main = row.querySelector(".hero-read-main").getBoundingClientRect();
+    const chip = row.querySelector(".hero-read-chip").getBoundingClientRect();
+    return Math.min(main.right, chip.right) - Math.max(main.left, chip.left) > 1
+      && Math.min(main.bottom, chip.bottom) - Math.max(main.top, chip.top) > 1;
+  }).length;
+  return {
+    topA: a.top,
+    bottomA: a.bottom,
+    topC: c.top,
+    bottomC: c.bottom,
+    chartRowHeight: c.height,
+    chartHeight: chart.height,
+    periodHeight: period.height,
+    periodGap: period.top - chart.bottom,
+    collapsed: document.documentElement.classList.contains("rail-collapsed"),
+    rowOverflow: rows.filter((r) => r.scrollHeight > r.clientHeight + 1).length,
+    cardOverflow: cards.filter((e) => e.scrollHeight > e.clientHeight + 1).length,
+    valueOverlaps: overlaps,
+    docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+  };
+};
+
 test("colonne de lecture : compacte et calée sur la hauteur du graphe, rail ouvert ou replié", async ({
   page,
 }) => {
@@ -91,17 +121,7 @@ test("colonne de lecture : compacte et calée sur la hauteur du graphe, rail ouv
     // Une seule disposition : plus aucun bouton de bascule.
     await expect(page.locator("[data-kpi-layout]")).toHaveCount(0);
 
-    const measure = () => page.evaluate(() => {
-      const a = document.querySelector(".hero-read").getBoundingClientRect();
-      const c = document.querySelector(".hero-chart-row").getBoundingClientRect();
-      return {
-        topA: a.top,
-        bottomA: a.bottom,
-        topC: c.top,
-        bottomC: c.bottom,
-        collapsed: document.documentElement.classList.contains("rail-collapsed"),
-      };
-    });
+    const measure = () => page.evaluate(measureColumn);
 
     for (const collapsed of [false, true]) {
       if (collapsed) {
@@ -118,13 +138,73 @@ test("colonne de lecture : compacte et calée sur la hauteur du graphe, rail ouv
         })
         .toBeLessThanOrEqual(1);
       const m = await measure();
-      expect(Math.abs(m.topA - m.topC)).toBeLessThanOrEqual(1);
-      expect(m.bottomA).toBeLessThanOrEqual(m.bottomC + 1);
-      expect(m.bottomA).toBeGreaterThanOrEqual(m.bottomC - 1);
+      const label = `${sizes[i].width}×${sizes[i].height} rail ${collapsed ? "replié" : "ouvert"}`;
+      expect(Math.abs(m.topA - m.topC), label).toBeLessThanOrEqual(1);
+      expect(m.bottomA, label).toBeLessThanOrEqual(m.bottomC + 1);
+      expect(m.bottomA, label).toBeGreaterThanOrEqual(m.bottomC - 1);
+      // Le bloc graphe n'est pas étiré : le curseur reste collé au tracé.
+      expect(m.chartRowHeight, label).toBeLessThanOrEqual(
+        m.chartHeight + m.periodHeight + 9,
+      );
+      expect(m.periodGap, label).toBeLessThanOrEqual(9);
+      expect(m.periodGap, label).toBeGreaterThanOrEqual(7);
+      // Aucun débordement interne ni chevauchement valeur/pastille.
+      expect(m.rowOverflow, label).toBe(0);
+      expect(m.cardOverflow, label).toBe(0);
+      expect(m.valueOverlaps, label).toBe(0);
+      expect(m.docOverflow, label).toBe(false);
     }
+
+    // Un « i » ouvert peut faire dépasser la colonne, jamais étirer le graphe.
+    const before = await measure();
+    await page.locator(".hero-read-card[data-card='perf'] .hero-info-btn").click();
+    await expect(page.locator(".hero-read-card[data-card='perf'] .hero-read-info")).toBeVisible();
+    const open = await measure();
+    expect(Math.abs(open.chartRowHeight - before.chartRowHeight)).toBeLessThanOrEqual(1);
+    expect(Math.abs(open.periodGap - before.periodGap)).toBeLessThanOrEqual(1);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".hero-read-card[data-card='perf'] .hero-read-info")).toBeHidden();
+
     await page.getByRole("button", { name: "Afficher le menu" }).click();
     await expect.poll(async () => (await measure()).collapsed).toBe(false);
   }
+});
+
+test("colonne de lecture : un ratio tient dans la hauteur du graphe, sans débordement de liste", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const search = page.locator(".searchbar .search-wrap input.search-input");
+  await search.fill("CW8.PA / SPY");
+  await search.press("Enter");
+  await waitResume(page);
+  await expect(page.locator(".hero-read-list .hero-list-row").first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 20));
+  await expect(page.locator(".hero-read")).toHaveClass(/is-revealed/);
+  await expect
+    .poll(async () => {
+      const m = await page.evaluate(measureColumn);
+      return Math.max(Math.abs(m.topA - m.topC), Math.abs(m.bottomA - m.bottomC));
+    })
+    .toBeLessThanOrEqual(1);
+  const m = await page.evaluate(measureColumn);
+  expect(m.periodGap).toBeLessThanOrEqual(9);
+  expect(m.rowOverflow).toBe(0);
+  expect(m.cardOverflow).toBe(0);
+  expect(m.valueOverlaps).toBe(0);
+});
+
+test("colonne de lecture : à 320 px, pas de chevauchement ni de débordement", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await loadResume(page);
+  await page.evaluate(() => window.scrollTo(0, 20));
+  await expect(page.locator(".hero-read")).toHaveClass(/is-revealed/);
+  const m = await page.evaluate(measureColumn);
+  expect(m.rowOverflow).toBe(0);
+  expect(m.cardOverflow).toBe(0);
+  expect(m.valueOverlaps).toBe(0);
+  expect(m.docOverflow).toBe(false);
 });
 
 test("colonne de lecture : changer de période met à jour l'écart-type affiché", async ({ page }) => {
