@@ -20,15 +20,20 @@ flux avec `xml.etree.ElementTree.iterparse` et nettoyage des éléments traités
   (`decimals` le plus grand) ; une contradiction est journalisée en WARNING.
 
 Le document doit être du XHTML **bien formé** : un `.html` mal formé lève
-`IXBRLError` (aucun parseur HTML tolérant n'est tenté).
+`IXBRLError` (aucun parseur HTML tolérant n'est tenté). Seule tolérance : les
+entités HTML nommées (`&nbsp;`, `&eacute;`…), inconnues du XML, sont traduites en
+références numériques à la volée (dépôts ESEF 2020, ex. AXA).
 """
 
 from __future__ import annotations
 
+import io
+import re
 import zipfile
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date
+from html.entities import name2codepoint
 from typing import IO
 from xml.etree import ElementTree as ET
 
@@ -338,7 +343,13 @@ def _dedupe(raw_facts: list[_RawFact], contexts: dict[str, _Context], units: dic
 
 
 def _detect_exercise(facts: list[Fact]) -> tuple[str | None, str]:
-    """Statut et exercice : fin la plus fréquente des durées ~12 mois IFRS."""
+    """Statut et exercice : fin la plus RÉCENTE des durées ~12 mois IFRS.
+
+    Les comparatifs sont toujours antérieurs à l'exercice publié : la date de fin
+    la plus récente est donc l'exercice courant. La « plus fréquente » se trompait
+    quand l'exercice précédent porte plus de faits (Crédit Agricole 2025 : 69 faits
+    2024 contre 68 faits 2025).
+    """
     ifrs_facts = [fact for fact in facts if fact.concept.startswith("ifrs-full:")]
     if not ifrs_facts:
         return None, "not_esef"
@@ -357,7 +368,7 @@ def _detect_exercise(facts: list[Fact]) -> tuple[str | None, str]:
             non_annual += 1
     annual_total = sum(annual_ends.values())
     if annual_total and annual_total >= non_annual:
-        return annual_ends.most_common(1)[0][0], "ok"
+        return max(annual_ends), "ok"
     return None, "not_annual"
 
 
@@ -369,6 +380,51 @@ def _empty(status: str) -> ParsedDocument:
         period_end=None,
         status=status,
     )
+
+
+_XML_ENTITIES = frozenset({"amp", "lt", "gt", "quot", "apos"})
+_NAMED_ENTITY = re.compile(rb"&([A-Za-z][A-Za-z0-9]{1,31});")
+# Longueur maximale d'une entité nommée (`&` + 32 caractères + `;`) : borne de ce
+# qu'on retient en fin de bloc pour ne pas couper une entité en deux.
+_ENTITY_TAIL = 34
+
+
+def _numeric_entity(match: re.Match[bytes]) -> bytes:
+    name = match.group(1).decode("ascii")
+    if name in _XML_ENTITIES or name not in name2codepoint:
+        return match.group(0)
+    return b"&#%d;" % name2codepoint[name]
+
+
+class _HtmlEntityStream:
+    """Flux binaire qui traduit les entités HTML nommées en références numériques.
+
+    Lecture par blocs : la fin d'un bloc qui pourrait contenir une entité
+    incomplète (un `&` sans `;` dans les `_ENTITY_TAIL` derniers octets) est
+    reportée au bloc suivant. Mémoire bornée par la taille de bloc demandée.
+    """
+
+    def __init__(self, raw: IO[bytes]) -> None:
+        self._raw = raw
+        self._pending = b""
+
+    def read(self, size: int = -1) -> bytes:
+        # Un bloc vide signale la fin du flux à l'appelant : on relit tant que tout
+        # le bloc est reporté (entité coupée) et que le flux n'est pas épuisé.
+        while True:
+            chunk = self._raw.read(size if size and size > 0 else -1)
+            data = self._pending + chunk
+            if not chunk:
+                self._pending = b""
+                break
+            cut = data.rfind(b"&", max(0, len(data) - _ENTITY_TAIL))
+            if cut != -1 and b";" not in data[cut:]:
+                data, self._pending = data[:cut], data[cut:]
+            else:
+                self._pending = b""
+            if data:
+                break
+        return _NAMED_ENTITY.sub(_numeric_entity, data)
 
 
 def parse_document(stream: IO[bytes]) -> ParsedDocument:
@@ -384,7 +440,9 @@ def parse_document(stream: IO[bytes]) -> ParsedDocument:
     special_depth = 0
 
     try:
-        for event, elem in ET.iterparse(stream, events=("start", "end", "start-ns")):
+        for event, elem in ET.iterparse(
+            _HtmlEntityStream(stream), events=("start", "end", "start-ns")
+        ):
             if event == "start-ns":
                 prefix, uri = elem
                 namespaces[prefix or ""] = uri
@@ -438,33 +496,65 @@ def parse_document(stream: IO[bytes]) -> ParsedDocument:
 
 
 def _select_document_member(names: list[str]) -> str | None:
-    """Membre `*/reports/*.xhtml|*.html` du paquet (priorité `.xhtml`)."""
-    candidates: list[tuple[int, str]] = []
+    """Document iXBRL du paquet : `*/reports/*.xhtml|*.html` en priorité.
+
+    Repli sur tout `.xhtml`/`.html` hors `META-INF/` : les paquets ESEF 2020,
+    antérieurs à la norme des « report packages », n'ont pas de dossier
+    `reports/` (AXA 2020). À dossier égal, `.xhtml` passe avant `.html`.
+    """
+    candidates: list[tuple[int, int, str]] = []
     for name in names:
         lower = name.lower()
         if not (lower.endswith(".xhtml") or lower.endswith(".html")):
             continue
-        parts = [part.lower() for part in name.split("/")]
-        if len(parts) < 2 or "reports" not in parts[:-1]:
+        folders = [part.lower() for part in name.split("/")[:-1]]
+        if "meta-inf" in folders:
             continue
-        priority = 0 if lower.endswith(".xhtml") else 1
-        candidates.append((priority, name))
+        outside_reports = 0 if "reports" in folders else 1
+        extension = 0 if lower.endswith(".xhtml") else 1
+        candidates.append((outside_reports, extension, name))
     if not candidates:
         return None
     candidates.sort()
-    return candidates[0][1]
+    return candidates[0][2]
 
 
-def parse_package(stream: IO[bytes]) -> ParsedDocument:
+def _nested_packages(names: list[str]) -> list[str]:
+    """Paquets `.zip`/`.xbri` imbriqués (dépôts 2020 non normalisés), hors `__MACOSX/`."""
+    return [
+        name
+        for name in names
+        if name.lower().endswith((".zip", ".xbri")) and "__macosx" not in name.lower().split("/")[0]
+    ]
+
+
+def parse_package(stream: IO[bytes], _depth: int = 0) -> ParsedDocument:
     """Ouvre un paquet `.zip`/`.xbri` en flux et analyse son document iXBRL.
 
     Aucune extraction disque : seul le membre du rapport est lu depuis le ZIP.
-    Un paquet sans document `reports/*.xhtml|*.html` rend `not_esef`.
+    Ordre de recherche : document sous `reports/`, puis paquet imbriqué (un seul
+    niveau : certains dépôts 2020 emballent le vrai paquet ESEF avec une
+    visionneuse HTML, ex. AXA), puis tout `.xhtml`/`.html` hors `META-INF/`.
+    Un paquet sans document rend `not_esef`.
     Lève `IXBRLError` si le ZIP ou le document est illisible.
     """
     try:
         with zipfile.ZipFile(stream) as archive:
-            member = _select_document_member(archive.namelist())
+            names = archive.namelist()
+            member = _select_document_member(names)
+            in_reports = member is not None and "reports" in [
+                part.lower() for part in member.split("/")[:-1]
+            ]
+            if not in_reports and _depth == 0:
+                for nested in _nested_packages(names):
+                    with archive.open(nested) as inner:
+                        buffer = io.BytesIO(inner.read())
+                    try:
+                        parsed = parse_package(buffer, _depth=1)
+                    except IXBRLError:
+                        continue
+                    if parsed.status == "ok":
+                        return parsed
             if member is None:
                 return _empty("not_esef")
             with archive.open(member) as document:

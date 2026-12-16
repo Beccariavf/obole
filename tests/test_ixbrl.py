@@ -33,6 +33,10 @@ _HEADER = """<?xml version="1.0" encoding="utf-8"?>
   <xbrli:entity><xbrli:identifier scheme="http://lei">LEI</xbrli:identifier></xbrli:entity>
   <xbrli:period><xbrli:startDate>2025-01-01</xbrli:startDate><xbrli:endDate>2025-12-31</xbrli:endDate></xbrli:period>
 </xbrli:context>
+<xbrli:context id="c_dur_2024">
+  <xbrli:entity><xbrli:identifier scheme="http://lei">LEI</xbrli:identifier></xbrli:entity>
+  <xbrli:period><xbrli:startDate>2024-01-01</xbrli:startDate><xbrli:endDate>2024-12-31</xbrli:endDate></xbrli:period>
+</xbrli:context>
 <xbrli:context id="c_h1_2025">
   <xbrli:entity><xbrli:identifier scheme="http://lei">LEI</xbrli:identifier></xbrli:entity>
   <xbrli:period><xbrli:startDate>2025-01-01</xbrli:startDate><xbrli:endDate>2025-06-30</xbrli:endDate></xbrli:period>
@@ -181,6 +185,21 @@ def test_semiannual_duration_is_not_annual():
     assert parsed.fact_count == 1
 
 
+def test_exercise_is_latest_annual_end_even_when_comparatives_dominate():
+    # Crédit Agricole 2025 : plus de faits comparatifs 2024 que de faits 2025.
+    body = """
+    <ix:nonFraction name="ifrs:Revenue" contextRef="c_dur_2025" unitRef="u_eur"
+                    decimals="-6" format="ixt:num-dot-decimal">28079</ix:nonFraction>
+    <ix:nonFraction name="ifrs:Revenue" contextRef="c_dur_2024" unitRef="u_eur"
+                    decimals="-6" format="ixt:num-dot-decimal">27181</ix:nonFraction>
+    <ix:nonFraction name="ifrs:ProfitLoss" contextRef="c_dur_2024" unitRef="u_eur"
+                    decimals="-6" format="ixt:num-dot-decimal">8154</ix:nonFraction>
+    """
+    parsed = ixbrl.parse_document(_doc(body))
+    assert parsed.status == "ok"
+    assert parsed.period_end == "2025-12-31"
+
+
 def test_no_ifrs_full_fact_is_not_esef():
     body = """
     <ix:nonFraction name="ext:CustomMetric" contextRef="c_dur_2025" unitRef="u_eur"
@@ -189,6 +208,22 @@ def test_no_ifrs_full_fact_is_not_esef():
     parsed = ixbrl.parse_document(_doc(body))
     assert parsed.status == "not_esef"
     assert parsed.period_end is None
+
+
+def test_html_named_entities_are_translated(monkeypatch):
+    # AXA 2020 : `&nbsp;` et consorts, inconnus du XML. Petits blocs pour couper
+    # une entité entre deux lectures.
+    body = """
+    <p>Chiffre&nbsp;d&rsquo;affaires &amp; r&eacute;sultat</p>
+    <ix:nonFraction name="ifrs:Revenue" contextRef="c_dur_2025" unitRef="u_eur"
+                    decimals="-6" format="ixt:num-dot-decimal">91&nbsp;139</ix:nonFraction>
+    """
+    raw = _doc(body)
+    original_read = raw.read
+    monkeypatch.setattr(raw, "read", lambda size=-1: original_read(7))
+    parsed = ixbrl.parse_document(raw)
+    assert parsed.status == "ok"
+    assert parsed.facts[0].value == 91_139
 
 
 def test_malformed_html_raises_explicit_error():
@@ -218,6 +253,40 @@ def test_package_reads_report_member_in_stream_and_html_single_quotes():
     assert parsed.status == "ok"
     assert parsed.period_end == "2025-12-31"
     assert parsed.facts[0].concept == "ifrs-full:Revenue"
+
+
+def test_package_without_reports_folder_falls_back_to_any_report():
+    # Paquets ESEF 2020 (avant la norme des report packages) : pas de `reports/`.
+    doc = _doc(
+        """
+        <ix:nonFraction name="ifrs:Revenue" contextRef="c_dur_2025" unitRef="u_eur"
+                        decimals="-3" format="ixt:num-dot-decimal">1</ix:nonFraction>
+        """
+    ).getvalue()
+    package = _zip({"axa-2020/META-INF/x.html": b"<p/>", "axa-2020/axa-2020.html": doc})
+    parsed = ixbrl.parse_package(package)
+    assert parsed.status == "ok"
+
+
+def test_nested_package_wins_over_loose_viewer_html():
+    # AXA 2020 : visionneuse HTML (non XML) + vrai paquet ESEF imbriqué.
+    doc = _doc(
+        """
+        <ix:nonFraction name="ifrs:Revenue" contextRef="c_dur_2025" unitRef="u_eur"
+                        decimals="-3" format="ixt:num-dot-decimal">96</ix:nonFraction>
+        """
+    ).getvalue()
+    inner = _zip({"axa-2020/reports/axa.xhtml": doc}).getvalue()
+    outer = _zip(
+        {
+            "DEPOT/viewer.html": b"<html><script>if (a < b) {}</script></html>",
+            "DEPOT/axa-2020-12-31AR.zip": inner,
+            "__MACOSX/DEPOT/._axa-2020-12-31AR.zip": b"junk",
+        }
+    )
+    parsed = ixbrl.parse_package(outer)
+    assert parsed.status == "ok"
+    assert parsed.facts[0].value == 96
 
 
 def test_package_without_report_is_not_esef():

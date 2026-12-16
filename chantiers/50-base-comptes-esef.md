@@ -116,17 +116,16 @@ et commande `obole esef-sync --ticker … | --all-known`.
   `CASAP3_2025_FR:NetBankingIncome` = 28 079 000 000 € ; AXA
   `ifrs-full:InsuranceRevenue` = 89 953 000 000 €.
 - **Couverture constatée** sur les trois valeurs : Renault exercices annuels IFRS
-  2020-2025 (5 dépôts `ok`), Crédit Agricole 2019-2025 (7 dépôts `ok`, deux dépôts 2026
-  quasi homonymes), AXA 2021-2025 (4 dépôts `ok` ; le dépôt 2020 est `not_esef`, son
-  HTML n'étant pas sous `reports/`).
-- **Pièges rencontrés** : (1) le dépôt ACA « 2025 » porte 69 faits annuels IFRS 2024
-  contre 68 pour 2025 — la règle « fin la plus fréquente » lui attribue donc
-  `period_end = 2024-12-31`, si bien que `facts_as_reported("ACA.PA")` n'expose pas
-  2025 (sans effet sur `facts_latest`, ni sur la valeur 2025) ; à trancher en J2 si un
-  critère plus robuste (dossier du paquet, dernière clôture) devient nécessaire.
-  (2) Faits contradictoires ACA 2023 (même `decimals`) : avertissement journalisé,
-  première valeur gardée. (3) Mnémonique `CS` → deux ISIN distincts : ISIN majoritaire
-  AXA retenu avec avertissement. (4) Le dépôt AXA 2020, HTML hors `reports/`, reste
-  `not_esef` conformément au ciblage `*/reports/*`.
+  2020-2025, Crédit Agricole 2019-2025 (deux dépôts 2026 quasi homonymes, le plus récent
+  fait foi), AXA 2019-2025.
+- **Pièges rencontrés et traités** : (1) l'exercice d'un dépôt est la date de fin
+  **la plus récente** des durées ~12 mois — la « plus fréquente » attribuait 2024 au dépôt
+  ACA 2025 (69 faits comparatifs 2024 contre 68 faits 2025). (2) Faits contradictoires
+  ACA 2023 (même `decimals`) : avertissement journalisé, première valeur gardée.
+  (3) Mnémonique `CS` → deux ISIN distincts : ISIN majoritaire AXA retenu avec
+  avertissement. (4) Dépôt AXA 2020 non normalisé : visionneuse HTML (JavaScript, non XML)
+  + vrai paquet ESEF imbriqué ; l'analyseur cherche `reports/`, puis un paquet imbriqué
+  (un niveau, `__MACOSX` exclu), puis tout `.xhtml`/`.html` hors `META-INF/`. (5) Entités
+  HTML nommées (`&nbsp;`…) traduites en références numériques à la lecture.
 - **Reste J2** : correspondance concepts → métriques (`config.py`), fusion dans la fiche,
   univers, statut/MCP/agent `launchd`, rattrapage de l'univers et mesure de couverture.
