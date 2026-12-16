@@ -543,48 +543,88 @@ def _recompute_derived(
                 enriched.add(name)
 
 
+def _merge_layer(
+    table: pd.DataFrame,
+    layer: dict[int, dict[str, float]],
+    enriched: set[str],
+) -> tuple[pd.DataFrame, list[int]]:
+    """Applique une couche `{année: {métrique: valeur}}` sur le tableau (mute).
+
+    Une couche écrase les cellules déjà présentes et ajoute années / lignes
+    manquantes. Les recalculs de dérivés sont faits une seule fois, après toutes
+    les couches, par `merge_sources` : priorité de la dernière appliquée.
+    """
+    years: list[int] = []
+    for raw_year, metrics in layer.items():
+        year = int(raw_year)
+        years.append(year)
+        if year not in table.columns:
+            table[year] = pd.NA
+        for metric, value in metrics.items():
+            if metric in table.index:
+                table.at[metric, year] = value
+            else:
+                new_row = pd.Series(pd.NA, index=table.columns, name=metric)
+                new_row[year] = value
+                table = pd.concat([table, new_row.to_frame().T])
+            enriched.add(metric)
+    return table, years
+
+
+def merge_sources(
+    table: pd.DataFrame,
+    layers: list[tuple[str, dict[int, dict[str, float]]]],
+    kind: CompanyKind,
+) -> tuple[pd.DataFrame, set[str]]:
+    """Fusion commune yfinance → ESEF → manuel (couches dans l'ordre de priorité).
+
+    `layers` est une liste `(nom, {année: {métrique: valeur}})` appliquée dans
+    l'ordre : la couche suivante l'emporte sur la précédente (le manuel gagne
+    toujours). Années absentes → ajoutées ; métriques absentes → nouvelles
+    lignes ; les dérivés (marges, ROE, ROTE, gearing…) sont recalculés **une
+    fois** sur le résultat final via `_recompute_derived` / `_derive` — même
+    logique que `merge_manual`, aucune formule dupliquée.
+
+    Renvoie `(table_fusionnée, set_des_métriques_enrichies)`. Sans aucune couche
+    non vide, renvoie la table d'origine telle quelle (pas de copie).
+    """
+    active = [(name, data) for name, data in layers if data]
+    enriched: set[str] = set()
+    if not active:
+        return table, enriched
+
+    table = table.copy()
+    if len(table.columns) == 0 and len(table.index) == 0:
+        # Base vide (yfinance sans comptes) : index typé objet pour accueillir
+        # les couches ESEF / manuelles sans RangeIndex parasite.
+        table = pd.DataFrame(
+            index=pd.Index([], dtype=object),
+            columns=pd.Index([], dtype=object),
+        )
+    years_to_recompute: list[int] = []
+    for _name, data in active:
+        table, years = _merge_layer(table, data, enriched)
+        years_to_recompute.extend(years)
+
+    if len(table.columns) == 0:
+        return table, enriched
+    sorted_cols = sorted(table.columns, reverse=True)
+    table = table[sorted_cols]
+    _recompute_derived(table, sorted(set(years_to_recompute), reverse=True), kind, enriched)
+    return table, enriched
+
+
 def merge_manual(
     table: pd.DataFrame, manual: dict[int, dict[str, float]], kind: CompanyKind
 ) -> tuple[pd.DataFrame, set[str]]:
     """Fusionne les données manuelles dans le tableau des comptes.
 
-    - Années absentes de yfinance → ajoutées
-    - Années déjà présentes → override
-    - Les métriques dérivées (marges, ROE, etc.) sont recalculées.
+    Wrapper historique de `merge_sources` (une seule couche « manual ») :
+    années absentes ajoutées, années présentes surchargées, dérivés recalculés.
 
     Renvoie (table_fusionnée, set_des_métriques_enrichies).
     """
-    enriched: set[str] = set()
-
-    if not manual:
-        return table, enriched
-
-    table = table.copy()
-    years_to_recompute: list[int] = []
-
-    for year, metrics in manual.items():
-        year = int(year)
-        years_to_recompute.append(year)
-
-        if year not in table.columns:
-            table[year] = pd.NA
-
-        for metric, value in metrics.items():
-            if metric in table.index:
-                table.at[metric, year] = value
-                enriched.add(metric)
-            else:
-                new_row = pd.Series(pd.NA, index=table.columns, name=metric)
-                new_row[year] = value
-                table = pd.concat([table, new_row.to_frame().T])
-                enriched.add(metric)
-
-    sorted_cols = sorted(table.columns, reverse=True)
-    table = table[sorted_cols]
-
-    _recompute_derived(table, years_to_recompute, kind, enriched)
-
-    return table, enriched
+    return merge_sources(table, [("manual", manual)], kind)
 
 
 def shareholder_payout(cashflow: pd.DataFrame, net_income: float | None) -> dict:

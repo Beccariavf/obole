@@ -69,6 +69,7 @@ def _fundamentals(prices: PriceSeries) -> Fundamentals:
         dividend_yield=_market_series(prices) / 20.0,
         shareholder_yield=_market_series(prices) / 15.0,
         manual_years=[2020],
+        esef_years=[2020, 2024],
         dividend={"yield_pct": 2.0, "payout_pct": 50.0},
     )
 
@@ -324,6 +325,7 @@ _CLES_AVANT = {
         "available_years",
         "dividend",
         "dividend_series",
+        "esef_years",
         "growth",
         "kind",
         "manual_entries",
@@ -409,5 +411,7 @@ class TestManualEntries:
         assert summary["fundamentals"] is not None
         assert "manual_entries" in full["fundamentals"]
         assert "manual_entries" not in summary["fundamentals"]
-        # `manual_years` reste : c'est la seule information utile sans le front.
+        # `manual_years` et `esef_years` restent dans les deux vues.
         assert summary["fundamentals"]["manual_years"] == [2020]
+        assert summary["fundamentals"]["esef_years"] == [2020, 2024]
+        assert full["fundamentals"]["esef_years"] == [2020, 2024]

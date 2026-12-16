@@ -65,6 +65,11 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="collecte tous les tickers déjà présents dans esef_filings",
     )
+    esef.add_argument(
+        "--universe",
+        action="store_true",
+        help="collecte l'univers du screener français ≥ seuil de capitalisation ∪ watchlist ∪ portefeuille",
+    )
     return parser
 
 
@@ -125,14 +130,17 @@ def _check_port_free(host: str, port: int) -> None:
     raise SystemExit(1)
 
 
-def _run_esef_sync(tickers: list[str], all_known: bool) -> None:
+def _run_esef_sync(tickers: list[str], all_known: bool, universe: bool = False) -> None:
     """Commande `obole esef-sync` : collecte puis résumé lisible sur stdout."""
     from obole.observability import configure_logging
     from obole.services import esef_sync
 
     configure_logging()
     try:
-        summary = esef_sync.run_sync(tickers=tickers, all_known=all_known)
+        if universe:
+            summary = esef_sync.run_sync(tickers=tickers, all_known=all_known, universe=True)
+        else:
+            summary = esef_sync.run_sync(tickers=tickers, all_known=all_known)
     except ValueError as exc:
         print(f"Erreur : {exc}", file=sys.stderr)
         raise SystemExit(2) from None
@@ -147,7 +155,7 @@ def main(argv: list[str] | None = None) -> None:
     args = _parser().parse_args(argv)
 
     if args.command == "esef-sync":
-        _run_esef_sync(args.ticker, args.all_known)
+        _run_esef_sync(args.ticker, args.all_known, args.universe)
         return
 
     if args.mcp:

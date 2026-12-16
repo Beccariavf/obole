@@ -178,6 +178,233 @@ ESEF_ANNUAL_DURATION_MAX_DAYS = 375
 ESEF_STATUSES = ("ok", "not_esef", "not_annual", "error")
 # `decimals="INF"` (XBRL) : précision maximale, représentée par un entier borné.
 ESEF_DECIMALS_INF = 9999
+# Plafond de vraisemblance d'un montant PAR ACTION (BPA, dividende) en devise :
+# au-delà, c'est une erreur de balisage du déposant (échelle des millions
+# appliquée à un montant par action : BPA Crédit Agricole 2020 balisé
+# 804 000 € au lieu de 0,804 €). Le fait est écarté, jamais rééchelonné.
+ESEF_MAX_PER_SHARE = 10_000.0
+# Capi minimale de l'univers ESEF (`obole esef-sync --universe`) : le screener
+# français est interrogé à partir de ce seuil, puis union watchlist + portefeuille.
+ESEF_UNIVERSE_MIN_CAP = 500_000_000
+# Correspondance concepts ESEF -> métriques canoniques (#50 4.6) : SOURCE UNIQUE.
+# Chaque entrée décrit une métrique :
+#   - `expressions` : liste ORDONNÉE d'expressions, la première dont TOUS les
+#     termes existent pour l'exercice gagne ; une expression est une somme
+#     signée de concepts (`A + B - C`), un concept s'écrit `ifrs-full:Nom`
+#     (exact) ou `*:Nom` (nom local, quel que soit le préfixe d'extension) ;
+#   - `schema` : "industrial" ou "financial" (absent = les deux schémas) ;
+#   - `profile` : "bank" ou "insurer" (absent = tous les profils) ;
+#   - `period` : "flow" (durée ~12 mois) ou "stock" (instantané de clôture) ;
+#   - `unit` : "money" (iso4217:*), "eps" (iso4217:*/xbrli:shares) ou "shares"
+#     (xbrli:shares) — défaut "money" ;
+#   - `absolute` : valeur absolue du résultat (convention du tableau yfinance) ;
+#   - `derive` : (métrique_source, métrique_soustraite) pour les postes dérivés
+#     d'une seule devise (FCF = OCF − CAPEX, Dette nette = Dette brute −
+#     Trésorerie).
+# EBITDA, Ratio CET1 et Ratio Solvabilité II ne sont JAMAIS mappés : absents
+# des états IFRS/ESEF (indicateurs alternatifs ou ratios prudentiels).
+ESEF_METRIC_MAP: dict[str, dict[str, object]] = {
+    # --- Schéma industriel ---------------------------------------------------
+    "Chiffre d'affaires": {
+        "schema": "industrial",
+        "period": "flow",
+        "expressions": (
+            "ifrs-full:Revenue",
+            "ifrs-full:RevenueFromContractsWithCustomers",
+        ),
+    },
+    "Résultat opérationnel": {
+        "schema": "industrial",
+        "period": "flow",
+        "expressions": ("ifrs-full:ProfitLossFromOperatingActivities",),
+    },
+    # --- Schéma financier (#49) ----------------------------------------------
+    "Revenus": {
+        "schema": "financial",
+        "period": "flow",
+        "expressions": (
+            "*:NetBankingIncome",
+            "ifrs-full:Revenue",
+            # Preuve #50 (BNP) : le PNB est publié sous l'extension locale
+            # « Revenus des activités poursuivies », placée avant le revenu
+            # d'assurance (activité marginale du groupe bancaire).
+            "*:RevenuesFromContinuingActivities",
+            "ifrs-full:InsuranceRevenue",
+        ),
+    },
+    "Charges d'exploitation": {
+        "schema": "financial",
+        "period": "flow",
+        "expressions": (
+            # Banque : coefficient d'exploitation = PNB − produit brut d'exploitation.
+            "*:NetBankingIncome - *:GrossOperatingIncome",
+            # Preuve #50 (BNP) : même différence avec les libellés d'extension
+            # « Revenus des activités poursuivies » et « produit brut
+            # d'exploitation des activités poursuivies ».
+            "*:RevenuesFromContinuingActivities - *:GrossOperatingIncomeFromContinuingActivities",
+            # Assureur : frais généraux (G&A) publiés dans les comptes IFRS.
+            "ifrs-full:GeneralAndAdministrativeExpense",
+        ),
+    },
+    # --- Métriques communes aux deux schémas ---------------------------------
+    "Bénéfice net": {
+        "period": "flow",
+        "expressions": ("ifrs-full:ProfitLossAttributableToOwnersOfParent",),
+    },
+    "BNPA dilué": {
+        "period": "flow",
+        "unit": "eps",
+        "expressions": ("ifrs-full:DilutedEarningsLossPerShare",),
+    },
+    "Actions en circulation": {
+        "period": "stock",
+        "unit": "shares",
+        "expressions": (
+            "ifrs-full:NumberOfSharesOutstanding",
+            # Preuve #50 (Renault, LVMH) : ces sociétés balisent le nombre
+            # d'actions émises (`NumberOfSharesIssued`) plutôt que le nombre
+            # d'actions en circulation.
+            "ifrs-full:NumberOfSharesIssued",
+        ),
+    },
+    # --- Bilan / structure (industriel) --------------------------------------
+    "Capitaux propres": {
+        "schema": "industrial",
+        "period": "stock",
+        "expressions": ("ifrs-full:EquityAttributableToOwnersOfParent",),
+    },
+    "Trésorerie": {
+        "schema": "industrial",
+        "period": "stock",
+        "expressions": ("ifrs-full:CashAndCashEquivalents",),
+    },
+    "Cash-flow d'exploitation": {
+        "schema": "industrial",
+        "period": "flow",
+        "expressions": ("ifrs-full:CashFlowsFromUsedInOperatingActivities",),
+    },
+    "CAPEX": {
+        "schema": "industrial",
+        "period": "flow",
+        # Convention du tableau yfinance (`fundamentals.build_table`) : CAPEX
+        # positif (sortie de cash), d'où `absolute` sur la somme des acquisitions.
+        "absolute": True,
+        "expressions": (
+            "ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"
+            " + ifrs-full:PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities",
+            # Preuve #50 : Renault et Pernod (comparatifs) regroupent les
+            # acquisitions corporelles, incorporelles et autres actifs non
+            # courants sur une ligne agrégée unique.
+            "ifrs-full:PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwill"
+            "InvestmentPropertyAndOtherNoncurrentAssets",
+            # Preuve #50 (Pernod) : libellés d'extension explicites pour les
+            # acquisitions corporelles et incorporelles hors goodwill (le
+            # concept français varie avec le préfixe d'extension).
+            "*:PurchaseOfPropertyPlantAndEquipmentAndIntangibleAssetsOtherThanGoodwill",
+            "*:AcquisitionDimmobilisationsCorporellesEtIncorporellesAutresQueLeGoodwill",
+            # Preuve #50 (TotalEnergies) : ligne agrégée « acquisitions
+            # corporelles + incorporelles » de l'extension locale.
+            "*:PurchaseOfPropertyPlantAndEquipmentAndIntangibleAssets",
+            # Preuve #50 (LVMH) : « investissements opérationnels classés en
+            # activités d'investissement ».
+            "*:OperatingInvestmentsClassifiedAsInvestingActivities",
+        ),
+    },
+    "Free Cash Flow": {
+        "schema": "industrial",
+        "period": "flow",
+        "unit": "money",
+        # FCF = Cash-flow d'exploitation − |CAPEX| (CAPEX déjà stocké positif).
+        "derive": ("Cash-flow d'exploitation", "CAPEX"),
+    },
+    "Dette brute": {
+        "schema": "industrial",
+        "period": "stock",
+        # Convention « hors dettes locatives » : les emprunts IFRS retenus ne
+        # comprennent pas les passifs de location (IFRS 16) — on privilégie le
+        # total `Borrowings` publié, sinon la somme courant + non courant.
+        "expressions": (
+            "ifrs-full:Borrowings",
+            "ifrs-full:NoncurrentBorrowings + ifrs-full:CurrentBorrowings",
+            # Preuve #50 (LVMH, TotalEnergies) : libellés IFRS usuels des
+            # emprunts non courants + courants, hors passifs de location (les
+            # lignes `CurrentLeaseLiabilities`/`NoncurrentLeaseLiabilities`
+            # sont séparées et ne sont pas incluses).
+            "ifrs-full:LongtermBorrowings"
+            " + ifrs-full:CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings",
+            # Preuve #50 (Pernod Ricard) : obligations et autres emprunts
+            # courants/non courants détaillés en quatre lignes, hors dettes
+            # locatives.
+            "ifrs-full:CurrentBondsIssuedAndCurrentPortionOfNoncurrentBondsIssued"
+            " + ifrs-full:NoncurrentPortionOfNoncurrentBondsIssued"
+            " + ifrs-full:NoncurrentPortionOfOtherNoncurrentBorrowings"
+            " + ifrs-full:OtherCurrentBorrowingsAndCurrentPortionOfOtherNoncurrentBorrowings",
+            # Preuve #50 (Renault) : dette brute hors financement des ventes
+            # publiée dans une extension dont le préfixe change chaque année.
+            "*:BorrowingsExcludingSalesFinancing",
+        ),
+    },
+    "Dette nette": {
+        "schema": "industrial",
+        "period": "stock",
+        "unit": "money",
+        "derive": ("Dette brute", "Trésorerie"),
+    },
+    # --- Bilan / métriques métier (financier) --------------------------------
+    "Total de l'actif": {
+        "schema": "financial",
+        "period": "stock",
+        "expressions": ("ifrs-full:Assets",),
+    },
+    "Actif net": {
+        "schema": "financial",
+        "period": "stock",
+        "expressions": ("ifrs-full:EquityAttributableToOwnersOfParent",),
+    },
+    "Écarts d'acquisition et incorporels": {
+        "schema": "financial",
+        "period": "stock",
+        "expressions": (
+            "ifrs-full:IntangibleAssetsAndGoodwill",
+            "ifrs-full:Goodwill + ifrs-full:IntangibleAssetsOtherThanGoodwill",
+        ),
+    },
+    "Coût du risque": {
+        "schema": "financial",
+        "profile": "bank",
+        "period": "flow",
+        # Coût du risque présenté positif (en pb du PNB/encours) : valeur absolue.
+        "absolute": True,
+        "expressions": (
+            "*:CostOfRisk",
+            "ifrs-full:ImpairmentLossImpairmentGainAndReversalOfImpairmentLoss"
+            "DeterminedInAccordanceWithIFRS9",
+        ),
+    },
+    "Encours de crédits clients": {
+        "schema": "financial",
+        "period": "stock",
+        "expressions": (
+            "ifrs-full:LoansAndAdvancesToCustomersAtAmortisedCost",
+            "ifrs-full:LoansAndAdvancesToCustomers",
+            # Preuve #50 (BNP) : encours de crédits clients à coût amorti des
+            # activités non-assurance.
+            "*:FinancialAssetsAtAmortisedCostLoansAndAdvancesToCustomersNoninsuranceActivities",
+        ),
+    },
+    "CSM": {
+        "schema": "financial",
+        "profile": "insurer",
+        "period": "stock",
+        # La CSM des contrats en position d'actif reste une marge positive :
+        # on ADDITIONNE passifs + actifs (alternative : CSM totale publiée).
+        "expressions": (
+            "*:ContractualServiceMarginInsuranceLiabilities"
+            " + *:ContractualServiceMarginInsuranceAssets",
+            "*:ContractualServiceMargin",
+        ),
+    },
+}
 
 # --- Méthode « droite d'Obole » ---------------------------------------------
 # Horizons pour le potentiel annualisé.
@@ -1394,7 +1621,7 @@ EXCHANGE_PRIORITY = ["PAR", "NMS", "NYQ", "NGM", "LSE", "GER", "AMS", "MIL", "MC
 FINANCIAL_SECTORS = {"Financial Services", "Banques", "Banks", "Insurance", "Assurance"}
 
 # Profil d'une financière (#49 4.5) : industrie yfinance -> banque / assureur,
-# tout le reste « other ». Table unique consommée par engine/financial.py.
+# tout le reste « other ». Table unique consommée par models.financial_profile.
 FINANCIAL_PROFILES: dict[str, str] = {
     "Banks": "bank",
     "Banks - Diversified": "bank",

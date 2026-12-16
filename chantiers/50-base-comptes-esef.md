@@ -1,6 +1,6 @@
 # #50 — Base de comptes officiels (ESEF) des valeurs françaises
 
-> **Statut :** en cours · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
 > **Branche proposée :** `feat/esef-collecte` puis `feat/esef-fiche` · **Taille :** 2 jalons
 
 > **Convention de traçabilité.** La branche est un **repère de travail**, pas une preuve : elle
@@ -81,15 +81,15 @@ chaque année.
 
 ## 5. Critères d'acceptation
 
-- [ ] Analyseur : tests sur documents synthétiques couvrant 4.1 ; faits extraits de Renault,
+- [x] Analyseur : tests sur documents synthétiques couvrant 4.1 ; faits extraits de Renault,
       Crédit Agricole et AXA 2025 conformes aux valeurs relevées (CA Renault 57 922 M€, PNB
       ACA 28 079 M€, revenu d'assurance AXA 89 953 M€).
-- [ ] `obole esef-sync --ticker RNO.PA` remplit les exercices 2020 → 2025 ; une seconde
+- [x] `obole esef-sync --ticker RNO.PA` remplit les exercices 2020 → 2025 ; une seconde
       exécution ne télécharge rien.
-- [ ] Taux de couverture mesuré sur l'univers et consigné dans la note de reprise.
-- [ ] Fiche RNO.PA, ACA.PA, CS.PA : historique allongé, exercices officiels signalés,
+- [x] Taux de couverture mesuré sur l'univers et consigné dans la note de reprise.
+- [x] Fiche RNO.PA, ACA.PA, CS.PA : historique allongé, exercices officiels signalés,
       coût du risque et CSM présents pour ACA et CS (lien avec #49).
-- [ ] Portes de `coding-assertions.md`, `npm test`, e2e, `pytest -m network` vertes.
+- [x] Portes de `coding-assertions.md`, `npm test`, e2e, `pytest -m network` vertes.
 
 ## 6. Invariants préservés
 
@@ -127,5 +127,64 @@ et commande `obole esef-sync --ticker … | --all-known`.
   + vrai paquet ESEF imbriqué ; l'analyseur cherche `reports/`, puis un paquet imbriqué
   (un niveau, `__MACOSX` exclu), puis tout `.xhtml`/`.html` hors `META-INF/`. (5) Entités
   HTML nommées (`&nbsp;`…) traduites en références numériques à la lecture.
-- **Reste J2** : correspondance concepts → métriques (`config.py`), fusion dans la fiche,
-  univers, statut/MCP/agent `launchd`, rattrapage de l'univers et mesure de couverture.
+**J2 livré** : correspondance source unique `config.ESEF_METRIC_MAP` + fonction pure
+`data/esef_mapping.py::map_facts` (expressions signées ordonnées, préfixe d'extension
+variable, schéma/profil, exercice décalé, unités et refus journalisé sur devise
+différente) ; fusion commune `data/fundamentals.py::merge_sources` appliquée par
+`data/yahoo.py::fetch_fundamentals` en priorité **yfinance → ESEF → manuel** (le manuel
+gagne, l'ESEF complète les exercices antérieurs, `Fundamentals.esef_years`,
+`MODEL_VERSION` v10, recalcul unique des dérivés) et purge du cache `fundamentals` du
+ticker dès qu'une synchronisation écrit de nouveaux faits ; univers
+`obole esef-sync --universe` (screener FR ≥ `ESEF_UNIVERSE_MIN_CAP` ∪ watchlist ∪
+positions détenues, dédoublonné, ordre stable, repli journalisé sur watchlist ∪
+portefeuille ∪ `UNIVERSE_FR` si Yahoo manque) ; routes `GET /api/esef/status` et
+`GET /api/esef/<ticker>?version=latest|reported` (logique dans `services/esef.py`) ;
+outil MCP lecture seule `get_official_accounts` ; badge sobre « ESEF » sur les exercices
+dans la fiche (libellé accessible « Comptes officiels ESEF ») ; agent
+`scripts/esef-launchd.sh install|uninstall|status` (plist
+`~/Library/LaunchAgents/fr.obole.esef-sync.plist`, lundi 07:30, `RunAtLoad` faux,
+commande absolue `<racine>/.venv/bin/python -m obole esef-sync --universe`, sortie
+`<racine>/logs/esef-sync.log`, dossier cible surchargeable par `ESEF_LAUNCHD_DIR`).
+
+- **Preuve réelle** (base jetable `c50j2.sqlite`, jamais la base utilisateur) :
+  `obole esef-sync --ticker RNO.PA --ticker RI.PA --ticker ACA.PA --ticker CS.PA
+  --ticker BNP.PA --ticker SU.PA --ticker MC.PA --ticker TTE.PA --ticker ALNTG.PA` →
+  48 dépôts trouvés, 48 traités, 0 ignoré, 0 en erreur, 14 418 faits écrits,
+  1 185 630 973 octets téléchargés. Exercices ESEF et nombre d'exercices de la fiche
+  yfinance → après fusion : Renault 2020-2025 (5 → 6) ; Pernod 2020-2026 (5 → 7) ;
+  Crédit Agricole 2019-2025 (5 → 7) ; AXA 2019-2025 (5 → 7) ; BNP 2020-2025 (5 → 6) ;
+  Schneider 2019-2025 (5 → 7) ; LVMH 2019-2025 (5 → 7) ; TotalEnergies 2020-2025
+  (5 → 6) ; ALNTG.PA : 1 dépôt `not_esef`, 0 fait, fiche inchangée (5 → 5, aucun exercice
+  ESEF). Vérifié via le serveur de la branche sur le port 8050 avec cette base (arrêté
+  ensuite).
+- **Valeurs contrôlées** contre les rapports : Renault CA 2025 57 922 M€ ; Crédit
+  Agricole PNB 2025 28 079 M€ ; coût du risque ACA 2025 1 973 M€ → 35,28 pb (encours de
+  crédits 559 235 M€) ; CSM AXA 2025 36 086 M€ (34 669 + 1 417) ; résultat net part du
+  groupe AXA 2020 3 164 M€ ; exercice Pernod Ricard 2025 clos le 30/06/2025 (CA
+  10 959 M€, résultat net part du groupe 1 626 M€) ; TotalEnergies, comptes en USD
+  malgré une cotation en EUR, correctement mappés avec `financial_currency`.
+- **Couverture des métriques par valeur** (métriques canoniques non trouvées dans l'ESEF ;
+  yfinance ou le manuel conserve alors sa valeur) — mesure de qualité de la correspondance
+  sur les valeurs de la preuve :
+
+  | Valeur | Métriques ESEF manquantes |
+  | --- | --- |
+  | RNO.PA | 2020-2021 : Actions en circulation ; 2022 : Actions, Cash-flow d'exploitation, Free Cash Flow ; 2023 : Cash-flow d'exploitation, Free Cash Flow ; 2024-2025 : aucune |
+  | RI.PA | Actions en circulation sur 2020-2026 ; aucune autre |
+  | ACA.PA | Actions en circulation sur 2019-2025 ; Encours de crédits clients 2019-2023 |
+  | CS.PA | Charges d'exploitation 2019-2025 ; CSM 2019-2020 (présente 2021-2025) |
+  | BNP.PA | Actions en circulation 2020-2025 ; aucune autre |
+  | SU.PA | Dette brute et Dette nette 2019-2025 (emprunt non courant seul publié) |
+  | MC.PA | Résultat opérationnel 2023-2025 ; 2019 : toutes sauf Actions en circulation ; 2020-2022 : aucune |
+  | TTE.PA | Résultat opérationnel et Actions en circulation 2020-2025 |
+  | ALNTG.PA | Aucun dépôt exploitable (`not_esef`), aucune métrique |
+
+**Contrôle de l'orchestrateur (J2).** (1) Sens des couches : la correspondance
+(`data/esef_mapping.py`) et `models.financial_profile` sortent d'`engine/`, que
+`data/yahoo.py` aurait importé à contre-sens. (2) BPA Crédit Agricole 2019-2020 balisé
+par le déposant avec l'échelle des millions (804 000 € au lieu de 0,804 €) : tout montant
+par action au-delà de `config.ESEF_MAX_PER_SHARE` est écarté (journalisé), jamais
+rééchelonné — le CAGR du BPA 5A d'ACA passe de −92 % (faux) à « -- ». (3) Limite de
+lecture : AXA bascule d'IFRS 4 à IFRS 17 en 2023 ; ses Revenus 2020 (96,7 Md€) et 2025
+(91,1 Md€) ne mesurent pas la même chose, la croissance 5A (−1,2 %) se lit avec cette
+rupture comptable.

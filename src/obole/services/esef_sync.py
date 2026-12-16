@@ -14,12 +14,13 @@ import os
 import tempfile
 import time
 import urllib.parse
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from obole import config
-from obole.data import esef, ixbrl
+from obole.data import cache, esef, ixbrl
+from obole.data import screener as screener_data
 from obole.observability import get_logger, safe_label
 
 logger = get_logger(__name__)
@@ -37,19 +38,69 @@ class SyncSummary:
     bytes_downloaded: int = 0
 
 
-def resolve_tickers(tickers: list[str] | None, all_known: bool) -> list[str]:
-    """Tickers à traiter : explicites puis (`--all-known`) déjà connus, dédoublonnés."""
-    explicit = [esef.normalize_ticker(ticker) for ticker in (tickers or [])]
-    if not explicit and not all_known:
-        raise ValueError("Indiquez au moins un --ticker ou --all-known")
-    ordered = explicit + (esef.known_tickers() if all_known else [])
+def _ordered_union(*groups: list[str]) -> list[str]:
     seen: set[str] = set()
     result: list[str] = []
-    for ticker in ordered:
-        if ticker not in seen:
-            seen.add(ticker)
-            result.append(ticker)
+    for group in groups:
+        for ticker in group:
+            try:
+                key = esef.normalize_ticker(ticker)
+            except ValueError:
+                continue
+            if key not in seen:
+                seen.add(key)
+                result.append(key)
     return result
+
+
+def universe_tickers() -> list[str]:
+    """Univers `--universe` : screener FR ≥ `ESEF_UNIVERSE_MIN_CAP` ∪ watchlist ∪ portefeuille.
+
+    Le screener est interrogé avec le seuil de capitalisation ; s'il retombe en
+    `fallback` (Yahoo indisponible), on journalise l'avertissement et on repart
+    de `config.UNIVERSE_FR` ∪ watchlist ∪ positions détenues. Ordre stable :
+    base screener, puis watchlist triée, puis portefeuille trié, sans doublon.
+    """
+    try:
+        universe = screener_data.fetch_universe(min_market_cap=config.ESEF_UNIVERSE_MIN_CAP)
+    except Exception:  # noqa: BLE001 — dégradation : repli local journalisé
+        logger.warning("ESEF univers : screener indisponible", exc_info=True)
+        universe = {"tickers": [], "source": "fallback"}
+    if universe.get("source") == "fallback":
+        logger.warning(
+            "ESEF univers : source Yahoo indisponible — repli sur watchlist ∪ "
+            "portefeuille ∪ config.UNIVERSE_FR"
+        )
+        base = list(config.UNIVERSE_FR)
+    else:
+        base = [str(t) for t in universe.get("tickers", []) if isinstance(t, str)]
+    watchlist = sorted(
+        (str(item.get("ticker", "")) for item in cache.list_watch_items()),
+        key=str.upper,
+    )
+    try:
+        from obole.services import portfolio as portfolio_service
+
+        positions = sorted(
+            (str(row.get("ticker", "")) for row in portfolio_service.positions()),
+            key=str.upper,
+        )
+    except Exception:  # noqa: BLE001 — portefeuille illisible : on continue sans
+        logger.warning("ESEF univers : positions du portefeuille indisponibles", exc_info=True)
+        positions = []
+    return _ordered_union(base, watchlist, positions)
+
+
+def resolve_tickers(
+    tickers: list[str] | None, all_known: bool, universe: bool = False
+) -> list[str]:
+    """Tickers à traiter : explicites, univers (`--universe`), connus (`--all-known`)."""
+    explicit = [esef.normalize_ticker(ticker) for ticker in (tickers or [])]
+    if not explicit and not all_known and not universe:
+        raise ValueError("Indiquez au moins un --ticker ou --all-known (ou --universe)")
+    universe_list = universe_tickers() if universe else []
+    known = esef.known_tickers() if all_known else []
+    return _ordered_union(explicit, universe_list, known)
 
 
 def _temp_suffix(url: str) -> str:
@@ -139,15 +190,27 @@ def run_sync(
     tickers: list[str] | None = None,
     all_known: bool = False,
     client: esef.EsefHttpClient | None = None,
+    universe: bool = False,
 ) -> SyncSummary:
     """Collecte les dépôts ESEF des tickers demandés et renvoie le résumé."""
     summary = SyncSummary()
-    targets = resolve_tickers(tickers, all_known)
+    targets = resolve_tickers(tickers, all_known, universe=universe)
     downloaded_any = False
     for ticker in targets:
+        facts_before = summary.facts_written
         existing = {row["file_id"]: row for row in esef.list_filings(ticker)}
         try:
             records = esef.search_filings(ticker, client=client)
+        except ValueError as exc:
+            # Ticker sans mnémonique Euronext exploitable (indice, crypto, symbole
+            # exotique de la watchlist/portefeuille) : simple « aucun dépôt »,
+            # le lot continue et cette valeur n'est pas comptée en erreur.
+            logger.warning(
+                "ESEF %s : ticker ignoré (mnémonique Euronext inexploitable : %s)",
+                safe_label(ticker),
+                safe_label(str(exc)),
+            )
+            continue
         except esef.EsefHttpError as exc:
             summary.errors += 1
             logger.error(
@@ -178,6 +241,15 @@ def run_sync(
                 time.sleep(config.ESEF_REQUEST_PAUSE_S)
             downloaded_any = True
             _process_record(record, client, summary)
+        if summary.facts_written > facts_before:
+            # De nouveaux faits officiels modifient potentiellement la fiche :
+            # on purge le cache fundamentals du ticker (la fiche relit).
+            esef.purge_fundamentals_cache(ticker)
+            logger.info(
+                "ESEF %s : cache fundamentals purgé (%d nouveaux faits)",
+                safe_label(ticker),
+                summary.facts_written - facts_before,
+            )
     logger.info(
         "ESEF terminé : %d trouvés, %d traités, %d ignorés, %d en erreur, "
         "%d faits écrits, %d octets téléchargés",
@@ -188,4 +260,8 @@ def run_sync(
         summary.facts_written,
         summary.bytes_downloaded,
     )
+    try:
+        esef.record_sync_run(asdict(summary))
+    except Exception:  # noqa: BLE001 — le résumé de statut ne casse pas le lot
+        logger.warning("ESEF : résumé de dernière exécution non enregistré", exc_info=True)
     return summary

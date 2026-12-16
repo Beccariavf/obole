@@ -12,6 +12,8 @@ from enum import Enum
 
 import pandas as pd
 
+from obole import config
+
 
 class CompanyKind(str, Enum):
     """Schéma de comptes : industriel/commercial (défaut) ou financier (banque/assurance)."""
@@ -44,6 +46,9 @@ class Identity:
     industry: str | None = None
     website: str | None = None
     currency: str | None = None
+    # Devise des comptes (yfinance `financialCurrency`) : distincte de la devise
+    # de cotation (`currency`, ex. TotalEnergies coté en EUR, comptes en USD).
+    financial_currency: str | None = None
     market_cap: float | None = None
     last_price: float | None = None
     # Marché (synthèse « Résumé ») : volatilité, amplitude 52 semaines, liquidité.
@@ -128,6 +133,9 @@ class Fundamentals:
     shareholder_yield: pd.Series | None = None
     # Années pour lesquelles l'utilisateur a fourni des données manuelles.
     manual_years: list[int] | None = None
+    # Exercices dont les comptes proviennent (au moins en partie) des comptes
+    # officiels ESEF (#50), triés croissants.
+    esef_years: list[int] | None = None
     # Synthèse « Résumé » : postes de santé, consensus (l'instantané de marché
     # est construit à la requête depuis l'identité, cf. #49 4.1).
     health_rows: dict | None = None
@@ -488,3 +496,24 @@ class ImportDraft:
     status: str  # "pending" | "applied" | "rejected"
     created_at: float
     applied_at: float | None = None
+
+
+# Profil des financières (#49 4.5) : classement d'une étiquette d'industrie
+# yfinance, comme `CompanyKind` ; ici pour être lisible par toutes les couches.
+def financial_profile(industry: str | None) -> str:
+    """Profil d'une financière : `bank`, `insurer` ou `other` (défaut).
+
+    Recherche exacte d'abord (casse/espaces normalisés), puis par préfixe : les
+    industries yfinance déclinent les grandes familles (« Banks - Regional »,
+    « Insurance - Life »…). Toute industrie inconnue ou absente reste `other`.
+    """
+    if not industry:
+        return config.FINANCIAL_PROFILE_DEFAULT
+    key = " ".join(str(industry).split()).casefold()
+    for name, profile in config.FINANCIAL_PROFILES.items():
+        if key == " ".join(name.split()).casefold():
+            return profile
+    for name, profile in config.FINANCIAL_PROFILES.items():
+        if key.startswith(" ".join(name.split()).casefold()):
+            return profile
+    return config.FINANCIAL_PROFILE_DEFAULT

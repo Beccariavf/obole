@@ -218,6 +218,13 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   ratio Solvabilité II (assureur). Dans la calculatrice, le **P/TBV justifié** est un
   multiple suggéré cliquable, stylé en **pêche** (`--peche` / `--peche-text`, tonalité
   valorisation) — jamais bleu/rouge, réservés au jugement `good`.
+- **Comptes officiels ESEF** (#50) : dans la section Finance, la carte « Données
+  complémentaires » signale les exercices issus des comptes officiels par des pastilles
+  sobres **année + badge « ESEF »** (fond `--bg-sunk`, filet `--border-strong`, texte
+  `--text` / `--text-soft`, 13 px pour l'année et 12 px pour le badge, sans couleur de
+  jugement), avec le libellé accessible `Comptes officiels ESEF` sur le groupe et le
+  badge. Les années sont triées de la plus récente à la plus ancienne ; le bloc est
+  masqué quand `fundamentals.esef_years` est vide.
 - **Risque & dynamique** (#33) : deux étages à axe X partagé — chute
   depuis le plus haut (aire neutre gris/ardoise) et volatilité `RISK_VOL_WINDOW`
   (ligne d'accent). Le seuil d'anomalie est une pointillée neutre ; **seuls** les

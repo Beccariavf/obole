@@ -15,16 +15,17 @@ flowchart TD
   assets avec hash de contenu (`static_files.py`).
 - `src/obole/services/` : cas d'usage partagés API ↔ MCP (analyse, screener, indices,
   thèse, résultats d'entreprise, portefeuille, watchlist, calendrier, changements,
-  imports, sérialisation).
+  imports, sérialisation, comptes officiels ESEF `esef.py` + collecte `esef_sync.py`).
 - `src/obole/engine/` : calcul pur (régression, labels, qualité, valorisation, dividende,
   portefeuille, screener, risque) — aucune I/O.
 - `src/obole/data/` : I/O uniquement (`yahoo.py`, `cache.py`, `backup.py`, `health.py`,
-  `ixbrl.py` analyseur iXBRL en flux, `esef.py` API info-financière + lectures des comptes
+  `ixbrl.py` analyseur iXBRL en flux, `esef_mapping.py` correspondance
+  concepts → métriques (normalisation pure), `esef.py` API info-financière + lectures des comptes
   officiels, tables utilisateur : indices, thèses, portefeuille, points de contrôle,
   imports, watchlist, références de fenêtre, sources de société et fiches de résultats ;
   données dérivées : journal `indicator_snapshots` et tables `esef_filings`/`esef_facts`).
   `services/esef_sync.py` orchestre la collecte ESEF (`obole esef-sync --ticker …` /
-  `--all-known`).
+  `--universe` / `--all-known`).
 - `src/obole/mcp/` : surface IA — un module par famille d'outils dans `tools/`.
 - `src/obole/web/` : front sans build (voir §Front).
 - `src/obole/config.py` : constantes et seuils (source unique).
@@ -34,14 +35,16 @@ flowchart TD
 - `web-tests/` : Vitest + jsdom (parité et unitaires) et `e2e/` Playwright.
 - `chantiers/` : une fiche spec par chantier ; `CHANTIERS.md` porte l'index et les priorités.
 - `aidd_docs/` : mémoire projet (`memory/`) et plans d'exécution (`tasks/`).
+- `scripts/esef-launchd.sh` : agent launchd utilisateur de mise à jour ESEF hebdomadaire
+  (`install|uninstall|status`).
 - `spikes/` : scripts de calibration jetables, exclus du lint et du format.
 
 ## Entry points
 
 - `run.py` : lancement développement (uvicorn, sans reload).
 - `src/obole/__main__.py` : commande `obole` (`--port`, `--mcp`, `--read-only` ;
-  sous-commande `esef-sync --ticker …` / `--all-known` ; un bind non-loopback est refusé
-  sans `OBOLE_ALLOW_REMOTE=1`).
+  sous-commande `esef-sync --ticker …` / `--universe` / `--all-known` ; un bind
+  non-loopback est refusé sans `OBOLE_ALLOW_REMOTE=1`).
 - `src/obole/api/app.py` : application FastAPI.
 - `src/obole/mcp/server.py` : serveur MCP (transport stdio).
 

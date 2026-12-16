@@ -348,3 +348,25 @@ def facts_latest(ticker: object) -> FactsDict:
 def facts_as_reported(ticker: object) -> FactsDict:
     """Lecture « telle que publiée » : dépôt dont l'exercice est celui du fait."""
     return cache.esef_facts_as_reported(normalize_ticker(ticker))
+
+
+def purge_fundamentals_cache(ticker: object) -> None:
+    """Purge le cache des comptes du ticker après de nouveaux faits ESEF.
+
+    Supprime aussi le marqueur négatif `fundamentals_missing` : un titre mis en
+    cache « sans comptes » avant la collecte doit relire les faits officiels,
+    pas rester à None pendant le TTL négatif.
+    """
+    key = normalize_ticker(ticker)
+    cache.purge_kind(key, "fundamentals")
+    cache.purge_kind(key, "fundamentals_missing")
+
+
+def record_sync_run(summary: dict[str, Any]) -> None:
+    """Enregistre l'instant et le résumé de la dernière exécution du collecteur."""
+    cache.save_esef_sync_state({"finished_at": datetime.now(UTC).isoformat(), **dict(summary)})
+
+
+def last_sync_run() -> dict[str, Any] | None:
+    """Dernière exécution enregistrée du collecteur (None si jamais lancée)."""
+    return cache.get_esef_sync_state()

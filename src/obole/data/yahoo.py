@@ -14,9 +14,17 @@ import pandas as pd
 import yfinance as yf
 
 from obole import config, observability
-from obole.data import cache, fundamentals
+from obole.data import cache, esef, fundamentals
+from obole.data.esef_mapping import map_facts
 from obole.data.manual import get_manual_dict
-from obole.models import CompanyKind, CompanyOfficer, Fundamentals, Identity, PriceSeries
+from obole.models import (
+    CompanyKind,
+    CompanyOfficer,
+    Fundamentals,
+    Identity,
+    PriceSeries,
+    financial_profile,
+)
 
 logger = observability.get_logger(__name__)
 
@@ -103,7 +111,9 @@ def _fresh_cached(obj, cls, required: tuple[str, ...]):
 # v9 (#49) : instantanés de marché et dividende (`info`) déplacés du cache des
 #      comptes vers `Identity` et reconstruits à la requête ; schéma financier
 #      enrichi (métriques métier) et ordre des années normalisé.
-MODEL_VERSION = 9
+# v10 (#50) : fusion yfinance → ESEF → manuel (comptes officiels + exercices
+#      antérieurs) et champ `Fundamentals.esef_years`.
+MODEL_VERSION = 10
 
 # Aucun champ n'est exigé : `model_version` suffit à périmer une identité d'une
 # version antérieure du modèle. Exiger des champs d'entreprise (`industry`,
@@ -267,6 +277,7 @@ def fetch_identity(ticker: str, last_price: float | None) -> Identity:
         industry=info.get("industry"),
         website=info.get("website"),
         currency=info.get("currency"),
+        financial_currency=info.get("financialCurrency") or info.get("currency"),
         market_cap=_num(info.get("marketCap")),
         last_price=last_price,
         beta=_num(info.get("beta")),
@@ -316,9 +327,12 @@ def fetch_identity_cached(ticker: str) -> Identity | None:
 def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
     """Comptes normalisés + dividende + données brutes de valorisation.
 
-    Reste 100 % « data » : extraction et normalisation, aucun calcul engine. La
-    reconstruction des multiples (qui croise prix×comptes) est faite par
-    services/analysis, qui détient la série de prix. Ici on prépare seulement les
+    Extraction, normalisation et fusion des couches (yfinance → ESEF → manuel) :
+    la correspondance ESEF (`data/esef_mapping.map_facts`, normalisation pure comme
+    `data/fundamentals.build_table`) traduit les faits officiels de `data/esef.py`,
+    pour que la fiche relise des comptes déjà fusionnés et cachés. La
+    reconstruction des multiples (qui croise prix×comptes) reste faite par
+    `services/analysis`, qui détient la série de prix. Ici on prépare seulement les
     postes bruts nécessaires (`valuation_rows`), portés par le modèle.
     Renvoie None si les comptes sont indisponibles (dégradation).
 
@@ -351,16 +365,42 @@ def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
     bs = bs if bs is not None else empty
     cf = cf if cf is not None else empty
     table = fundamentals.build_table(fin, bs, cf, kind)
-    if table.empty:
+
+    # Contexte de mapping ESEF : devise des comptes yfinance (pour refuser des
+    # comptes officiels dans une autre devise) et profil financier. Identité
+    # déjà en cache après `fetch_identity` (TTL long) ; repli sur l'info brute.
+    ident = fetch_identity_cached(ticker)
+    if ident is not None:
+        account_currency = ident.financial_currency or ident.currency
+        industry = ident.industry
+    else:
+        info = cache.get(ticker, "info", config.TTL_FUNDAMENTALS) or {}
+        account_currency = info.get("financialCurrency") or info.get("currency")
+        industry = info.get("industry")
+    profile = (
+        financial_profile(industry)
+        if kind is CompanyKind.FINANCIAL
+        else config.FINANCIAL_PROFILE_DEFAULT
+    )
+    esef_data = map_facts(esef.facts_latest(ticker), kind, profile, account_currency)
+    esef_years: list[int] | None = (
+        sorted(int(year) for year, metrics in esef_data.items() if metrics) or None
+    )
+
+    # Fusion commune yfinance → ESEF → manuel (priorité : le manuel gagne
+    # toujours ; l'ESEF surcharge yfinance et ajoute les exercices antérieurs).
+    manual = get_manual_dict(ticker)
+    manual_years: list[int] | None = sorted(manual.keys()) if manual else None
+    if table.empty and not esef_data and not manual:
         if answered:
             cache.put(ticker, "fundamentals_missing", True)
         return None
-
-    # Fusion avec les données manuelles (priorité manuel > yfinance).
-    manual = get_manual_dict(ticker)
-    manual_years: list[int] | None = sorted(manual.keys()) if manual else None
-    if manual:
-        table, _ = fundamentals.merge_manual(table, manual, kind)
+    if esef_data or manual:
+        table, _ = fundamentals.merge_sources(
+            table,
+            [("esef", esef_data), ("manual", manual)],
+            kind,
+        )
 
     rows = fundamentals.valuation_rows(fin, bs, cf, kind)
 
@@ -373,6 +413,7 @@ def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
         growth=fundamentals.growth_inputs(table, kind) or None,
         valuation_rows=rows or None,
         manual_years=manual_years,
+        esef_years=esef_years,
         health_rows=_health_rows(fin, bs, cf),
         estimates=_estimates(t, ticker),
         model_version=MODEL_VERSION,

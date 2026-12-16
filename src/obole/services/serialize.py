@@ -21,7 +21,6 @@ from obole import config
 from obole.data import cache
 from obole.data import events as events_data
 from obole.engine import risk as risk_engine
-from obole.engine.financial import financial_profile
 from obole.models import (
     BasketAnalysis,
     CompanyKind,
@@ -33,6 +32,7 @@ from obole.models import (
     ScreenResult,
     StockAnalysis,
     SummaryCard,
+    financial_profile,
 )
 from obole.services.values import to_values as _vals
 
@@ -643,6 +643,7 @@ def fundamentals_payload(
         "valuation": None,
         "valuation_calc": f.valuation_calc,
         "manual_years": f.manual_years,
+        "esef_years": f.esef_years,
     }
     if include_manual_entries:
         # Entrées manuelles (année × métrique) : permet au front de compter un

@@ -1087,6 +1087,23 @@
         <div class="card mini manual-card">
           <div class="manual-bar">
             <div class="manual-info">
+              <!-- Exercices issus des comptes officiels ESEF (#50) : badge sobre
+                   « ESEF » sur l'année, libellé accessible explicite. -->
+              <template x-if="data.fundamentals?.esef_years?.length">
+                <div class="esef-years" role="group" aria-label="Comptes officiels ESEF">
+                  <p class="manual-summary">
+                    <span x-text="data.fundamentals.esef_years.length + (data.fundamentals.esef_years.length > 1 ? ' exercices officiels ESEF' : ' exercice officiel ESEF')"></span>
+                  </p>
+                  <span class="esef-year-list">
+                    <template x-for="y in [...data.fundamentals.esef_years].sort((a, b) => b - a)" :key="y">
+                      <span class="esef-year">
+                        <span x-text="y"></span>
+                        <span class="esef-badge" aria-label="Comptes officiels ESEF" title="Comptes officiels ESEF">ESEF</span>
+                      </span>
+                    </template>
+                  </span>
+                </div>
+              </template>
               <template x-if="data.fundamentals?.manual_years?.length">
                 <div class="manual-years">
                   <p class="manual-summary">
