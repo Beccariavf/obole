@@ -87,6 +87,13 @@ flowchart LR
 - Chaque écriture **de données utilisateur** pilotée par l'IA copie la base au préalable
   (`cache.sqlite.bak`) ; les données dérivées (cache, journal `indicator_snapshots`) en
   sont exclues.
+- **Rendement TTM d'ACA.PA (11,2 %) — limite de yfinance, non maquillée (#49 4.8).**
+  `yf.Ticker("ACA.PA").dividends` et `info` portent deux versements en 2026 : 1,13 € le
+  26/05/2026 et 0,57 € le 13/10/2026. yfinance en déduit `dividendYield = 11,22 %` et
+  `dividendRate = 1,70` sur douze mois glissants, alors que le dividende annuel de
+  référence est 1,13 €. Obole lit ces instantanés tels quels (`info` -> `Identity`) et
+  agrège les événements par année civile pour `per_share` (2026 = 1,70 €) sans corriger
+  la source : le rendement affiché reste celui de yfinance.
 
 ## Sauvegarde
 
