@@ -329,7 +329,7 @@ def fetch_identity_cached(ticker: str) -> Identity | None:
 def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
     """Comptes normalisés + dividende + données brutes de valorisation.
 
-    Extraction, normalisation et fusion des couches (yfinance → ESEF → manuel) :
+    Extraction, normalisation et fusion des couches (yfinance → manuel → ESEF, l'officiel gagne) :
     la correspondance ESEF (`data/esef_mapping.map_facts`, normalisation pure comme
     `data/fundamentals.build_table`) traduit les faits officiels de `data/esef.py`,
     pour que la fiche relise des comptes déjà fusionnés et cachés. La

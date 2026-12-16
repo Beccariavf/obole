@@ -131,7 +131,7 @@ et commande `obole esef-sync --ticker … | --all-known`.
 `data/esef_mapping.py::map_facts` (expressions signées ordonnées, préfixe d'extension
 variable, schéma/profil, exercice décalé, unités et refus journalisé sur devise
 différente) ; fusion commune `data/fundamentals.py::merge_sources` appliquée par
-`data/yahoo.py::fetch_fundamentals` en priorité **yfinance → ESEF → manuel** (le manuel
+`data/yahoo.py::fetch_fundamentals` en priorité **yfinance → ESEF → manuel** — ordre d'origine, inversé depuis en ESEF > manuel, voir plus bas — (le manuel
 gagne, l'ESEF complète les exercices antérieurs, `Fundamentals.esef_years`,
 `MODEL_VERSION` v10, recalcul unique des dérivés) et purge du cache `fundamentals` du
 ticker dès qu'une synchronisation écrit de nouveaux faits ; univers
