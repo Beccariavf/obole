@@ -1,6 +1,6 @@
 # #50 — Base de comptes officiels (ESEF) des valeurs françaises
 
-> **Statut :** en cours · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
 > **Branche proposée :** `feat/esef-collecte` puis `feat/esef-fiche` · **Taille :** 2 jalons
 
 > **Convention de traçabilité.** La branche est un **repère de travail**, pas une preuve : elle
