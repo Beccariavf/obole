@@ -192,6 +192,7 @@ def _valuation_card(
     fitted_now: float | None,
     last_price: float | None,
     fair_price_note: str | None = None,
+    kind: CompanyKind = CompanyKind.INDUSTRIAL,
 ) -> SummaryCard:
     """Valorisation : prix juste (droite de référence) vs cours, puis les multiples.
 
@@ -212,7 +213,7 @@ def _valuation_card(
     """
     market = market or {}
     cap = market.get("market_cap")
-    rows = [
+    head = [
         _row(
             "fair_price",
             "Prix juste",
@@ -221,6 +222,19 @@ def _valuation_card(
             note=fair_price_note,
         ),
         _row("price", "Prix communiqué", last_price, "money"),
+    ]
+    if kind is CompanyKind.FINANCIAL:
+        # Une financière se lit sur le P/E et le book (pas de FCF, d'OCF ni de
+        # chiffre d'affaires au sens industriel) — #49 4.2/4.6.
+        rows = [
+            *head,
+            _positive_row("per", "P/E", market.get("trailing_pe")),
+            _positive_row("forward_per", "Forward P/E", market.get("forward_pe")),
+            _positive_row("p_b", "P/B", market.get("price_to_book")),
+        ]
+        return SummaryCard(id="valorisation", title="Valorisation", rows=rows)
+    rows = [
+        *head,
         _positive_row("per", "P/E", market.get("trailing_pe")),
         _positive_row("forward_per", "Forward P/E", market.get("forward_pe")),
         _positive_row("p_fcf", "P/FCF", _latest_valuation(fundamentals, "P/FCF")),
@@ -289,17 +303,29 @@ def _growth_card(
     table: pd.DataFrame | None,
     revenue_future: float | None,
     eps_future: float | None,
+    kind: CompanyKind = CompanyKind.INDUSTRIAL,
 ) -> SummaryCard:
-    """Carte MATRICE « Croissance » : lignes CA/EPS, colonnes 1A/5A/10A/Futur.
+    """Carte MATRICE « Croissance » : lignes CA/Revenus et EPS/BPA, colonnes 1A/5A/10A/Futur.
 
     CA et EPS partagent les mêmes horizons : les présenter côte à côte (deux
     lignes d'une même carte) rend la comparaison directe et économise une carte
     par rapport à deux cartes jumelles. Chaque ligne porte ses `cells` (valeurs)
-    et `cell_good` (polarité par cellule).
+    et `cell_good` (polarité par cellule). Pour une financière, le revenu
+    s'appelle « Revenus » et le BPA dilué « BPA » (pas de « CA »).
     """
+    columns = [f"{h}A" for h in config.SUMMARY_GROWTH_HORIZONS] + ["Futur"]
+    if kind is CompanyKind.FINANCIAL:
+        rev_values, rev_goods = _growth_cells(table, "Revenus", "rev", revenue_future)
+        eps_values, eps_goods = _growth_cells(table, "BNPA dilué", "eps", eps_future)
+        rows = [
+            SummaryRow(
+                key="revenus", label="Revenus", unit="pct", cells=rev_values, cell_good=rev_goods
+            ),
+            SummaryRow(key="eps", label="BPA", unit="pct", cells=eps_values, cell_good=eps_goods),
+        ]
+        return SummaryCard(id="croissance", title="Croissance", columns=columns, rows=rows)
     ca_values, ca_goods = _growth_cells(table, "Chiffre d'affaires", "rev", revenue_future)
     eps_values, eps_goods = _growth_cells(table, "BNPA dilué", "eps", eps_future)
-    columns = [f"{h}A" for h in config.SUMMARY_GROWTH_HORIZONS] + ["Futur"]
     rows = [
         SummaryRow(key="ca", label="CA", unit="pct", cells=ca_values, cell_good=ca_goods),
         SummaryRow(key="eps", label="EPS", unit="pct", cells=eps_values, cell_good=eps_goods),
@@ -348,13 +374,24 @@ def _roic_series(health: dict | None) -> pd.Series | None:
     return pd.Series(out).sort_index(ascending=False)
 
 
-def _profitability_card(fundamentals: Fundamentals | None, health: dict | None) -> SummaryCard:
-    """Rentabilité : ROE/ROCE/ROIC en dernier exercice (1A) et moyenne 5 ans.
+def _profitability_card(
+    fundamentals: Fundamentals | None,
+    health: dict | None,
+    kind: CompanyKind = CompanyKind.INDUSTRIAL,
+) -> SummaryCard:
+    """Rentabilité : ROE/ROCE/ROIC (industrielle) ou ROE/ROTE (financière).
 
     Le ROIC est reconstruit (EBIT net d'impôt / capital investi) ; le ROE et le
-    ROCE viennent du tableau de comptes normalisé.
+    ROCE viennent du tableau de comptes normalisé. ROCE et ROIC n'ont pas de
+    sens pour une financière : les lignes disparaissent (#49 4.2).
     """
     table = fundamentals.table if fundamentals else None
+    if kind is CompanyKind.FINANCIAL:
+        rows = [
+            _row("roe_1y", "ROE 1A", _latest(table, "ROE"), "pct"),
+            _row("roe_5y", "ROE 5A", _mean_last(table, "ROE", 5), "pct"),
+        ]
+        return SummaryCard(id="rentabilite", title="Rentabilité", rows=rows)
     roic = _roic_series(health)
     roic_5y = float(roic.iloc[:5].mean()) if roic is not None and len(roic) else None
     roic_1y = float(roic.iloc[0]) if roic is not None and len(roic) else None
@@ -512,16 +549,27 @@ def _health_card(
     # Infobulle explicative : les deux modèles ne s'appliquent pas aux financières.
     note = config.FINANCIAL_NOT_APPLICABLE if financial else None
 
-    rows = [
-        _row(
-            "net_debt_ebitda", "Dette nette/EBITDA", _latest(table, "Dette nette / EBITDA"), "num"
-        ),
-        _row("interest_coverage", "Interest Coverage", interest_coverage, "num"),
-        _row("goodwill_assets", "Goodwill/Assets", goodwill_assets, "pct"),
-        _row("shares_change_3y", "Actions en circulation 3A", shares_change, "pct"),
-        _row("altman_z", "Altman Z-Score", altman, "num", note=note),
-        _row("piotroski", "Piotroski Score", piotroski, "num", note=note),
-    ]
+    rows = []
+    if not financial:
+        rows.extend(
+            [
+                _row(
+                    "net_debt_ebitda",
+                    "Dette nette/EBITDA",
+                    _latest(table, "Dette nette / EBITDA"),
+                    "num",
+                ),
+                _row("interest_coverage", "Interest Coverage", interest_coverage, "num"),
+            ]
+        )
+    rows.extend(
+        [
+            _row("goodwill_assets", "Goodwill/Assets", goodwill_assets, "pct"),
+            _row("shares_change_3y", "Actions en circulation 3A", shares_change, "pct"),
+            _row("altman_z", "Altman Z-Score", altman, "num", note=note),
+            _row("piotroski", "Piotroski Score", piotroski, "num", note=note),
+        ]
+    )
     return SummaryCard(id="sante", title="Santé", rows=rows)
 
 
@@ -552,17 +600,32 @@ def build_summary(
     market_cap = identity.market_cap or (market or {}).get("market_cap")
     kind = identity.kind
 
-    return [
+    financial = kind is CompanyKind.FINANCIAL
+    cards = [
         _profil_card(identity, quality_score),
         _market_card(identity),
-        _valuation_card(fundamentals, market, fitted_now, identity.last_price, fair_price_note),
+        _valuation_card(
+            fundamentals,
+            market,
+            fitted_now,
+            identity.last_price,
+            fair_price_note,
+            kind,
+        ),
         _dividend_card(fundamentals, market),
         _growth_card(
             fundamentals.table if fundamentals else None,
             estimates.get("revenue_growth"),
             estimates.get("eps_growth"),
+            kind,
         ),
-        _margins_card(fundamentals, health),
-        _profitability_card(fundamentals, health),
-        _health_card(fundamentals, health, market, market_cap, kind),
     ]
+    if not financial:
+        cards.append(_margins_card(fundamentals, health))
+    cards.extend(
+        [
+            _profitability_card(fundamentals, health, kind),
+            _health_card(fundamentals, health, market, market_cap, kind),
+        ]
+    )
+    return cards

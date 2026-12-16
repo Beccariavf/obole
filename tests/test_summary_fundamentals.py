@@ -283,3 +283,80 @@ class TestCards:
         card = _card(cards, "croissance")
         assert card.columns == ["1A", "5A", "10A", "Futur"]
         assert all(c is None for r in card.rows for c in r.cells)
+
+
+class TestFinancialSummary:
+    """#49 4.2 — une financière n'émet aucune ligne industrielle sans objet."""
+
+    def _cards(self, kind=CompanyKind.FINANCIAL, industry="Banks - Diversified"):
+        table = _table(
+            {
+                "Revenus": [100, 90, 80, 70, 60],
+                "Bénéfice net": [10, 9, 8, 7, 6],
+                "BNPA dilué": [2.0, 1.8, 1.6, 1.4, 1.2],
+                "Total de l'actif": [2000, 1900, 1800, 1700, 1600],
+                "Actif net": [100, 95, 90, 85, 80],
+                "Écarts d'acquisition et incorporels": [20, 19, 18, 17, 16],
+                "Actions en circulation": [5, 5, 5, 5, 5],
+                "ROE": [10, 9, 8, 7, 6],
+                "ROTE": [12, 11, 10, 9, 8],
+                "ROCE": [1, 1, 1, 1, 1],
+                "ROIC": [1, 1, 1, 1, 1],
+            }
+        )
+        fund = _fundamentals(table, kind=kind)
+        cards = sf.build_summary(
+            _identity(kind=kind, industry=industry),
+            fund,
+            10.0,
+            50.0,
+            market={"trailing_pe": 7.2, "price_to_book": 0.56},
+        )
+        return cards
+
+    def test_aucune_ligne_industrielle_sans_objet(self):
+        cards = self._cards()
+        ids = [c.id for c in cards]
+        assert "marges" not in ids
+        all_keys = {r.key for c in cards for r in c.rows}
+        assert all(
+            key not in all_keys
+            for key in (
+                "gross_margin",
+                "op_margin",
+                "net_margin",
+                "fcf_margin",
+                "capex_sales",
+                "roce_1y",
+                "roce_5y",
+                "roic_1y",
+                "roic_5y",
+                "net_debt_ebitda",
+                "interest_coverage",
+                "p_fcf",
+                "p_ocf",
+                "p_s",
+            )
+        )
+        growth = _card(cards, "croissance")
+        assert growth.rows[0].key == "revenus"
+        assert growth.rows[0].label == "Revenus"
+        assert all(r.key != "ca" for r in growth.rows)
+
+    def test_cartes_industrielles_inchangees(self):
+        table = _table({"Chiffre d'affaires": [100, 90, 80, 70, 60]})
+        cards = sf.build_summary(_identity(), _fundamentals(table), 10.0, 50.0)
+        assert [c.id for c in cards] == [
+            "profil",
+            "marche",
+            "valorisation",
+            "dividende",
+            "croissance",
+            "marges",
+            "rentabilite",
+            "sante",
+        ]
+        assert _card(cards, "croissance").rows[0].key == "ca"
+        assert _card(cards, "croissance").rows[0].label == "CA"
+        sante = {r.key for r in _card(cards, "sante").rows}
+        assert {"net_debt_ebitda", "interest_coverage"} <= sante
