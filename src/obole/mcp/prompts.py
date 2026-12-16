@@ -220,11 +220,12 @@ def resume_resultats(ticker: str) -> str:
     (nom, secteur, site IR, ISIN, LEI), la dernière et la prochaine échéance, la
     dernière fiche enregistrée (période et extrait, pour dire ce qui a changé).
     L'IA y joue un analyste spécialiste du secteur : la transcription de la
-    conférence est le matériau principal, le communiqué et la présentation font
-    foi pour les chiffres. La structure (synthèse, chiffres clés, pôles, blocs
-    propres au secteur financier ou industriel, guidance, Q&A, vigilance) suit le
-    métier, et la règle « sans communiqué ni transcription, n'appelle pas
-    `save_earnings_report` » demeure.
+    conférence — servie par le MCP Equibles côté agent, avec repli sur la
+    transcription collée ou la page equibles.com — est le matériau principal.
+    Le communiqué et la présentation font foi pour les chiffres. La structure
+    (synthèse, chiffres clés, pôles, blocs propres au secteur financier ou
+    industriel, guidance, Q&A, vigilance) suit le métier, et la règle « sans
+    communiqué ni transcription, n'appelle pas `save_earnings_report` » demeure.
 
     L'IA lit elle-même les documents, rédige la fiche puis la persiste avec
     `save_earnings_report` ; aucun appel LLM n'est fait côté serveur. Si aucun
@@ -255,5 +256,8 @@ def register(server) -> None:
         description="Arbitrage entre deux titres : analyses, ratio et comparaison des critères."
     )(arbitrage)
     server.prompt(
-        description="Analyse de résultats par un analyste du secteur : transcription, chiffres, pôles."
+        description=(
+            "Analyse de résultats par un analyste du secteur : "
+            "transcription MCP Equibles, chiffres, pôles."
+        )
     )(resume_resultats)

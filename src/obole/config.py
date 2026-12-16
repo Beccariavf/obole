@@ -65,6 +65,19 @@ EARNINGS_URL_MAX = 500
 # Types fermés d'une source : le prompt et le front s'y réfèrent, la validation
 # les refuse hors liste (une source non typée n'est pas citable).
 EARNINGS_SOURCE_TYPES = ("communique", "presentation", "transcription", "rapport", "autre")
+# Correspondance suffixe Yahoo -> MIC pour les symboles Equibles (`MIC:TICKER`,
+# ticker nu pour les US). Source unique lue par `services/earnings.py`.
+EQUIBLES_MIC_BY_SUFFIX: dict[str, str] = {
+    "PA": "XPAR",
+    "AS": "XAMS",
+    "BR": "XBRU",
+    "LS": "XLIS",
+    "MI": "XMIL",
+    "DE": "XETR",
+    "L": "XLON",
+    "SW": "XSWX",
+    "MC": "XMAD",
+}
 # Identifiants de la société. L'ISIN est facultatif (prérempli depuis
 # `identity.isin`) ; le LEI est le code 20 caractères du dépôt réglementé.
 EARNINGS_ISIN_RE = r"^[A-Z0-9]{12}$"

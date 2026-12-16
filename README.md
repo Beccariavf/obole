@@ -75,6 +75,10 @@ En mode nominal, chaque écriture pilotée par l'IA **copie la base** au préala
 Le serveur ne fait **aucun** appel de modèle : il expose des données et des opérations.
 L'IA raisonne, rédige et propose ; Obole calcule et persiste.
 
+Pour l'analyse des résultats d'entreprise, ajoutez aussi le connecteur **MCP Equibles**
+à votre client : il fournit les conférences et leur transcription ; Obole ne l'appelle
+jamais.
+
 ### Outils exposés, par famille
 
 Une ligne par outil. Les outils d'**écriture** sont masqués par `--read-only` ; en mode
