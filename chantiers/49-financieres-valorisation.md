@@ -1,6 +1,6 @@
 # #49 — Financières : métriques métier et valorisation des banques et assurances
 
-> **Statut :** en cours · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
 > **Branche proposée :** `feat/financieres-valorisation` · **Taille :** 2 jalons
 
 > **Convention de traçabilité.** La branche est un **repère de travail**, pas une preuve : elle
