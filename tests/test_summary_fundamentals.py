@@ -157,8 +157,8 @@ class TestCards:
 
     def test_p_b_negative_is_neutralized(self):
         table = _table({"Bénéfice net": [10, 9, 8, 7, 6]})
-        fund = _fundamentals(table, market={"price_to_book": -6.0})
-        cards = sf.build_summary(_identity(), fund, 10.0, 50.0)
+        fund = _fundamentals(table)
+        cards = sf.build_summary(_identity(), fund, 10.0, 50.0, market={"price_to_book": -6.0})
         row = _row(cards, "valorisation", "p_b")
         # Un P/B négatif (capitaux propres négatifs) n'est pas interprétable -> --.
         assert row.value is None
@@ -166,8 +166,8 @@ class TestCards:
 
     def test_p_b_positive_is_kept(self):
         table = _table({"Bénéfice net": [10, 9, 8, 7, 6]})
-        fund = _fundamentals(table, market={"price_to_book": 0.98})
-        cards = sf.build_summary(_identity(), fund, 10.0, 50.0)
+        fund = _fundamentals(table)
+        cards = sf.build_summary(_identity(), fund, 10.0, 50.0, market={"price_to_book": 0.98})
         assert _row(cards, "valorisation", "p_b").value == 0.98
 
     def test_fair_price_note_when_saved(self):

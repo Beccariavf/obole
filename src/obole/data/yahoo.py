@@ -100,7 +100,10 @@ def _fresh_cached(obj, cls, required: tuple[str, ...]):
 # est optionnel et son absence signifie « paiement inconnu ». Périmer tout le cache
 # d'identité (7 jours × chaque titre) coûterait des dizaines d'appels réseau pour
 # une date qui se remplit au prochain passage naturel.
-MODEL_VERSION = 8
+# v9 (#49) : instantanés de marché et dividende (`info`) déplacés du cache des
+#      comptes vers `Identity` et reconstruits à la requête ; schéma financier
+#      enrichi (métriques métier) et ordre des années normalisé.
+MODEL_VERSION = 9
 
 # Aucun champ n'est exigé : `model_version` suffit à périmer une identité d'une
 # version antérieure du modèle. Exiger des champs d'entreprise (`industry`,
@@ -147,25 +150,6 @@ def _num(value) -> float | None:
     except (TypeError, ValueError):
         return None
     return out if out == out else None  # écarte NaN
-
-
-def _market_snapshot(info: dict) -> dict | None:
-    """Instantanés de marché pour la synthèse « Résumé » (depuis `info`).
-
-    Un champ absent -> clé à None (jamais 0). `ocf` sert au P/OCF de la carte
-    Valorisation (capitalisation / flux d'exploitation).
-    """
-    if not info:
-        return None
-    return {
-        "market_cap": _num(info.get("marketCap")),
-        "trailing_pe": _num(info.get("trailingPE")),
-        "forward_pe": _num(info.get("forwardPE")),
-        "price_to_sales": _num(info.get("priceToSalesTrailing12Months")),
-        "price_to_book": _num(info.get("priceToBook")),
-        "dividend_rate": _num(info.get("dividendRate")),
-        "ocf": _num(info.get("operatingCashflow")),
-    }
 
 
 def _health_rows(fin: pd.DataFrame, bs: pd.DataFrame, cf: pd.DataFrame) -> dict | None:
@@ -298,6 +282,16 @@ def fetch_identity(ticker: str, last_price: float | None) -> Identity:
         next_earnings_estimated=next_earnings_estimated,
         ex_dividend=ex_dividend,
         dividend_date=dividend_date,
+        trailing_pe=_num(info.get("trailingPE")),
+        forward_pe=_num(info.get("forwardPE")),
+        price_to_sales=_num(info.get("priceToSalesTrailing12Months")),
+        price_to_book=_num(info.get("priceToBook")),
+        dividend_rate=_num(info.get("dividendRate")),
+        ocf=_num(info.get("operatingCashflow")),
+        dividend_yield=_num(info.get("dividendYield")),
+        payout_ratio=_num(info.get("payoutRatio")),
+        last_dividend_value=_num(info.get("lastDividendValue")),
+        last_dividend_date=_epoch_date(info.get("lastDividendDate")),
         kind=_detect_kind(sector),
         model_version=MODEL_VERSION,
     )
@@ -369,7 +363,6 @@ def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
         table, _ = fundamentals.merge_manual(table, manual, kind)
 
     rows = fundamentals.valuation_rows(fin, bs, cf) if kind is not CompanyKind.FINANCIAL else {}
-    info = cache.get(ticker, "info", config.TTL_FUNDAMENTALS) or {}
 
     fund = Fundamentals(
         table=table,
@@ -380,7 +373,6 @@ def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
         growth=fundamentals.growth_inputs(table, kind) or None,
         valuation_rows=rows or None,
         manual_years=manual_years,
-        market=_market_snapshot(info),
         health_rows=_health_rows(fin, bs, cf),
         estimates=_estimates(t, ticker),
         model_version=MODEL_VERSION,
@@ -390,23 +382,21 @@ def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
 
 
 def _build_dividend(ticker: str, t, cashflow: pd.DataFrame, table: pd.DataFrame) -> dict | None:
-    """Dividende : yield + payout (info) + shareholder payout (cash-flow) + série/action.
+    """Dividende : historique + shareholder payout (cash-flow) + série/action.
 
-    Tout est optionnel : un titre sans dividende renvoie None. `info` est relu du
-    cache (déjà chaud via fetch_identity) -> pas d'appel réseau supplémentaire.
+    Tout est optionnel : un titre sans dividende renvoie None. Les instantanés
+    `info` (yield TTM, payout TTM, dernier paiement) ne sont PLUS lus ici : ils
+    sont complétés à la requête par `services/analysis` depuis l'identité (#49
+    §4.1), ce qui évite un cache `info` froid de figer le rendement.
 
     Champs exposés (tous optionnels) :
-    - instantanés `info` : yield TTM, payout TTM, dernier paiement (montant + date) ;
+    - instantanés `info` : renseignés par `services/analysis` à la requête ;
     - `per_share` : dividende par action agrégé par année (série longue) ;
     - `events` : versements bruts {date ISO: montant} — base des courbes continues ;
     - `payout_history` / `shareholder_payout_history` : ratios par exercice (~5 ans) ;
     - `dividend_paid_history` / `buyback_history` : montants annuels (cash-flow) ;
     - `buybacks_available` : les rachats existent-ils (sinon « -- »).
     """
-    info = cache.get(ticker, "info", config.TTL_FUNDAMENTALS) or {}
-    div_yield = info.get("dividendYield")
-    payout = info.get("payoutRatio")
-
     net_income = None
     if "Bénéfice net" in table.index:
         ni = table.loc["Bénéfice net"].dropna()
@@ -439,17 +429,11 @@ def _build_dividend(ticker: str, t, cashflow: pd.DataFrame, table: pd.DataFrame)
     fcf_by_year = _annual_amounts(table, "Free Cash Flow", abs_value=False)
     payout_history = _payout_series(dividend_paid, buyback_hist, net_income_by_year, fcf_by_year)
 
-    last_value = _num(info.get("lastDividendValue"))
-    # Date du dernier VERSEMENT uniquement : `exDividendDate` est la date de
-    # détachement (≠ date de paiement) — l'utiliser ici serait factuellement faux.
-    # Absente -> le front n'affiche que le montant (sans date).
-    last_date = _epoch_date(info.get("lastDividendDate"))
-
-    if div_yield is None and payout is None and sh["payout_pct"] is None and not per_share:
+    if sh["payout_pct"] is None and not per_share:
         return None
     return {
-        "yield_pct": round(div_yield, 2) if div_yield is not None else None,
-        "payout_pct": round(payout * 100, 1) if payout is not None else None,
+        "yield_pct": None,
+        "payout_pct": None,
         "shareholder_payout_pct": (
             round(sh["payout_pct"], 1) if sh["payout_pct"] is not None else None
         ),
@@ -459,8 +443,8 @@ def _build_dividend(ticker: str, t, cashflow: pd.DataFrame, table: pd.DataFrame)
         "buyback_history": buyback_hist or None,
         "dividend_paid_history": dividend_paid or None,
         "payout_history": payout_history or None,
-        "last_payment_value": last_value,
-        "last_payment_date": last_date,
+        "last_payment_value": None,
+        "last_payment_date": None,
         # Prochain paiement : yfinance Europe ne fournit aucun calendrier fiable
         # (seule une date ex-div approximative) -> aucun champ du tout, et le
         # front ne rend pas non plus de ligne « — » (cf. fiche #19 §4.3).

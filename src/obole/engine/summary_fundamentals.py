@@ -531,6 +531,7 @@ def build_summary(
     fitted_now: float | None,
     quality_score: float | None,
     fair_price_note: str | None = None,
+    market: dict | None = None,
 ) -> list[SummaryCard]:
     """Grille de synthèse complète (8 cartes) pour la section « Résumé ».
 
@@ -540,11 +541,12 @@ def build_summary(
     `quality_score` le score qualité 0-100 déjà calculé par `engine/quality`.
     `fair_price_note` explique un prix juste qui ne vient pas de la droite 20 ans
     par défaut (prix juste enregistré, ou droite de référence persistée #25) ;
-    `None` = lecture par défaut, aucune note.
+    `None` = lecture par défaut, aucune note. `market` est l'instantané de
+    marché construit à la requête depuis l'identité (#49 4.1) — jamais figé dans
+    les comptes.
     Une carte dont aucune ligne n'est renseignée est conservée (le front affiche
     « -- ») : la grille garde une structure stable d'un titre à l'autre.
     """
-    market = fundamentals.market if fundamentals else None
     health = fundamentals.health_rows if fundamentals else None
     estimates = (fundamentals.estimates if fundamentals else None) or {}
     market_cap = identity.market_cap or (market or {}).get("market_cap")

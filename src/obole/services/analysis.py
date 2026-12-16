@@ -33,6 +33,67 @@ from obole.models import (
 )
 
 
+def _market_snapshot(identity) -> dict:
+    """Instantané de marché construit À LA REQUÊTE depuis l'identité (#49 4.1).
+
+    Plus de copie figée dans le cache des comptes : yfinance `info` est lu une
+    fois par `fetch_identity`, qui porte les scalaires ; chaque requête compose
+    ledict attendu par la synthèse « Résumé ». Un champ absent reste None.
+    """
+    return {
+        "market_cap": identity.market_cap,
+        "trailing_pe": identity.trailing_pe,
+        "forward_pe": identity.forward_pe,
+        "price_to_sales": identity.price_to_sales,
+        "price_to_book": identity.price_to_book,
+        "dividend_rate": identity.dividend_rate,
+        "ocf": identity.ocf,
+    }
+
+
+def _apply_dividend_snapshot(fundamentals, identity) -> None:
+    """Complète `fundamentals.dividend` avec les instantanés `info` de l'identité.
+
+    `_build_dividend` ne lit plus `info` : yield TTM, payout TTM et dernier
+    paiement sont posés ici, à la requête (#49 4.1). On ne remplace jamais un
+    champ par None quand l'identité ne le porte pas (identité factice / champ
+    absent), pour ne pas effacer un dividende déjà calculé.
+    """
+    if fundamentals is None:
+        return
+    snap = {
+        "yield_pct": (
+            round(identity.dividend_yield, 2) if identity.dividend_yield is not None else None
+        ),
+        "payout_pct": (
+            round(identity.payout_ratio * 100, 1) if identity.payout_ratio is not None else None
+        ),
+        "last_payment_value": identity.last_dividend_value,
+        "last_payment_date": identity.last_dividend_date,
+    }
+    if all(v is None for v in snap.values()):
+        return
+    div = fundamentals.dividend
+    if div is None:
+        div = {
+            "yield_pct": None,
+            "payout_pct": None,
+            "shareholder_payout_pct": None,
+            "buybacks_available": False,
+            "per_share": None,
+            "events": None,
+            "buyback_history": None,
+            "dividend_paid_history": None,
+            "payout_history": None,
+            "last_payment_value": None,
+            "last_payment_date": None,
+        }
+        fundamentals.dividend = div
+    for key, value in snap.items():
+        if value is not None:
+            div[key] = value
+
+
 def reference_window(ticker: str, raw: pd.Series) -> tuple[pd.Series, str | None]:
     """Fenêtre de confiance d'un titre : depuis la date persistée, sinon 20 ans.
 
@@ -367,6 +428,7 @@ def analyze(ticker: str, prices: PriceSeries) -> StockAnalysis:
     last_price = float(prices.raw.iloc[-1])
     identity = yahoo.fetch_identity(ticker, last_price)
     fundamentals = yahoo.fetch_fundamentals(ticker, identity.kind)
+    _apply_dividend_snapshot(fundamentals, identity)
 
     # Rendement continu (dividende, puis dividende + rachats) : série dérivée du
     # cours, calculée en pleine résolution puis décimée comme le cours (même
@@ -465,6 +527,7 @@ def analyze(ticker: str, prices: PriceSeries) -> StockAnalysis:
         fitted_now=fair_price,
         quality_score=quality,
         fair_price_note=fair_price_note,
+        market=_market_snapshot(identity),
     )
 
     indicators = Indicators(
