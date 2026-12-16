@@ -1578,6 +1578,20 @@ input:focus-visible, a:focus-visible {
 .manual-bar .manual-info { flex: 1 1 320px; min-width: 0; }
 .manual-years { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
 .manual-summary { margin: 0; font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.4; }
+/* Exercices officiels ESEF (#50) : badge sobre, sans couleur de jugement. */
+.esef-years { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.esef-year-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.esef-year {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px;
+  border: 1px solid var(--border-strong); border-radius: var(--r-pill);
+  background: var(--bg-sunk); color: var(--text); font-size: 13px;
+  font-weight: 500; font-variant-numeric: tabular-nums;
+}
+.esef-badge {
+  padding: 1px 5px; border-radius: 4px; background: var(--neutral-bg);
+  color: var(--text-soft); font-size: 12px; font-weight: 600;
+  letter-spacing: .04em;
+}
 .manual-years-details { font-size: 12px; color: var(--text-soft); }
 .manual-years-details summary {
   width: max-content; max-width: 100%; cursor: pointer; color: var(--text-soft);

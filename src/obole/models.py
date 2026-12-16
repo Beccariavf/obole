@@ -44,6 +44,9 @@ class Identity:
     industry: str | None = None
     website: str | None = None
     currency: str | None = None
+    # Devise des comptes (yfinance `financialCurrency`) : distincte de la devise
+    # de cotation (`currency`, ex. TotalEnergies coté en EUR, comptes en USD).
+    financial_currency: str | None = None
     market_cap: float | None = None
     last_price: float | None = None
     # Marché (synthèse « Résumé ») : volatilité, amplitude 52 semaines, liquidité.
@@ -128,6 +131,9 @@ class Fundamentals:
     shareholder_yield: pd.Series | None = None
     # Années pour lesquelles l'utilisateur a fourni des données manuelles.
     manual_years: list[int] | None = None
+    # Exercices dont les comptes proviennent (au moins en partie) des comptes
+    # officiels ESEF (#50), triés croissants.
+    esef_years: list[int] | None = None
     # Synthèse « Résumé » : postes de santé, consensus (l'instantané de marché
     # est construit à la requête depuis l'identité, cf. #49 4.1).
     health_rows: dict | None = None
