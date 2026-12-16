@@ -86,6 +86,10 @@ test("portefeuille : bandeau de contexte unique (périmètre · période · benc
 
   // Hauteur UNIQUE des trois familles de contrôles (selects compte/benchmark et
   // chips de période) : c'était trois hauteurs différentes avant le chantier.
+  // On attend le rendu des contrôles : mesurer dès l'apparition du bandeau
+  // rendait parfois une liste vide (course de rendu, instable en CI).
+  await expect(context.locator(".pf-ctl").first()).toBeVisible();
+  await expect(context.locator(".period-chip").first()).toBeVisible();
   const heights = await context.locator(".pf-ctl, .period-chip").evaluateAll((els) =>
     els.filter((e) => e.getBoundingClientRect().height > 0)
       .map((e) => Math.round(e.getBoundingClientRect().height)));
