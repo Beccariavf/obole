@@ -30,6 +30,45 @@ flowchart LR
     Serialize --> MCP["mcp/"]
 ```
 
+## Comptes officiels ESEF (#50)
+
+- **Correspondance** : `config.ESEF_METRIC_MAP` est la source unique des expressions
+  ordonnées (`ifrs-full:Nom` exact ou `*:Nom` local quel que soit le préfixe d'extension),
+  avec restrictions éventuelles par schéma (`industrial`/`financial`) ou profil
+  (`bank`/`insurer`). `engine/esef_mapping.py::map_facts` est pur : flux = faits de durée
+  ~12 mois finissant à la clôture, stocks = faits instantanés à la clôture, année = année
+  de la date de clôture (un exercice clos fin juin 2025 vaut 2025), première expression
+  dont tous les termes existent. Les unités sont contrôlées : monétaire = une seule devise
+  `iso4217:*`, BPA = devise/actions (`xbrli:shares`), actions = `xbrli:shares`. Si la devise
+  des faits diffère de la devise des comptes yfinance (`Identity.financial_currency`, à
+  défaut `currency`, pour les sociétés qui cotent dans une devise et publient dans une
+  autre), aucune valeur ESEF n'est utilisée et un avertissement est journalisé.
+- **Conventions de signe et de périmètre** : CAPEX = acquisitions corporelles +
+  incorporelles en valeur absolue, stocké positif comme dans le tableau yfinance, et
+  `Free Cash Flow = Cash-flow d'exploitation − |CAPEX|` ; Dette brute = emprunts courants et
+  non courants **hors dettes locatives** (IFRS 16), `Dette nette = Dette brute −
+  Trésorerie` ; Coût du risque en valeur absolue ; CSM = CSM des passifs + CSM des actifs
+  (la CSM en position d'actif reste une marge positive, on additionne) ; EBITDA, Ratio CET1
+  et Ratio Solvabilité II ne sont jamais mappés (absents des états IFRS/ESEF).
+- **Fusion** : `data/yahoo.py::fetch_fundamentals` applique **yfinance → ESEF → manuel**
+  via `data/fundamentals.py::merge_sources` (couches ordonnées, dérivés recalculés une
+  seule fois par `_derive`) : le manuel gagne toujours, l'ESEF remplace yfinance sur les
+  métriques qu'il fournit et ajoute les exercices antérieurs (y compris `esef_years` trié
+  dans `Fundamentals`, `MODEL_VERSION` v10). Une métrique ESEF introuvable reste absente
+  (yfinance/manuelle conserve sa valeur).
+- **Purge du cache** : `services/esef_sync.py::run_sync` purge le cache `fundamentals` du
+  ticker dès qu'une exécution écrit de nouveaux faits ; la fiche relit et fusionne. Un
+  ticker sans dépôt (ex. Euronext Growth) est simplement « aucun dépôt », pas une erreur.
+- **Univers et mise à jour** : `obole esef-sync --universe` collecte l'univers du screener
+  français à capitalisation ≥ `config.ESEF_UNIVERSE_MIN_CAP` ∪ watchlist ∪ positions
+  détenues du portefeuille (dédoublonné, ordre stable). Si l'univers Yahoo est indisponible,
+  repli journalisé sur watchlist ∪ portefeuille ∪ `config.UNIVERSE_FR`. L'agent launchd
+  utilisateur s'installe avec `scripts/esef-launchd.sh install` (plist
+  `~/Library/LaunchAgents/fr.obole.esef-sync.plist`, lundi 07:30, `RunAtLoad` faux,
+  commande `<racine>/.venv/bin/python -m obole esef-sync --universe`, sortie
+  `<racine>/logs/esef-sync.log` ; `ESEF_LAUNCHD_DIR` surcharge le dossier cible pour les
+  tests). Le résumé de dernière exécution est conservé dans le cache (donnée dérivée).
+
 ## Models
 
 - Pas de modèle entraîné : la « méthode » est une régression déterministe, pas un ML.
@@ -44,8 +83,10 @@ flowchart LR
   `Operating Expense`, Bénéfice net ← `Net Income Common Stockholders`/`Net Income`,
   BNPA dilué ← `Diluted EPS` sinon Bénéfice net ÷ actions, Actif net ←
   `Stockholders Equity`, Écarts ← `Goodwill And Other Intangible Assets`, actions ←
-  `Ordinary Shares Number`). Coût du risque, encours de crédits, CSM, CET1 et
-  Solvabilité II ne sont jamais déduits de yfinance : saisie/import (#50). ROTE utilise
+  `Ordinary Shares Number`). Coût du risque, encours de crédits et CSM ne sont jamais
+  déduits de yfinance : ils viennent des comptes officiels ESEF (#50) ou de la
+  saisie/import ; Ratio CET1 et Ratio Solvabilité II restent saisis/importés (absents de
+  l'ESEF). ROTE utilise
   l'actif net tangible moyen (ouverture + clôture si les deux exercices existent, sinon
   clôture) ; ROE reste sur la clôture. Les colonnes d'exercice sont triées du plus
   récent au plus ancien pour tous les schémas.

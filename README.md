@@ -96,6 +96,7 @@ nominal, chacun copie la base avant de s'exécuter.
 | Cours & régression | `get_regression_windows` | lecture |
 | Cours & régression | `measure_between` | lecture |
 | Méthode | `get_method_reference` | lecture |
+| Comptes officiels | `get_official_accounts` | lecture |
 | Journal & événements | `get_changes_since` | lecture |
 | Journal & événements | `review_thesis` | lecture |
 | Journal & événements | `list_events` | lecture |
@@ -184,6 +185,34 @@ le serveur meurt à l'import avant de parler le protocole.
   }
 }
 ```
+
+## Comptes officiels ESEF (mise à jour hebdomadaire)
+
+Les comptes annuels officiels ESEF (rapports XHTML/iXBRL déposés auprès de l'AMF et
+interrogeables via l'API info-financière DILA) alimentent la fiche en priorité sur yfinance
+(le manuel reste prioritaire). Collecte ponctuelle ou complète :
+
+```bash
+obole esef-sync --ticker RNO.PA
+obole esef-sync --universe      # screener FR ≥ 500 M€ ∪ watchlist ∪ portefeuille
+obole esef-sync --all-known
+```
+
+Pour une mise à jour hebdomadaire automatique (lundi 07:30, sans exécution au chargement),
+installez l'agent launchd utilisateur — installation laissée à votre main :
+
+```bash
+scripts/esef-launchd.sh install
+scripts/esef-launchd.sh status
+scripts/esef-launchd.sh uninstall
+```
+
+Le plist `~/Library/LaunchAgents/fr.obole.esef-sync.plist` lance
+`<racine>/.venv/bin/python -m obole esef-sync --universe` depuis la racine et écrit
+`<racine>/logs/esef-sync.log`. `ESEF_LAUNCHD_DIR` permet de cibler un autre dossier pour
+tester le script sans toucher au dossier réel. Le statut de collecte est exposé par
+`GET /api/esef/status`, les comptes officiels par `GET /api/esef/<ticker>` et l'outil MCP
+`get_official_accounts`.
 
 ## Sécurité
 

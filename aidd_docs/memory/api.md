@@ -4,7 +4,7 @@ La surface HTTP : son style, ses ressources et ses contrats.
 
 ## Style
 
-- REST JSON, FastAPI ; `api/app.py` **expose ~90 routes** et sert aussi le front.
+- REST JSON, FastAPI ; `api/app.py` **expose ~92 routes** et sert aussi le front.
 - Base `/api` ; routes **fines** : elles valident et délèguent à `services/`, jamais à
   `engine/` directement.
 - Assets statiques servis par `api/static_files.py` avec un hash de contenu
@@ -41,6 +41,10 @@ La surface HTTP : son style, ses ressources et ses contrats.
   **Limite de source** : le paiement n'est émis que si yfinance expose
   `Dividend Date` (souvent absent des valeurs européennes) ; le détachement
   (`ex_dividend`) reste servi pour toutes.
+- Comptes officiels ESEF (#50) : `GET /api/esef/status` (valeurs couvertes, dépôts par
+  statut, dernière exécution, 20 dernières erreurs avec ticker et message) et
+  `GET /api/esef/<ticker>?version=latest|reported` (métriques officielles par exercice après
+  correspondance + liste des dépôts). Logique dans `services/esef.py`.
 - Paramètres, sauvegarde/restauration, santé.
 
 ## Contracts
@@ -159,8 +163,8 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `end`, `n_points`, `line_now`, `plus1`, `minus1`, `plus2`, `minus2` et
   `slope_pct` — bandes au dernier cours `line_now·e^{±kσ}` — sans retirer
   `perf_annual_raw`, `start`, `end`, `n_points`. En `summary` seulement,
-  `fundamentals.manual_entries` (saisies brutes) est omis, `manual_years` reste ;
-  `chart` garde exactement sa forme en `full`.
+  `fundamentals.manual_entries` (saisies brutes) est omis, `manual_years` et
+  `esef_years` restent ; `chart` garde exactement sa forme en `full`.
 
 ## MCP
 
@@ -208,6 +212,7 @@ la base avant de s'exécuter).
 | Résultats d'entreprise | `get_earnings_report` | lecture |
 | Résultats d'entreprise | `save_earnings_report` | écriture |
 | Résultats d'entreprise | `delete_earnings_report` | écriture |
+| Comptes officiels | `get_official_accounts` | lecture |
 | Watchlist | `get_watchlist` | lecture |
 | Watchlist | `rank_watchlist` | lecture |
 | Watchlist | `add_to_watchlist` | écriture |
@@ -351,3 +356,23 @@ modifient membre par membre :
   écrit aussi (snapshot de la base, masqués en lecture seule). Les sources de la
   société ne sont **pas** exposées en écriture MCP : c'est un jugement humain
   saisi dans le front.
+
+- Comptes officiels ESEF (#50) : `GET /api/esef/status` renvoie un objet aux clés
+  `covered_tickers`, `filings_by_status`, `last_run`, `last_summary` et `recent_errors` — nombre de valeurs ayant au
+  moins un dépôt `ok`, compteurs par statut (`ok`/`not_esef`/`not_annual`/`error`),
+  horodatage ISO de la dernière exécution du collecteur (résumé chiffré dans
+  `last_summary`, ou à défaut dépôt le plus récemment traité) et au plus 20 erreurs
+  récentes avec `ticker`, `file_id`, `message` et `processed_at`.
+  `GET /api/esef/<ticker>?version=latest|reported` renvoie les clés `ticker`, `version`,
+  `kind`, `profile`, `currency`, `years`, `metrics_by_year` et `filings` :
+  `metrics_by_year` associe chaque exercice (clé texte) aux
+  métriques canoniques après correspondance, `filings` liste les dépôts officiels du
+  ticker. `version="latest"` lit le dépôt `ok` le plus récent par fait, `version=
+  "reported"` celui dont l'exercice est celui du fait ; une version ou un ticker invalide
+  renvoie 422, un ticker sans dépôt renvoie des listes vides (jamais 404). L'outil MCP
+  `get_official_accounts(ticker, version="latest")` (famille « Comptes officiels », lecture
+  seule, disponible en mode `--read-only`) sert exactement le même payload ; sa docstring
+  rappelle la source DILA/AMF et que CET1, Solvabilité II et EBITDA ne figurent pas dans
+  l'ESEF. `GET /api/stock/<t>` et l'outil `get_stock_analysis` exposent
+  `fundamentals.esef_years` (liste triée des exercices issus des comptes officiels) dans
+  les deux vues `summary` et `full`.
