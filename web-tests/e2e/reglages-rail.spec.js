@@ -12,10 +12,9 @@ async function loadResume(page) {
     .toBeGreaterThan(0);
 }
 
-test("les cinq interrupteurs d'affichage partagent le même haut à 1440 px", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await loadResume(page);
-
+test("les cinq interrupteurs d'affichage partagent le même haut et rien ne déborde", async ({
+  page,
+}) => {
   const labels = [
     "Dividendes réinvestis",
     "Moyennes mobiles",
@@ -23,26 +22,50 @@ test("les cinq interrupteurs d'affichage partagent le même haut à 1440 px", as
     "Événements",
     "Transactions",
   ];
-  const boxes = [];
-  for (const text of labels) {
-    const box = await page.locator(".hero-toggles .toggle-switch", { hasText: text }).boundingBox();
-    expect(box, `interrupteur « ${text} » mesurable`).not.toBeNull();
-    boxes.push(Math.round(box.y));
+  for (const w of [1440, 1366, 1280]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await loadResume(page);
+
+    const boxes = [];
+    for (const text of labels) {
+      const box = await page.locator(".hero-toggles .toggle-switch", { hasText: text }).boundingBox();
+      expect(box, `${w} px : interrupteur « ${text} » mesurable`).not.toBeNull();
+      boxes.push(Math.round(box.y));
+    }
+    expect(new Set(boxes).size, `${w} px : hauts mesurés ${boxes.join("/")}`).toBe(1);
+    await expect(page.locator(".hero-toggles .toggle-switch")).toHaveCount(5);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
+      `${w} px : débordement horizontal`,
+    ).toBe(true);
   }
-  expect(new Set(boxes).size, `hauts mesurés : ${boxes.join("/")}`).toBe(1);
-  await expect(page.locator(".hero-toggles .toggle-switch")).toHaveCount(5);
-  // Les trois boutons-icônes (export, événements, bascule de colonne) sont sur
-  // la même ligne, à droite des interrupteurs.
+
+  // À 1440 px, les outils tiennent sur la même ligne que les interrupteurs, y
+  // compris avec les mois les plus longs.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loadResume(page);
   const headToggles = await page.locator(".hero-toggles").boundingBox();
   const headTools = await page.locator(".hero-head-tools").boundingBox();
   expect(Math.abs(headTools.y - headToggles.y)).toBeLessThanOrEqual(1);
   expect(headTools.x).toBeGreaterThanOrEqual(headToggles.x + headToggles.width - 1);
+  const headHeight = await page.locator(".hero-head").evaluate((e) => Math.round(e.getBoundingClientRect().height));
+  await page.locator(".hero-period-range").evaluate((e) => {
+    e.textContent = "21 sept. 2006 – 16 sept. 2026";
+  });
+  expect(
+    await page.locator(".hero-head").evaluate((e) => Math.round(e.getBoundingClientRect().height)),
+    "un libellé de dates long ne doit pas faire passer les outils à la ligne",
+  ).toBe(headHeight);
+
+  // Les trois boutons-icônes (et les deux états de la bascule de colonne) font
+  // 32 × 32 ; le nom accessible des événements suit le compteur.
   for (const label of ["Exporter en CSV", "Événements", "Indicateurs à droite", "Indicateurs dessous"]) {
     const box = await page.getByRole("button", { name: label, exact: true }).boundingBox();
     expect(box, `bouton « ${label} » mesurable`).not.toBeNull();
     expect(Math.round(box.width)).toBe(32);
     expect(Math.round(box.height)).toBe(32);
   }
+  await expect(page.locator(".hero-events-btn")).toHaveAttribute("aria-label", /^Événements/);
 });
 
 test("« Synchroniser la droite avec la période » est à droite du curseur, sur sa ligne", async ({

@@ -94,9 +94,11 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   rendu du graphe, une fois par fiche chargée ; `prefers-reduced-motion` les affiche
   immédiatement. En tête de carte, plus de titre « Cours et droite d'Obole » : cinq
   interrupteurs d'affichage (Dividendes réinvestis, Moyennes mobiles, Échelle log,
-  Événements, Transactions) partagent une seule ligne au-dessus du tracé, puis la plage
-  de dates, la puce de fenêtre de confiance et trois boutons-icônes 32 px (Export CSV,
-  Événements avec compteur, bascule de la colonne de lecture). Sous le tracé, une ligne
+  Événements, Transactions) partagent une seule ligne au-dessus du tracé (la ligne des
+  outils se replie à droite sous les interrupteurs quand la largeur ne suffit pas, sous
+  environ 1440 px), puis la plage de dates, la puce de fenêtre de confiance et trois
+  boutons-icônes 32 px (Export CSV, Événements avec compteur, bascule de la colonne de
+  lecture). Sous le tracé, une ligne
   unique encadre le curseur de période de deux pastilles de dates françaises courtes
   (début et fin visibles), sépare d'un filet vertical puis place à droite les deux
   interrupteurs « Synchroniser la droite avec la période » et « Fenêtre fixe » (avec son
@@ -217,8 +219,8 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   Thèse & Société, Résultats, Valorisation, Risque & dynamique.
 - **Un espace est une PAGE, pas une couche.** Les six espaces sont des vues **sœurs** de
   l'analyse dans `.app-main` (`.app-view.view-<espace>`), sur lesquelles `x-show` bascule :
-  le rail reste donc visible ET cliquable en permanence, et passer d'un espace à l'autre
-  est un clic. Avant, chaque espace était une modale plein écran (98vw) posée sur la
+  le rail reste donc visible ET cliquable en permanence (sauf replié, voir l'exception
+  ci-dessous), et passer d'un espace à l'autre est un clic. Avant, chaque espace était une modale plein écran (98vw) posée sur la
   fiche : elle recouvrait le rail, donc il fallait fermer pour changer d'espace. Les
   **couches secondaires** restent des overlays (zoom de graphe, export, événements, import
   CSV, jeu de conviction, détails du portefeuille) : ce sont des gestes ponctuels, ils
@@ -253,6 +255,16 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   en dessous un rail étiqueté coûterait plus qu'il n'apporte.
 - Le contenu est **fluide, plafonné à 1560 px** (au lieu de 1100 px figés) : la largeur
   gagnée fait tenir une colonne de plus, elle n'étire pas les tuiles (plancher 380 px).
+- **Exception voulue : rail gauche repliable (suite #48).** Un bouton en pied du rail
+  (`aria-label="Masquer le menu"`, `aria-expanded`) replie complètement le rail : la
+  grille `.app-shell` passe à une seule colonne de contenu (plafond 1560 px conservé) et
+  l'état vit dans `localStorage` `obole.rail.collapsed`. Replié, un bouton fixe 32 × 32
+  (`aria-label="Afficher le menu"`, `--card` + ombre de la charte, à `--head-top`) reste en
+  haut à gauche dans une gouttière réservée pour ne jamais recouvrir la recherche ; il
+  rouvre le rail. La préférence est appliquée dès le chargement du module `app.js` (pas de
+  flash), et chaque bascule redimensionne les tracés Plotly visibles (`resizeViewPlots`).
+  Sous 900 px (rail en bandeau horizontal), le bouton de repli est masqué et le rail reste
+  affiché. Échap, la marque et les espaces gardent leur comportement.
 - **La recherche est le rang 1 d'un en-tête collant à deux rangs** (recherche, puis
   onglets de section collés dessous), dans la colonne Analyse — ni dans le rail (le rail
   porte les *espaces*, pas l'entrée d'une espace), ni en bandeau global (une vue occupant
@@ -295,16 +307,6 @@ Le langage visuel : charte, jetons et conventions de graphiques.
 - **Le rail n'est jamais recouvert** : les espaces sont des vues, pas des couches. Le
   passage d'un espace à l'autre se fait donc au clic comme au clavier (Tab dans le rail) ;
   Échap reste le raccourci de retour à Analyse.
-- **Exception voulue : rail gauche repliable (suite #48).** Un bouton en pied du rail
-  (`aria-label="Masquer le menu"`, `aria-expanded`) replie complètement le rail : la
-  grille `.app-shell` passe à une seule colonne de contenu (plafond 1560 px conservé) et
-  l'état vit dans `localStorage` `obole.rail.collapsed`. Replié, un bouton fixe 32 × 32
-  (`aria-label="Afficher le menu"`, `--card` + ombre de la charte, à `--head-top`) reste en
-  haut à gauche dans une gouttière réservée pour ne jamais recouvrir la recherche ; il
-  rouvre le rail. La préférence est appliquée dès le chargement du module `app.js` (pas de
-  flash), et chaque bascule redimensionne les tracés Plotly visibles (`resizeViewPlots`).
-  Sous 900 px (rail en bandeau horizontal), le bouton de repli est masqué et le rail reste
-  affiché. Échap, la marque et les espaces gardent leur comportement.
 - Fenêtre fixe du graphe héro : flèches ←/→ pour déplacer la fenêtre quand la zone est
   focus, `Shift` pour un pas fin.
 - Contraste assuré sur les fonds colorés (bandes σ, matrice de corrélation).
