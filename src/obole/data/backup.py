@@ -501,6 +501,13 @@ def purge_cache() -> int:
         return int(removed)
 
 
+# Tables DÉRIVÉES (retéléchargeables / recalculables) volontairement absentes
+# de la copie de sécurité `cache.sqlite.bak` : cache technique et journal des
+# indicateurs, plus les tables ESEF (#50). Les tables utilisateur, elles, y sont
+# intégralement.
+_DERIVED_TABLES = ("cache", "indicator_snapshots", "esef_facts", "esef_filings")
+
+
 def snapshot_path() -> Path:
     """Chemin de la copie de sécurité (à côté de la base courante).
 
@@ -527,6 +534,15 @@ def snapshot_before_write() -> bool:
     try:
         with sqlite3.connect(source) as src, sqlite3.connect(target) as dst:
             src.backup(dst)
+        # Les tables dérivées sont exclues de la copie (comme de l'archive
+        # utilisateur) : on les vide dans la copie après le backup SQLite.
+        with sqlite3.connect(target) as snap:
+            existing = {
+                row[0] for row in snap.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            }
+            for table in _DERIVED_TABLES:
+                if table in existing:
+                    snap.execute(f"DELETE FROM {table}")
         return True
     except (sqlite3.Error, OSError) as exc:
         logger.warning(

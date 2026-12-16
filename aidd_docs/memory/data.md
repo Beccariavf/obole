@@ -6,6 +6,12 @@ Les sources, le pipeline et les règles de persistance.
 
 - **yfinance** : prix, comptes, identité, recherche. Limites assumées : ~20-30 ans de
   cours, ~4-5 ans de comptes, ~5 résultats de recherche maximum.
+- **Comptes officiels ESEF** (#50) : rapports financiers annuels XHTML/iXBRL des valeurs
+  françaises, collectés depuis l'API info-financière (DILA/AMF, jeu `flux-amf-new-prod`)
+  par mnémonique Euronext. Le paquet `.zip`/`.xbri` est lu en flux (sans extraction) par
+  `data/ixbrl.py`, qui ne garde que les faits numériques non dimensionnels `ifrs-full` et
+  extensions. Seuls les faits extraits sont conservés ; les paquets restent sur la source
+  officielle.
 - **Saisie manuelle** : comptes importés ou corrigés par l'utilisateur (CSV Excel FR,
   export courtier, collage).
 - **Données utilisateur** : portefeuille, thèses, points de contrôle, indices, événements,
@@ -58,7 +64,7 @@ flowchart LR
   permanent remonte après un nombre borné de tentatives.
 - `OBOLE_CACHE_DB` redirige la base (tests, e2e) ; `OBOLE_DATA_DIR` déplace les données
   utilisateur hors du paquet installé.
-- Le schéma est versionné par `config.SCHEMA_VERSION` (v10) et des migrations dans
+- Le schéma est versionné par `config.SCHEMA_VERSION` (v11) et des migrations dans
   `data/cache.MIGRATIONS` ; une base ancienne est mise à niveau à l'ouverture.
 - Watchlist (#25) : `watchlist_items` (ticker PK, tier 1..3, `added_at` préservé au
   changement de tier) et `ticker_refs` (date ISO de début de la fenêtre de confiance,
@@ -77,6 +83,19 @@ flowchart LR
   écart à la droite, tendance. Chaque `watchlist.run` l'alimente (upsert : la dernière
   exécution du jour gagne) ; c'est une donnée **dérivée**, hors sauvegarde utilisateur,
   et son échec d'écriture ne casse jamais le classement.
+- Comptes officiels ESEF (#50) : `esef_filings` (PK `file_id` = nom de fichier DILA,
+  identité société, date, titre, URL, `period_end`, `status` ∈ `ok`/`not_esef`/`not_annual`/
+  `error`, erreur, `fact_count`, `processed_at`) et `esef_facts` (PK `file_id`, `concept`
+  normalisé `prefixe:Nom`, période début/fin — début NULL pour un instant —, valeur,
+  unité, `decimals`), index sur `esef_filings(ticker)`. Ce sont des tables **dérivées**
+  (retéléchargeables depuis la source officielle) : exclues de la sauvegarde/restauration
+  utilisateur et des copies de sécurité. Deux lectures dans `data/esef.py` :
+  `facts_latest(ticker)` (dépôt `ok` publié le plus récemment pour chaque concept ×
+  période × unité) et `facts_as_reported(ticker)` (dépôt `ok` dont l'exercice
+  `period_end` est celui du fait), toutes deux en
+  `{(concept, period_start, period_end, unit): value}` avec `unit` en QName XBRL brut
+  (`iso4217:EUR`, `xbrli:shares`, ratio `iso4217:EUR/xbrli:shares`). Un dépôt `error`
+  est retenté à la collecte suivante ; `not_esef`/`not_annual` sont ignorés.
 
 ## Dégradation
 
@@ -85,13 +104,15 @@ flowchart LR
 - Les manques de comptes sont signalés par des `warnings` (badges de fiabilité), pas par
   une erreur.
 - Chaque écriture **de données utilisateur** pilotée par l'IA copie la base au préalable
-  (`cache.sqlite.bak`) ; les données dérivées (cache, journal `indicator_snapshots`) en
-  sont exclues.
+  (`cache.sqlite.bak`) ; les données dérivées (cache, journal `indicator_snapshots`,
+  tables ESEF) en sont exclues.
 
 ## Sauvegarde
 
 - `data/backup.py` exporte et restaure les données utilisateur en JSON (hors cache),
   y compris `watchlist_items`, `ticker_refs`, `company_sources` et `earnings_reports`.
+  Les tables dérivées (`cache`, `indicator_snapshots`, `esef_filings`, `esef_facts`) ne
+  sont ni exportées ni restaurées, et la copie de sécurité `cache.sqlite.bak` les vide.
   Une archive v7 reste restaurable (tables absentes traitées comme vides).
   `valuation_settings` reste **hors** du registre de
   sauvegarde : l'y ajouter exigerait de préserver la table lors d'une restauration

@@ -48,6 +48,23 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="avec --mcp : n'expose que les outils de lecture (les outils d'écriture ne sont pas enregistrés)",
     )
+    subparsers = parser.add_subparsers(dest="command")
+    esef = subparsers.add_parser(
+        "esef-sync",
+        help="collecte les comptes officiels ESEF (API info-financière) des tickers demandés",
+    )
+    esef.add_argument(
+        "--ticker",
+        action="append",
+        default=[],
+        metavar="TICKER",
+        help="ticker Yahoo à collecter (répétable, ex. RNO.PA)",
+    )
+    esef.add_argument(
+        "--all-known",
+        action="store_true",
+        help="collecte tous les tickers déjà présents dans esef_filings",
+    )
     return parser
 
 
@@ -108,8 +125,30 @@ def _check_port_free(host: str, port: int) -> None:
     raise SystemExit(1)
 
 
+def _run_esef_sync(tickers: list[str], all_known: bool) -> None:
+    """Commande `obole esef-sync` : collecte puis résumé lisible sur stdout."""
+    from obole.observability import configure_logging
+    from obole.services import esef_sync
+
+    configure_logging()
+    try:
+        summary = esef_sync.run_sync(tickers=tickers, all_known=all_known)
+    except ValueError as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    print(
+        f"ESEF : {summary.found} dépôt(s) trouvé(s), {summary.processed} traité(s), "
+        f"{summary.skipped} ignoré(s), {summary.errors} en erreur, "
+        f"{summary.facts_written} fait(s) écrit(s)"
+    )
+
+
 def main(argv: list[str] | None = None) -> None:
     args = _parser().parse_args(argv)
+
+    if args.command == "esef-sync":
+        _run_esef_sync(args.ticker, args.all_known)
+        return
 
     if args.mcp:
         # Le drapeau est porté par l'environnement : le serveur MCP lit sa

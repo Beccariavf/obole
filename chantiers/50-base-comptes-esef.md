@@ -105,4 +105,28 @@ chaque année.
 
 ## 8. Note de reprise
 
-_(vide — chantier non commencé)_
+**J1 livré** : analyseur iXBRL (`data/ixbrl.py`), schéma v11 (`esef_filings`/`esef_facts`
+dérivées), lectures `facts_latest`/`facts_as_reported`, collecteur `services/esef_sync.py`
+et commande `obole esef-sync --ticker … | --all-known`.
+
+- **Preuve réelle** (base jetable, `RNO.PA` + `ACA.PA` + `CS.PA`) : 17 dépôts trouvés
+  (5/7/5), 17 traités, 0 en erreur, 5 563 faits écrits, 511 635 326 octets téléchargés
+  en 55 s ; seconde exécution : 0 octet téléchargé, 17 ignorés en 0,7 s.
+  Exercice 2025 : Renault `ifrs-full:Revenue` = 57 922 000 000 € ; Crédit Agricole
+  `CASAP3_2025_FR:NetBankingIncome` = 28 079 000 000 € ; AXA
+  `ifrs-full:InsuranceRevenue` = 89 953 000 000 €.
+- **Couverture constatée** sur les trois valeurs : Renault exercices annuels IFRS
+  2020-2025 (5 dépôts `ok`), Crédit Agricole 2019-2025 (7 dépôts `ok`, deux dépôts 2026
+  quasi homonymes), AXA 2021-2025 (4 dépôts `ok` ; le dépôt 2020 est `not_esef`, son
+  HTML n'étant pas sous `reports/`).
+- **Pièges rencontrés** : (1) le dépôt ACA « 2025 » porte 69 faits annuels IFRS 2024
+  contre 68 pour 2025 — la règle « fin la plus fréquente » lui attribue donc
+  `period_end = 2024-12-31`, si bien que `facts_as_reported("ACA.PA")` n'expose pas
+  2025 (sans effet sur `facts_latest`, ni sur la valeur 2025) ; à trancher en J2 si un
+  critère plus robuste (dossier du paquet, dernière clôture) devient nécessaire.
+  (2) Faits contradictoires ACA 2023 (même `decimals`) : avertissement journalisé,
+  première valeur gardée. (3) Mnémonique `CS` → deux ISIN distincts : ISIN majoritaire
+  AXA retenu avec avertissement. (4) Le dépôt AXA 2020, HTML hors `reports/`, reste
+  `not_esef` conformément au ciblage `*/reports/*`.
+- **Reste J2** : correspondance concepts → métriques (`config.py`), fusion dans la fiche,
+  univers, statut/MCP/agent `launchd`, rattrapage de l'univers et mesure de couverture.

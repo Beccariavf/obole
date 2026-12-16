@@ -532,7 +532,7 @@ class TestEarningsBackup:
         earnings_data.save_company_sources("RI.PA", "https://x.fr/ir", None, None)
         _save()
         arch = backup.build_archive()
-        assert arch["schema_version"] == 10
+        assert arch["schema_version"] == config.SCHEMA_VERSION
         assert arch["tables"]["company_sources"][0]["ticker"] == "RI.PA"
         assert arch["tables"]["earnings_reports"][0]["period"] == "FY 2025"
 
