@@ -52,19 +52,21 @@ flowchart LR
   Trésorerie` ; Coût du risque en valeur absolue ; CSM = CSM des passifs + CSM des actifs
   (la CSM en position d'actif reste une marge positive, on additionne) ; EBITDA, Ratio CET1
   et Ratio Solvabilité II ne sont jamais mappés (absents des états IFRS/ESEF).
-- **Fusion** : `data/yahoo.py::fetch_fundamentals` applique **yfinance → ESEF → manuel**
+- **Fusion** : `data/yahoo.py::fetch_fundamentals` applique **yfinance → manuel → ESEF**
   via `data/fundamentals.py::merge_sources` (couches ordonnées, dérivés recalculés une
-  seule fois par `_derive`) : le manuel gagne toujours, l'ESEF remplace yfinance sur les
-  métriques qu'il fournit et ajoute les exercices antérieurs (y compris `esef_years` trié
-  dans `Fundamentals`, `MODEL_VERSION` v10). Une métrique ESEF introuvable reste absente
-  (yfinance/manuelle conserve sa valeur).
+  seule fois par `_derive`) : **les comptes officiels ESEF gagnent toujours**, la saisie
+  manuelle prime sur yfinance et comble ce que l'ESEF ne porte pas (CET1, Solvabilité II,
+  exercices antérieurs à l'ESEF, métriques introuvables). L'ESEF ajoute aussi ses
+  exercices (`esef_years` trié dans `Fundamentals`, `MODEL_VERSION` v11). Décision de
+  l'utilisateur après la première collecte : le chiffre officiel fait foi, même face à
+  une saisie.
 - **Purge du cache** : `services/esef_sync.py::run_sync` purge le cache `fundamentals` du
   ticker dès qu'une exécution écrit de nouveaux faits ; la fiche relit et fusionne. Un
   ticker sans dépôt (ex. Euronext Growth) est simplement « aucun dépôt », pas une erreur.
 - **Recherche des dépôts** : par mnémonique Euronext (ticker Yahoo sans suffixe), puis,
   si elle ne renvoie rien, par **ISIN** — celui saisi dans « Sources de la société », à
   défaut `config.ESEF_ISIN_OVERRIDES`. La base DILA porte des mnémoniques erronés ou
-  périmés (Amundi « ALUN », Coface « 99999999 », Ayvens « ALD », Robertet « RBT ») et
+  périmés (Amundi « ALUN », Coface sous un code factice (huit 9), Ayvens « ALD », Robertet « RBT ») et
   yfinance ne donne pas l'ISIN des valeurs françaises. Les émetteurs étrangers (Airbus,
   Stellantis, STMicroelectronics, Euronext, Eurofins) ne déposent pas à l'AMF : ils
   restent sur yfinance.

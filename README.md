@@ -190,7 +190,7 @@ le serveur meurt à l'import avant de parler le protocole.
 
 Les comptes annuels officiels ESEF (rapports XHTML/iXBRL déposés auprès de l'AMF et
 interrogeables via l'API info-financière DILA) alimentent la fiche en priorité sur yfinance
-(le manuel reste prioritaire). Collecte ponctuelle ou complète :
+(ils priment aussi sur la saisie manuelle, qui comble ce que l'ESEF ne porte pas). Collecte ponctuelle ou complète :
 
 ```bash
 obole esef-sync --ticker RNO.PA
