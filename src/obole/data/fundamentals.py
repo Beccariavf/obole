@@ -247,7 +247,12 @@ def build_table(
     if not data:
         return pd.DataFrame()
     table = pd.DataFrame(data).T  # lignes = métriques, colonnes = années
-    table.columns = [c.year for c in table.columns]
+    # Normalise les colonnes en années entières puis les trie du plus récent au
+    # plus ancien, QUELLE QUE SOIT la source (yfinance rend parfois les colonnes
+    # croissantes selon le titre — #49 4.3). Tout le reste du code lit la
+    # colonne 0 comme l'exercice le plus récent.
+    table.columns = [c.year if hasattr(c, "year") else int(c) for c in table.columns]
+    table = table.reindex(columns=sorted(table.columns, reverse=True))
     # Ordre des lignes : celui de la taxonomie (source puis dérivé), pour un CSV
     # et un affichage stables. Les lignes hors taxonomie (postes internes d'un
     # merge manuel) restent en fin, dans leur ordre d'insertion.
