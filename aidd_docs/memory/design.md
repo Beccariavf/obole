@@ -84,8 +84,8 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   la colonne de gauche ; à droite, une **seule disposition** : la colonne de 320 px
   (`aside.hero-read`) **à côté** du graphe, sans bascule utilisateur ni préférence
   `localStorage`. Seul le **repli responsive** subsiste : sous 1100 px de fenêtre, elle passe
-  sous le graphe en grille de deux cartes par rangée, puis en colonne unique sous 560 px
-  (adaptation à l'écran, pas un choix). Elle porte quatre **cartes compactes** — Performance
+  sous le graphe en grille de deux cartes par rangée, puis en colonne unique à 560 px et
+  moins (adaptation à l'écran, pas un choix). Elle porte quatre **cartes compactes** — Performance
   passée (mauve), Écart-type (mauve clair `--mauve-soft`), Distance à la droite (blanche),
   Potentiel / an · 5 ans avec le 10 ans en sous-ligne 12 px (bleu) — puis une liste blanche
   compacte (Prix juste + note en `title`, tendance ou corrélation/bêta pour un ratio, lignes
