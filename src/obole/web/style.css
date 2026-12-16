@@ -1291,7 +1291,6 @@ input:focus-visible, a:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
   .hero-period-row { align-items: flex-start; }
-  .hero-period-sep { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-read-card, .hero-read-list {
@@ -1356,6 +1355,11 @@ input:focus-visible, a:focus-visible {
   font-size: 12px; font-family: inherit; color: var(--text);
   background: var(--field); border: 1px solid var(--border-strong);
   border-radius: var(--r-ctl); cursor: pointer;
+}
+/* Sous 760 px la ligne des réglages passe sous celle des dates : le filet
+   n'aurait plus rien à séparer et resterait seul en tête de ligne. */
+@media (max-width: 759px) {
+  .hero-period-sep { display: none; }
 }
 
 /* --- Slider de période à deux poignées --- */

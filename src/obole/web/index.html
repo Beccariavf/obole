@@ -351,8 +351,9 @@
                 </div>
               </div>
               <span class="hero-date-chip" x-text="rangeEndLabel()"></span>
-              <span class="hero-period-sep" aria-hidden="true"></span>
               <div class="hero-reg-toggles">
+                <!-- Le filet voyage avec les réglages : jamais orphelin sur la ligne des dates. -->
+                <span class="hero-period-sep" aria-hidden="true"></span>
                 <label class="toggle-switch toggle-switch--accent">
                   <input type="checkbox" class="sr-only" x-model="syncRegression" :disabled="winLocked" @change="$nextTick(() => onSyncToggle())" />
                   <span>Synchroniser la droite avec la période</span>

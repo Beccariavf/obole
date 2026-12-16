@@ -34,10 +34,12 @@ test("les cinq interrupteurs d'affichage partagent le même haut et rien ne déb
     }
     expect(new Set(boxes).size, `${w} px : hauts mesurés ${boxes.join("/")}`).toBe(1);
     await expect(page.locator(".hero-toggles .toggle-switch")).toHaveCount(5);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
-      `${w} px : débordement horizontal`,
-    ).toBe(true);
+    await expect
+      .poll(
+        () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
+        { message: `${w} px : débordement horizontal` },
+      )
+      .toBe(true);
   }
 
   // À 1440 px, les outils tiennent sur la même ligne que les interrupteurs, y
@@ -100,6 +102,32 @@ test("« Synchroniser la droite avec la période » est à droite du curseur, su
   // Le bloc historique des réglages séparés a disparu.
   await expect(page.locator(".hero-controls")).toHaveCount(0);
   await expect(page.locator(".hero-title")).toHaveCount(0);
+
+  // À toutes les largeurs où la ligne se replie, le filet reste solidaire des
+  // réglages (jamais orphelin en bout de la ligne des dates).
+  const syncToggle = page.locator(".hero-reg-toggles .toggle-switch", {
+    hasText: "Synchroniser la droite avec la période",
+  });
+  for (const [w, filetVisible] of [[760, true], [700, false], [600, false], [561, false], [390, false]]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    if (filetVisible) {
+      await expect
+        .poll(async () => {
+          const s = await page.locator(".hero-period-sep").boundingBox();
+          const b = await syncToggle.boundingBox();
+          return Math.abs((s.y + s.height / 2) - (b.y + b.height / 2));
+        }, { message: `${w} px : filet solidaire des réglages` })
+        .toBeLessThanOrEqual(1);
+    } else {
+      await expect(page.locator(".hero-period-sep")).toBeHidden();
+    }
+    await expect
+      .poll(
+        () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
+        { message: `${w} px : débordement horizontal` },
+      )
+      .toBe(true);
+  }
 });
 
 test("le rail replié élargit le graphe, persiste au rechargement et se rouvre", async ({ page }) => {
