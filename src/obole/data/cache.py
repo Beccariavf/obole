@@ -291,6 +291,52 @@ _CREATE_EARNINGS_REPORTS_INDEX = (
     "ON earnings_reports (ticker, published_on)"
 )
 
+# --- Comptes officiels ESEF (#50) -------------------------------------------
+# Tables **dérivées** (retéléchargeables depuis la source officielle) : exclues
+# de la sauvegarde/restauration utilisateur et des copies de sécurité.
+# `esef_filings` : un dépôt DILA par nom de fichier (`file_id` PK), son statut
+# d'analyse et l'exercice détecté. `esef_facts` : un fait numérique non
+# dimensionnel par `(file_id, concept, période, unité)`. `period_start` est NULL
+# pour un fait instantané (bilan).
+_ESEF_FILINGS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS esef_filings (
+    file_id      TEXT PRIMARY KEY,
+    ticker       TEXT NOT NULL,
+    isin         TEXT,
+    lei          TEXT,
+    company      TEXT,
+    published_at TEXT,
+    title        TEXT,
+    url          TEXT,
+    period_end   TEXT,
+    status       TEXT NOT NULL CHECK (status IN ('ok','not_esef','not_annual','error')),
+    error        TEXT,
+    fact_count   INTEGER NOT NULL DEFAULT 0,
+    processed_at TEXT NOT NULL
+)
+"""
+_CREATE_ESEF_FILINGS_TICKER_INDEX = (
+    "CREATE INDEX IF NOT EXISTS idx_esef_filings_ticker ON esef_filings (ticker)"
+)
+_ESEF_FACTS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS esef_facts (
+    file_id      TEXT NOT NULL REFERENCES esef_filings(file_id) ON DELETE CASCADE,
+    concept      TEXT NOT NULL,
+    period_start TEXT,
+    period_end   TEXT NOT NULL,
+    value        REAL NOT NULL,
+    unit         TEXT NOT NULL,
+    decimals     INTEGER,
+    PRIMARY KEY (file_id, concept, period_start, period_end, unit)
+)
+"""
+# SQLite n'applique pas l'unicité d'une PK contenant NULL : un index d'expression
+# garantit aussi l'unicité des faits instantanés (`period_start` NULL).
+_CREATE_ESEF_FACTS_UNIQUE_INDEX = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_esef_facts_unique "
+    "ON esef_facts (file_id, concept, IFNULL(period_start, ''), period_end, unit)"
+)
+
 
 # --- Versioning du schéma (#02) ---------------------------------------------
 # `PRAGMA user_version` porte le numéro de version réellement appliqué à la base.
@@ -446,6 +492,19 @@ def _migrate_9_to_10(conn: sqlite3.Connection) -> None:
     conn.execute(_CREATE_EARNINGS_REPORTS_INDEX)
 
 
+def _migrate_10_to_11(conn: sqlite3.Connection) -> None:
+    """#50 : ajoute les dépôts ESEF et leurs faits numériques.
+
+    Idempotent (`CREATE TABLE/INDEX IF NOT EXISTS`) : une base v10 existante
+    reçoit les deux tables dérivées sans perdre ses données. Elles démarrent
+    vides ; le collecteur `esef-sync` les alimente depuis la source DILA.
+    """
+    conn.execute(_ESEF_FILINGS_SCHEMA)
+    conn.execute(_CREATE_ESEF_FILINGS_TICKER_INDEX)
+    conn.execute(_ESEF_FACTS_SCHEMA)
+    conn.execute(_CREATE_ESEF_FACTS_UNIQUE_INDEX)
+
+
 # Migrations ordonnées : clé = version source, valeur = passage n -> n+1.
 # Ajouter une évolution de schéma = une entrée ici + incrémenter
 # `config.SCHEMA_VERSION`. Aucune rétro-compatibilité descendante (YAGNI).
@@ -460,6 +519,7 @@ MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {
     7: _migrate_7_to_8,
     8: _migrate_8_to_9,
     9: _migrate_9_to_10,
+    10: _migrate_10_to_11,
 }
 
 
@@ -1834,3 +1894,168 @@ def delete_earnings_report(ticker: str, period: str) -> bool:
             (ticker.upper(), period),
         )
         return cur.rowcount > 0
+
+
+# --- Comptes officiels ESEF (#50) -------------------------------------------
+# SQL confiné : `data/esef.py` valide les tickers et les statuts. Les deux
+# tables sont **dérivées** (retéléchargeables) : jamais dans la sauvegarde
+# utilisateur. L'écriture d'un dépôt et de ses faits est une transaction unique
+# (suppression des anciens faits puis upsert du dépôt, tout ou rien).
+
+_FILING_COLUMNS = (
+    "file_id, ticker, isin, lei, company, published_at, title, url, "
+    "period_end, status, error, fact_count, processed_at"
+)
+
+
+def _esef_filing_row(row: tuple) -> dict:
+    return {
+        "file_id": row[0],
+        "ticker": row[1],
+        "isin": row[2],
+        "lei": row[3],
+        "company": row[4],
+        "published_at": row[5],
+        "title": row[6],
+        "url": row[7],
+        "period_end": row[8],
+        "status": row[9],
+        "error": row[10],
+        "fact_count": int(row[11]),
+        "processed_at": row[12],
+    }
+
+
+def save_esef_filing(filing: dict, facts: list[dict]) -> int:
+    """Écrit (ou remplace) un dépôt et ses faits en **une seule transaction**.
+
+    Les faits du `file_id` sont remplacés intégralement : un dépôt en `error`
+    retenté puis réussi ne laisse pas de faits partiels. Renvoie le nombre de
+    faits insérés.
+    """
+    file_id = str(filing["file_id"])
+    rows = [
+        (
+            file_id,
+            str(fact["concept"]),
+            fact.get("period_start"),
+            str(fact["period_end"]),
+            float(fact["value"]),
+            str(fact.get("unit", "")),
+            fact.get("decimals"),
+        )
+        for fact in facts
+    ]
+    with _conn() as conn:
+        conn.execute("DELETE FROM esef_facts WHERE file_id=?", (file_id,))
+        conn.execute(
+            "INSERT INTO esef_filings "
+            "(file_id, ticker, isin, lei, company, published_at, title, url, "
+            "period_end, status, error, fact_count, processed_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(file_id) DO UPDATE SET "
+            "ticker=excluded.ticker, isin=excluded.isin, lei=excluded.lei, "
+            "company=excluded.company, published_at=excluded.published_at, "
+            "title=excluded.title, url=excluded.url, period_end=excluded.period_end, "
+            "status=excluded.status, error=excluded.error, "
+            "fact_count=excluded.fact_count, processed_at=excluded.processed_at",
+            (
+                file_id,
+                str(filing["ticker"]),
+                filing.get("isin"),
+                filing.get("lei"),
+                filing.get("company"),
+                filing.get("published_at"),
+                filing.get("title"),
+                filing.get("url"),
+                filing.get("period_end"),
+                str(filing["status"]),
+                filing.get("error"),
+                int(filing.get("fact_count", len(rows))),
+                str(filing["processed_at"]),
+            ),
+        )
+        if rows:
+            conn.executemany(
+                "INSERT INTO esef_facts "
+                "(file_id, concept, period_start, period_end, value, unit, decimals) "
+                "VALUES (?,?,?,?,?,?,?)",
+                rows,
+            )
+    return len(rows)
+
+
+def list_esef_filings(ticker: str | None = None) -> list[dict]:
+    """Dépôts ESEF (filtrés par ticker si fourni), du plus récent au plus ancien."""
+    sql = f"SELECT {_FILING_COLUMNS} FROM esef_filings"
+    params: tuple[object, ...] = ()
+    if ticker is not None:
+        sql += " WHERE ticker=?"
+        params = (ticker.upper(),)
+    sql += " ORDER BY published_at DESC, file_id DESC"
+    with _conn() as conn:
+        rows = conn.execute(sql, params).fetchall()
+    return [_esef_filing_row(row) for row in rows]
+
+
+def list_esef_known_tickers() -> list[str]:
+    """Tickers déjà présents dans `esef_filings` (option `--all-known`)."""
+    with _conn() as conn:
+        rows = conn.execute("SELECT DISTINCT ticker FROM esef_filings ORDER BY ticker").fetchall()
+    return [str(row[0]) for row in rows]
+
+
+def _esef_facts_dict(rows: list[tuple]) -> dict[tuple[str, str | None, str, str], float]:
+    return {(str(r[0]), r[1], str(r[2]), str(r[3])): float(r[4]) for r in rows}
+
+
+def esef_facts_latest(ticker: str) -> dict[tuple[str, str | None, str, str], float]:
+    """Lecture « dernière version » : dépôt `ok` publié le plus récemment.
+
+    Pour chaque `(concept, période, unité)`, retient la valeur du dépôt `ok` de
+    ce ticker dont `published_at` est le plus grand (à égalité : dépôt traité le
+    plus récemment, puis `file_id`).
+    """
+    sql = """
+        WITH ranked AS (
+            SELECT f.concept, f.period_start, f.period_end, f.unit, f.value,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY f.concept, f.period_start, f.period_end, f.unit
+                       ORDER BY l.published_at DESC, l.processed_at DESC, l.file_id DESC
+                   ) AS rn
+            FROM esef_facts f
+            JOIN esef_filings l ON l.file_id = f.file_id
+            WHERE l.ticker = ? AND l.status = 'ok'
+        )
+        SELECT concept, period_start, period_end, unit, value
+        FROM ranked WHERE rn = 1
+    """
+    with _conn() as conn:
+        rows = conn.execute(sql, (ticker.upper(),)).fetchall()
+    return _esef_facts_dict(rows)
+
+
+def esef_facts_as_reported(ticker: str) -> dict[tuple[str, str | None, str, str], float]:
+    """Lecture « telle que publiée » : dépôt dont l'exercice est celui du fait.
+
+    Ne garde que les faits du dépôt `ok` dont `period_end` (exercice du dépôt)
+    égale la fin de période du fait — les comparatifs d'un rapport ultérieur ne
+    remplacent donc pas la valeur publiée pour leur propre exercice.
+    """
+    sql = """
+        WITH ranked AS (
+            SELECT f.concept, f.period_start, f.period_end, f.unit, f.value,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY f.concept, f.period_start, f.period_end, f.unit
+                       ORDER BY l.published_at DESC, l.processed_at DESC, l.file_id DESC
+                   ) AS rn
+            FROM esef_facts f
+            JOIN esef_filings l ON l.file_id = f.file_id
+            WHERE l.ticker = ? AND l.status = 'ok' AND l.period_end = f.period_end
+        )
+        SELECT concept, period_start, period_end, unit, value
+        FROM ranked WHERE rn = 1
+    """
+    with _conn() as conn:
+        rows = conn.execute(sql, (ticker.upper(),)).fetchall()
+    return _esef_facts_dict(rows)

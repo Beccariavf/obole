@@ -151,7 +151,33 @@ HEALTH_FAILURE_WINDOW_S = 300
 # Une base d'une version antérieure est mise à niveau automatiquement à la
 # première ouverture de la base ; `PRAGMA user_version` porte la version
 # réellement appliquée.
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
+
+# --- Comptes officiels ESEF (#50) -------------------------------------------
+# Source officielle : API info-financière (DILA/AMF), jeu des flux AMF. La
+# recherche porte sur le mnémonique Euronext (ticker Yahoo sans suffixe `.PA`)
+# et sur les seuls paquets `.zip`/`.xbri`, paginés par `limit`/`offset`.
+ESEF_API_URL = (
+    "https://www.info-financiere.gouv.fr/api/explore/v2.1/catalog/datasets/"
+    "flux-amf-new-prod/records"
+)
+ESEF_USER_AGENT = "obole-esef-sync"
+ESEF_PAGE_SIZE = 100
+ESEF_MAX_PAGES = 1000  # garde-fou de pagination si `total_count` manque
+ESEF_REQUEST_PAUSE_S = 1.0  # pause entre deux téléchargements
+ESEF_API_TIMEOUT_S = 30.0  # requête de recherche (par page)
+ESEF_DOWNLOAD_TIMEOUT_S = 180.0  # téléchargement en flux d'un paquet
+ESEF_HTTP_RETRIES = 3  # tentatives totales sur erreur transitoire (5xx, timeout)
+ESEF_RETRY_BACKOFF_S = 2.0  # attente de base, multipliée par la tentative
+ESEF_DOWNLOAD_CHUNK_BYTES = 1024 * 1024  # lecture/écriture en flux (1 Mo)
+ESEF_FILE_EXTENSIONS = (".zip", ".xbri")
+# Exercice détecté : durée d'environ 12 mois (un exercice bissextile fait 366 j).
+ESEF_ANNUAL_DURATION_MIN_DAYS = 355
+ESEF_ANNUAL_DURATION_MAX_DAYS = 375
+# Statuts d'un dépôt analysé. Seul `error` est retenté à l'exécution suivante.
+ESEF_STATUSES = ("ok", "not_esef", "not_annual", "error")
+# `decimals="INF"` (XBRL) : précision maximale, représentée par un entier borné.
+ESEF_DECIMALS_INF = 9999
 
 # --- Méthode « droite d'Obole » ---------------------------------------------
 # Horizons pour le potentiel annualisé.

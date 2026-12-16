@@ -72,5 +72,21 @@ Les dépendances vont dans **un seul sens** : `web → api → services → engi
   le front, lui, reste sur la série décimée — écart assumé et documenté.
 - Le screener écrit en base depuis plusieurs threads : SQLite en WAL avec `busy_timeout`.
 - `spikes/` contient des scripts de calibration jetables, exclus du lint et du format.
+- **Analyseur iXBRL ciblé (#50)** : `data/ixbrl.py` lit en flux (stdlib `iterparse` +
+  nettoyage des éléments, `zipfile` sur le membre `*/reports/*.xhtml|*.html`, à défaut un
+  paquet imbriqué puis tout `.xhtml`/`.html` hors `META-INF/` — dépôts 2020 non normalisés)
+  et ne garde
+  que les `ix:nonFraction` non dimensionnels (un contexte avec `xbrldi:*` dans
+  `segment`/`scenario` est exclu). Le XHTML doit être **bien formé** : un `.html` mal
+  formé finit en statut `error`, pas de parseur tolérant (seules les entités HTML nommées
+  sont traduites). L'exercice est la date de fin **la plus récente** des durées ~12 mois. Pièges couverts : guillemets
+  simples, espaces insécables dans les nombres, balises imbriquées, `scale`/`sign`,
+  formats ixt v4/v5 (`num-dot-decimal`, `num-comma-decimal`, `numdotdecimal`,
+  `numcommadecimal`, `zerodash`/`fixed-zero`), unités ratios, doublons contradictoires
+  (garde la plus grande précision `decimals` et journalise un WARNING). Un dépôt sans
+  fait `ifrs-full` est `not_esef` ; sans durée dominante ~12 mois (355-375 j) il est
+  `not_annual`. Le parseur ne fait ni réseau ni base : `data/esef.py` porte l'API
+  info-financière (client HTTP injectable pour les tests) et `services/esef_sync.py`
+  l'orchestration séquentielle.
 - Les assets statiques sont servis avec un hash de contenu (`/static/x.js?v=<hash>`),
   donc un simple rechargement de page suffit côté front.

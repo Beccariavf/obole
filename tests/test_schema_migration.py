@@ -193,10 +193,10 @@ class TestUpgradePreservesData:
 
 
 class TestFutureMigration:
-    """J3 — le mécanisme tient au-delà de la version courante (hypothétique v10 -> v11)."""
+    """J3 — le mécanisme tient au-delà de la version courante (hypothétique v11 -> v12)."""
 
-    def test_v10_to_v11_alter_preserves_data(self, monkeypatch):
-        cache._conn().close()  # base migrée jusqu'à la version courante (v10)
+    def test_v11_to_v12_alter_preserves_data(self, monkeypatch):
+        cache._conn().close()  # base migrée jusqu'à la version courante (v11)
         conn = sqlite3.connect(config.CACHE_DB)
         try:
             conn.execute(
@@ -207,15 +207,15 @@ class TestFutureMigration:
         finally:
             conn.close()
 
-        def v10_to_v11(c: sqlite3.Connection) -> None:
+        def v11_to_v12(c: sqlite3.Connection) -> None:
             c.execute("ALTER TABLE events ADD COLUMN impact TEXT")
 
-        monkeypatch.setitem(cache.MIGRATIONS, 10, v10_to_v11)
-        monkeypatch.setattr(config, "SCHEMA_VERSION", 11)
+        monkeypatch.setitem(cache.MIGRATIONS, 11, v11_to_v12)
+        monkeypatch.setattr(config, "SCHEMA_VERSION", 12)
 
         conn = cache._conn()
         try:
-            assert cache._read_user_version(conn) == 11
+            assert cache._read_user_version(conn) == 12
             assert "impact" in _columns(conn, "events")
             assert conn.execute("SELECT label FROM events").fetchone()[0] == "Résultats"
         finally:
