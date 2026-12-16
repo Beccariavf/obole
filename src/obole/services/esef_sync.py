@@ -200,7 +200,7 @@ def run_sync(
         facts_before = summary.facts_written
         existing = {row["file_id"]: row for row in esef.list_filings(ticker)}
         try:
-            records = esef.search_filings(ticker, client=client)
+            records = esef.search_filings(ticker, client=client, isin=esef.known_isin(ticker))
         except ValueError as exc:
             # Ticker sans mnémonique Euronext exploitable (indice, crypto, symbole
             # exotique de la watchlist/portefeuille) : simple « aucun dépôt »,

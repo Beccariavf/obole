@@ -188,3 +188,11 @@ rééchelonné — le CAGR du BPA 5A d'ACA passe de −92 % (faux) à « -- ». 
 lecture : AXA bascule d'IFRS 4 à IFRS 17 en 2023 ; ses Revenus 2020 (96,7 Md€) et 2025
 (91,1 Md€) ne mesurent pas la même chose, la croissance 5A (−1,2 %) se lit avec cette
 rupture comptable.
+
+**Première collecte de l'univers (après fusion).** 187 valeurs, 851 dépôts `ok`,
+26 `not_esef`, 8 `error` (paquets défectueux à la source : ZIP invalides, XHTML vide ou
+mal formé — retentés à chaque exécution). 20 valeurs sans dépôt : émetteurs étrangers
+(déposent hors AMF), Euronext Access/Growth, lignes non-actions, et quatre émetteurs
+français dont le mnémonique DILA est faux (Amundi, Coface, Ayvens, Robertet) — d'où le
+repli de recherche par ISIN (`config.ESEF_ISIN_OVERRIDES`, ISIN de « Sources de la
+société » prioritaire).

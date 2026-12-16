@@ -380,6 +380,45 @@ class TestCollectorSearch:
         assert len(warnings) == 1
         assert "plusieurs ISIN" in warnings[0][0]
 
+    def test_isin_fallback_when_mnemonic_returns_nothing(self):
+        class ByField(FakeClient):
+            def get_json(self, url, timeout):
+                self.json_calls.append(url)
+                where = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["where"][0]
+                rows = self.records if "iso_cd_isi" in where else []
+                return {"total_count": len(rows), "results": rows}
+
+        client = ByField(records=[_api_record("FC9_20250410.zip", isin="FR0004125920")])
+        found = esef.search_filings("AMUN.PA", client, isin="fr0004125920")
+        assert [row["file_id"] for row in found] == ["FC9_20250410.zip"]
+        assert found[0]["ticker"] == "AMUN.PA"
+        assert len(client.json_calls) == 2
+        q2 = urllib.parse.parse_qs(urllib.parse.urlsplit(client.json_calls[1]).query)
+        assert 'identificationsociete_iso_cd_isi = "FR0004125920"' in q2["where"][0]
+
+    def test_isin_not_queried_when_mnemonic_finds_filings(self):
+        client = FakeClient(records=[_api_record("FC1_20250313.zip")])
+        found = esef.search_filings("RNO.PA", client, isin="FR0000131906")
+        assert len(found) == 1
+        assert len(client.json_calls) == 1
+
+    def test_invalid_isin_is_ignored_and_bad_mnemonic_still_raises(self):
+        client = FakeClient(records=[])
+        assert esef.search_filings("RNO.PA", client, isin="pas-un-isin") == []
+        assert len(client.json_calls) == 1
+        with pytest.raises(ValueError):
+            esef.search_filings("BTC EUR", FakeClient(), isin=None)
+
+    def test_known_isin_prefers_company_sources_then_overrides(self, monkeypatch):
+        monkeypatch.setattr(config, "ESEF_ISIN_OVERRIDES", {"AMUN.PA": "FR0004125920"})
+        monkeypatch.setattr(esef.cache, "get_company_sources", lambda t: None)
+        assert esef.known_isin("amun.pa") == "FR0004125920"
+        assert esef.known_isin("RNO.PA") is None
+        monkeypatch.setattr(esef.cache, "get_company_sources", lambda t: {"isin": " fr0000131906 "})
+        assert esef.known_isin("AMUN.PA") == "FR0000131906"
+        monkeypatch.setattr(esef.cache, "get_company_sources", lambda t: {"isin": "faux"})
+        assert esef.known_isin("AMUN.PA") == "FR0004125920"
+
     def test_search_retries_5xx_but_not_404(self, monkeypatch):
         sleeps: list[float] = []
         monkeypatch.setattr(esef.time, "sleep", sleeps.append)

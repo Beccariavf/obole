@@ -61,6 +61,13 @@ flowchart LR
 - **Purge du cache** : `services/esef_sync.py::run_sync` purge le cache `fundamentals` du
   ticker dès qu'une exécution écrit de nouveaux faits ; la fiche relit et fusionne. Un
   ticker sans dépôt (ex. Euronext Growth) est simplement « aucun dépôt », pas une erreur.
+- **Recherche des dépôts** : par mnémonique Euronext (ticker Yahoo sans suffixe), puis,
+  si elle ne renvoie rien, par **ISIN** — celui saisi dans « Sources de la société », à
+  défaut `config.ESEF_ISIN_OVERRIDES`. La base DILA porte des mnémoniques erronés ou
+  périmés (Amundi « ALUN », Coface « 99999999 », Ayvens « ALD », Robertet « RBT ») et
+  yfinance ne donne pas l'ISIN des valeurs françaises. Les émetteurs étrangers (Airbus,
+  Stellantis, STMicroelectronics, Euronext, Eurofins) ne déposent pas à l'AMF : ils
+  restent sur yfinance.
 - **Univers et mise à jour** : `obole esef-sync --universe` collecte l'univers du screener
   français à capitalisation ≥ `config.ESEF_UNIVERSE_MIN_CAP` ∪ watchlist ∪ positions
   détenues du portefeuille (dédoublonné, ordre stable). Si l'univers Yahoo est indisponible,

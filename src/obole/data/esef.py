@@ -41,6 +41,9 @@ logger = get_logger(__name__)
 T = TypeVar("T")
 FactsDict = dict[tuple[str, str | None, str, str], float]
 _MNEMONIC_RE = re.compile(r"^[A-Z0-9][A-Z0-9-]*$")
+_ISIN_RE = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
+_FIELD_MNEMONIC = "identificationsociete_iso_code_tkr_iso_cd_tkr"
+_FIELD_ISIN = "identificationsociete_iso_cd_isi"
 
 
 class EsefHttpError(Exception):
@@ -168,11 +171,32 @@ def _file_id(raw: dict[str, Any], url: str) -> str:
     return _as_text(raw.get("uin_idt_uin")) or ""
 
 
-def _api_url(mnemonic_value: str, limit: int, offset: int) -> str:
+def _api_url(field: str, value: str, limit: int, offset: int) -> str:
     exts = " OR ".join(f'url_de_recuperation LIKE "%{ext}"' for ext in config.ESEF_FILE_EXTENSIONS)
-    where = f'identificationsociete_iso_code_tkr_iso_cd_tkr = "{mnemonic_value}" ' f"AND ({exts})"
+    where = f'{field} = "{value}" AND ({exts})'
     params = urllib.parse.urlencode({"where": where, "limit": str(limit), "offset": str(offset)})
     return f"{config.ESEF_API_URL}?{params}"
+
+
+def normalize_isin(value: object) -> str | None:
+    """ISIN en majuscules s'il a la forme ISO 6166 (2 lettres, 9 alphanum., 1 chiffre)."""
+    text = _as_text(value)
+    if text is None:
+        return None
+    code = text.upper()
+    return code if _ISIN_RE.fullmatch(code) else None
+
+
+def known_isin(ticker: object) -> str | None:
+    """ISIN connu d'un ticker : saisi dans « Sources de la société », sinon la table
+    `config.ESEF_ISIN_OVERRIDES` (mnémoniques DILA erronés). None si inconnu."""
+    key = normalize_ticker(ticker)
+    sources = cache.get_company_sources(key)
+    if sources:
+        isin = normalize_isin(sources.get("isin"))
+        if isin:
+            return isin
+    return normalize_isin(config.ESEF_ISIN_OVERRIDES.get(key))
 
 
 def _map_record(raw: dict[str, Any], ticker: str) -> dict[str, Any] | None:
@@ -194,27 +218,20 @@ def _map_record(raw: dict[str, Any], ticker: str) -> dict[str, Any] | None:
     }
 
 
-def search_filings(ticker: object, client: EsefHttpClient | None = None) -> list[dict[str, Any]]:
-    """Recherche les dépôts ESEF `.zip`/`.xbri` d'un ticker, paquet par page.
-
-    Si le mnémonique renvoie plusieurs ISIN distincts, garde l'ISIN majoritaire
-    et journalise un avertissement. Les doublons de `file_id` sont écartés.
-    """
-    key = normalize_ticker(ticker)
-    code = mnemonic(key)
-    http = client if client is not None else UrllibHttpClient()
+def _fetch_rows(http: EsefHttpClient, field: str, value: str) -> list[dict[str, Any]]:
+    """Tous les enregistrements bruts dont `field` vaut `value`, page par page."""
     limit = config.ESEF_PAGE_SIZE
     offset = 0
     pages = 0
     raw_rows: list[dict[str, Any]] = []
     while True:
         pages += 1
-        url = _api_url(code, limit, offset)
+        url = _api_url(field, value, limit, offset)
 
         def fetch_page(target: str = url) -> dict[str, Any]:
             return http.get_json(target, config.ESEF_API_TIMEOUT_S)
 
-        payload = _with_retry(fetch_page, f"recherche {code}")
+        payload = _with_retry(fetch_page, f"recherche {value}")
         results = payload.get("results")
         page = (
             [row for row in results if isinstance(row, dict)] if isinstance(results, list) else []
@@ -231,11 +248,45 @@ def search_filings(ticker: object, client: EsefHttpClient | None = None) -> list
         if pages >= config.ESEF_MAX_PAGES:
             logger.warning(
                 "ESEF recherche %s : plafond de %d pages atteint (%d enregistrements)",
-                safe_label(code),
+                safe_label(value),
                 pages,
                 offset,
             )
             break
+    return raw_rows
+
+
+def search_filings(
+    ticker: object, client: EsefHttpClient | None = None, isin: str | None = None
+) -> list[dict[str, Any]]:
+    """Recherche les dépôts ESEF `.zip`/`.xbri` d'un ticker, paquet par page.
+
+    La recherche passe d'abord par le mnémonique Euronext ; si elle ne renvoie
+    aucun enregistrement et qu'un `isin` valide est fourni, elle est rejouée sur
+    l'ISIN (mnémoniques DILA erronés ou périmés). Un mnémonique inexploitable
+    sans ISIN lève `ValueError`. Si plusieurs ISIN distincts reviennent, garde
+    l'ISIN majoritaire et journalise un avertissement. Les doublons de
+    `file_id` sont écartés.
+    """
+    key = normalize_ticker(ticker)
+    fallback = normalize_isin(isin)
+    http = client if client is not None else UrllibHttpClient()
+    try:
+        code: str | None = mnemonic(key)
+    except ValueError:
+        if fallback is None:
+            raise
+        code = None
+    raw_rows = _fetch_rows(http, _FIELD_MNEMONIC, code) if code is not None else []
+    if not raw_rows and fallback is not None:
+        logger.info(
+            "ESEF %s : aucun dépôt sous le mnémonique %s, repli sur l'ISIN %s",
+            safe_label(key),
+            safe_label(code or "-"),
+            safe_label(fallback),
+        )
+        raw_rows = _fetch_rows(http, _FIELD_ISIN, fallback)
+        code = fallback
 
     mapped = [record for row in raw_rows if (record := _map_record(row, key)) is not None]
     isins = Counter(record["isin"] for record in mapped if record["isin"])
@@ -243,7 +294,7 @@ def search_filings(ticker: object, client: EsefHttpClient | None = None) -> list
         majority = sorted(isins.items(), key=lambda item: (-item[1], item[0]))[0][0]
         logger.warning(
             "ESEF mnémonique %s : plusieurs ISIN distincts (%s), garde l'ISIN majoritaire %s",
-            safe_label(code),
+            safe_label(code or key),
             safe_label(", ".join(sorted(isins))),
             safe_label(majority),
         )
