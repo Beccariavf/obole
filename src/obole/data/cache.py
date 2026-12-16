@@ -713,6 +713,15 @@ def invalidate(ticker: str) -> None:
         conn.execute("DELETE FROM cache WHERE ticker=?", (ticker.upper(),))
 
 
+def purge_kind(ticker: str, kind: str) -> None:
+    """Purge une seule famille d'entrées de cache pour un ticker."""
+    with _conn() as conn:
+        conn.execute(
+            "DELETE FROM cache WHERE ticker=? AND kind=?",
+            (ticker.upper(), kind),
+        )
+
+
 # --- Réglages utilisateur ----------------------------------------------------
 
 
@@ -2003,6 +2012,42 @@ def list_esef_known_tickers() -> list[str]:
     with _conn() as conn:
         rows = conn.execute("SELECT DISTINCT ticker FROM esef_filings ORDER BY ticker").fetchall()
     return [str(row[0]) for row in rows]
+
+
+# État de la dernière exécution du collecteur : donnée dérivée stockée dans la
+# table `cache` (sans TTL), hors sauvegarde utilisateur comme les tables ESEF.
+_ESEF_SYNC_STATE_TICKER = "__ESEF__"
+_ESEF_SYNC_STATE_KIND = "sync_state"
+
+
+def save_esef_sync_state(payload: dict) -> None:
+    """Enregistre le résumé de dernière exécution ESEF (remplace le précédent)."""
+    with _conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO cache (ticker, kind, payload, fetched_at) VALUES (?,?,?,?)",
+            (
+                _ESEF_SYNC_STATE_TICKER,
+                _ESEF_SYNC_STATE_KIND,
+                pickle.dumps(payload),
+                time.time(),
+            ),
+        )
+
+
+def get_esef_sync_state() -> dict | None:
+    """Dernier résumé d'exécution ESEF, ou None s'il n'a jamais été enregistré."""
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT payload FROM cache WHERE ticker=? AND kind=?",
+            (_ESEF_SYNC_STATE_TICKER, _ESEF_SYNC_STATE_KIND),
+        ).fetchone()
+    if row is None:
+        return None
+    try:
+        payload = pickle.loads(row[0])
+    except Exception:  # noqa: BLE001 — état dérivé illisible = absent
+        return None
+    return payload if isinstance(payload, dict) else None
 
 
 def _esef_facts_dict(rows: list[tuple]) -> dict[tuple[str, str | None, str, str], float]:

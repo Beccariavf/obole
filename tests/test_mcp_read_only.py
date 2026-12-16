@@ -53,6 +53,7 @@ TOOL_MODULES = (
     "valuation",
     "reference",
     "earnings",
+    "official_accounts",
 )
 
 
@@ -158,6 +159,7 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "get_company_sources",
         "list_earnings_reports",
         "get_earnings_report",
+        "get_official_accounts",
     } <= names
     for read_tool in (
         "get_changes_since",
@@ -171,6 +173,7 @@ async def test_read_only_keeps_read_tools(monkeypatch):
         "get_company_sources",
         "list_earnings_reports",
         "get_earnings_report",
+        "get_official_accounts",
     ):
         assert read_tool not in tools_pkg.WRITE_TOOLS
     assert {"add_event", "delete_event"} <= tools_pkg.WRITE_TOOLS

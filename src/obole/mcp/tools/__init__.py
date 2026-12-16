@@ -36,6 +36,7 @@ from obole.mcp.tools import (
     imports,
     indices,
     measure,
+    official_accounts,
     portfolio,
     ratio,
     reference,
@@ -188,3 +189,4 @@ def register(server) -> None:
     events.register(target)
     valuation.register(target)
     earnings.register(target)
+    official_accounts.register(target)

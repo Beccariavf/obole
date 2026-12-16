@@ -24,6 +24,7 @@ from obole.data import thesis_assets, yahoo
 from obole.services import calendar as calendar_service
 from obole.services import checkpoints as checkpoints_service
 from obole.services import earnings as earnings_service
+from obole.services import esef as esef_service
 from obole.services import events as events_service
 from obole.services import imports as imports_service
 from obole.services import indices as indices_service
@@ -1554,6 +1555,24 @@ def delete_earnings_report(ticker: str, period: str) -> dict:
         return earnings_service.delete_earnings_report(ticker, period)
     except EarningsNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+# --- Comptes officiels ESEF (#50) --------------------------------------------
+
+
+@app.get("/api/esef/status")
+def get_esef_status() -> dict:
+    """Statut de la collecte ESEF : couverture, dépôts par statut, erreurs récentes."""
+    return esef_service.status()
+
+
+@app.get("/api/esef/{ticker}")
+def get_esef_accounts(ticker: str, version: str = "latest") -> dict:
+    """Comptes officiels ESEF mappés d'une valeur (version latest ou reported)."""
+    try:
+        return esef_service.accounts(ticker, version)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
