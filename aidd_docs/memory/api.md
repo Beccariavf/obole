@@ -260,9 +260,13 @@ de la méthode « droite d'Obole » :
   (secteur et industrie lus de l'identité). Elle cite la société (nom, site IR,
   ISIN, LEI), la dernière et la prochaine échéance et la dernière fiche
   enregistrée (période et extrait, qui ouvre « Ce qui a changé »). Le matériau
-  principal est la **transcription** de la conférence (piste equibles.com, URL
-  déduite pour Euronext Paris), le communiqué et la présentation font foi pour
-  les chiffres, le dépôt réglementé sert à vérifier. La structure suit le métier :
+  principal est la **transcription** de la conférence, servie par le MCP
+  Equibles côté agent (symbole `MIC:TICKER` hors US, ticker nu pour les
+  États-Unis ; procédure outillée ; repli sur la transcription collée par
+  l'utilisateur, sinon la page equibles.com du titre), le communiqué et la
+  présentation font foi pour les chiffres, le dépôt réglementé sert à vérifier.
+  Une transcription Equibles est enregistrée de type `transcription` avec
+  l'URL « Listen and read » de l'événement. La structure suit le métier :
   synthèse exécutive, chiffres clés, analyse par pôle, blocs du secteur
   (**financier** : qualité d'actifs, CET1, liquidité ; **industriel** : marges,
   free cash flow, dette, selon `identity.kind`), guidance et stratégie, Q&A,

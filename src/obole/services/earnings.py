@@ -19,6 +19,7 @@ vocabulaire (`api/` : HTTP 404/422 ; `mcp/` : erreur d'outil) :
 
 from __future__ import annotations
 
+from obole import config
 from obole.data import earnings as earnings_data
 from obole.services import analysis as analysis_service
 from obole.services import serialize
@@ -48,16 +49,21 @@ lieu de recopier.
 - Dernière publication connue : {last_day} · Prochaine échéance : {next_day}
 
 # Matériau, par ordre d'importance
-1. **La transcription de la conférence de résultats** : c'est le cœur de
-   l'analyse (messages de la direction, Q&A). Piste : {transcript_hint}.
-2. **Le communiqué et la présentation** de la publication, sur le site relations
-   investisseurs ({ir_url}) : ils font foi pour les chiffres.
-3. Le dépôt réglementé (info-financiere.fr, par ISIN) ou Euronext pour vérifier un
-   chiffre, et le consensus des analystes (presse financière) s'il est publié.
+1. **La transcription de la conférence**, cœur de l'analyse, via le MCP Equibles
+   (symbole {equibles_symbol}) : **GetEarningsCallEvent** situe la conférence et
+   donne l'URL « Listen and read » à citer (type transcription) ;
+   **GetEarningsCallTranscript** se lit en entier, page par page (limit 200,
+   puis offset) ; **GetEarningsCallQuestions** donne le Q&A, **GetGuidance**
+   les objectifs. **GetEarningsBrief** sert à recouper, jamais de source de
+   chiffre. Sans MCP ou sans conférence :
+   la transcription collée par l'utilisateur, sinon {equibles_page}.
+2. **Le communiqué et la présentation**, sur le site relations investisseurs
+   ({ir_url}) : ils font foi pour les chiffres.
+3. Le dépôt réglementé (info-financiere.fr, par ISIN) pour vérifier un chiffre,
+   et le consensus des analystes s'il est publié.
 
-Si l'utilisateur te colle une transcription, pars d'elle. Une transcription
-automatique déforme les noms propres et les sigles : corrige-les et signale-le
-dans une **note méthodologique** courte en tête de la fiche.
+Une transcription automatique de repli déforme noms propres et sigles :
+corrige-les et signale-le dans une **note méthodologique** en tête de la fiche.
 
 # Structure
 Adapte-la au métier de la société, dans cet ordre :
@@ -109,16 +115,36 @@ SECTOR_BLOCKS = {
     ),
 }
 
-# Agrégateur de transcriptions : l'URL se déduit du symbole pour Euronext Paris.
+# Agrégateur de transcriptions (MCP Equibles côté agent) : le symbole
+# `MIC:TICKER` et l'URL de repli se déduisent du ticker Yahoo.
 TRANSCRIPT_SITE = "equibles.com"
 
 
-def _transcript_hint(ticker: str) -> str:
-    """Piste de transcription : l'URL directe pour Paris, le site sinon."""
-    base, _, suffix = ticker.partition(".")
-    if suffix == "PA" and base:
-        return f"https://{TRANSCRIPT_SITE}/stocks/xpar/{base.lower()}/earnings-calls"
-    return f"{TRANSCRIPT_SITE} (rubrique earnings calls du titre)"
+def _equibles_symbol(ticker: str) -> str | None:
+    """Symbole Equibles du ticker : `MIC:TICKER` hors US, ticker nu pour les US.
+
+    Renvoie `None` pour un suffixe boursier inconnu (l'IA le retrouve alors avec
+    **SearchListings**).
+    """
+    clean = ticker.strip().upper()
+    if not clean:
+        return None
+    base, dot, suffix = clean.partition(".")
+    if not dot:
+        return clean
+    mic = config.EQUIBLES_MIC_BY_SUFFIX.get(suffix)
+    if not base or mic is None:
+        return None
+    return f"{mic}:{base}"
+
+
+def _equibles_page(ticker: str) -> str:
+    """URL de repli de la page earnings-calls Equibles, ou le site seul."""
+    symbol = _equibles_symbol(ticker)
+    if symbol is None or ":" not in symbol:
+        return TRANSCRIPT_SITE
+    mic, base = symbol.split(":", 1)
+    return f"https://{TRANSCRIPT_SITE}/stocks/{mic.lower()}/{base.lower()}/earnings-calls"
 
 
 def build_prompt(ticker: object) -> str:
@@ -156,7 +182,9 @@ def build_prompt(ticker: object) -> str:
         lei=_text(sources.get("lei")),
         last_day=last["published_on"] if last else "aucune fiche enregistrée",
         next_day=_text(profile.get("next_earnings")),
-        transcript_hint=_transcript_hint(key),
+        equibles_symbol=_equibles_symbol(key)
+        or "symbole à retrouver dans Equibles (**SearchListings**)",
+        equibles_page=_equibles_page(key),
         sector_blocks=SECTOR_BLOCKS[kind],
         changes_block=changes_block,
         last_report=_render_last_report(last),

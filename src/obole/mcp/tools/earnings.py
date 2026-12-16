@@ -96,9 +96,13 @@ def save_earnings_report(
     """Enregistre (crée ou remplace) la fiche d'une publication.
 
     À appeler **seulement après avoir lu les documents de la publication** : la
-    consigne `resume_resultats` part de la transcription de la conférence et du
-    communiqué et de la présentation (site IR), le dépôt réglementé servant à
-    vérifier. Sans communiqué ni transcription, ne pas appeler cet outil.
+    consigne `resume_resultats` part de la transcription de la conférence (MCP
+    Equibles côté agent, ou repli sur la transcription collée / la page
+    equibles.com) et du communiqué et de la présentation (site IR), le dépôt
+    réglementé servant à vérifier. Une transcription Equibles est enregistrée
+    avec le type `transcription` et l'URL « Listen and read » renvoyée par
+    GetEarningsCallEvent. Sans communiqué ni transcription, ne pas appeler cet
+    outil.
 
     Réenregistrer la même période REMPLACE la fiche (upsert sur
     `(ticker, période)`) ; les autres périodes coexistent.

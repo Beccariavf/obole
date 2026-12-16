@@ -21,6 +21,8 @@
 - Les transcriptions de conférences n'existent souvent pas pour les petites et moyennes
   valeurs françaises ; le consensus est lacunaire hors grandes capitalisations. La source
   de base est donc le **communiqué + la présentation**, la transcription quand elle existe.
+  Le MCP Equibles branché côté client de l'IA (jamais appelé par Obole) couvre aussi
+  Euronext Paris.
 
 ## 2. Objectif
 
@@ -112,5 +114,14 @@ profondeur ce que dit la direction, produite par l'agent IA de l'utilisateur à 
   produisait un audit. L'IA joue désormais un analyste du secteur, part de la
   transcription, et suit une structure adaptée au métier (blocs financier ou
   industriel). Les §4.3 et §4.4 ci-dessus décrivent la première version.
+- #46.1 (2026-12-15) : la consigne s'appuie sur le MCP Equibles côté agent
+  (symbole `MIC:TICKER` hors US ou ticker nu pour les États-Unis, déduit du
+  suffixe Yahoo via `config.EQUIBLES_MIC_BY_SUFFIX`,
+  procédure GetEarningsCallEvent → GetEarningsCallTranscript paginée →
+  GetEarningsCallQuestions → GetGuidance, GetEarningsBrief en simple recoupement) ;
+  repli sur la transcription collée ou la page equibles.com du titre. Le communiqué
+  et la présentation restent la référence des chiffres ; une transcription Equibles
+  est enregistrée de type `transcription` avec l'URL « Listen and read » de
+  l'événement. Obole n'appelle toujours aucun service.
 - Suite prévue : état « résumé fait / à faire » dans le calendrier (#47) ; liste
   déterministe des documents officiels par Obole.
