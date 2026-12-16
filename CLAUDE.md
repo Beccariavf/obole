@@ -134,7 +134,9 @@ défilement horizontal que ce choix autorise). Une vue neuve repart du **haut de
 re-cliquer l'entrée déjà active ne réinitialise rien (le rail est la navigation permanente :
 c'est un clic réflexe qui coûtait l'état de travail).
 Le rail est étiqueté (176 px) à partir de 1280 px, en icônes seules (68 px) jusqu'à 900 px,
-en bandeau horizontal en dessous ; le contenu est fluide et plafonné à 1560 px. **Le rang
+en bandeau horizontal en dessous ; le contenu est fluide et plafonné à 1560 px. Au-dessus de
+900 px, le rail **se replie** (bouton « Replier » en pied, état `obole.rail.collapsed`) : seule
+exception à sa présence permanente, un bouton « Afficher le menu » reste toujours visible. **Le rang
 de recherche est collant** (`--head-top`), avec les onglets collés dessous : deux rangs
 d'en-tête, le champ à 420 px et les actions calées à droite (le retour, en tête du groupe,
 ne décale jamais « Analyser ») ; à l'accueil il ne colle pas et devient un héros centré.
