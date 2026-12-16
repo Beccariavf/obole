@@ -94,6 +94,9 @@ export function loadApp() {
     _stepCorners: valorisationMixin._stepCorners,
     valNum1: valorisationMixin.valNum1,
     canSaveValuation: valorisationMixin.canSaveValuation,
+    valJustifiedPtbv: valorisationMixin.valJustifiedPtbv,
+    valHasJustifiedPtbv: valorisationMixin.valHasJustifiedPtbv,
+    applyJustifiedPtbv: valorisationMixin.applyJustifiedPtbv,
     metricUnit: chartsMixin.metricUnit,
     isWideCard: chartsMixin.isWideCard,
     dividendGroups: dividendMixin.dividendGroups,
@@ -197,6 +200,26 @@ export function parsePyFundamentalMetrics(source) {
   });
   if (entries.length === 0) throw new Error("Aucune métrique fondamentale parsée");
   return entries;
+}
+
+// Extrait le dict Python `SUMMARY_COLORS = { "clé": ("sens", seuil), ... }`.
+// Les seuils peuvent citer une constante de config.py (ex. ALTMAN_DISTRESS_MAX) :
+// on la résout depuis la source pour garder la parité littérale.
+export function parsePySummaryColors(source) {
+  const block = source.match(/SUMMARY_COLORS[^=]*=\s*\{([\s\S]*?)\n\}/);
+  if (!block) throw new Error("SUMMARY_COLORS introuvable dans config.py");
+  const resolve = (token) => {
+    const t = token.trim();
+    if (t === "None") return null;
+    if (/^-?[\d.]+$/.test(t)) return Number(t);
+    const m = source.match(new RegExp(`${t}\\s*=\\s*(-?[\\d.]+)`));
+    return m ? Number(m[1]) : null;
+  };
+  const out = {};
+  for (const m of block[1].matchAll(/"([^"]+)":\s*\("(\w+)",\s*(None|[^)]+)\)/g)) {
+    out[m[1]] = [m[2], resolve(m[3])];
+  }
+  return out;
 }
 
 // Extrait le dict Python `LABEL_POLARITY = { "kind": ("sens", seuil), ... }`.
@@ -352,6 +375,7 @@ export function metaFromConfig(source) {
     },
     label_polarity: parsePyLabelPolarity(source),
     ratio_thresholds: parsePyRatioThresholds(source),
+    summary_colors: parsePySummaryColors(source),
     reg_years_default: Number(source.match(/REGRESSION_YEARS_DEFAULT\s*=\s*(\d+)/)[1]),
     reg_years_financial: Number(source.match(/REGRESSION_YEARS_FINANCIAL\s*=\s*(\d+)/)[1]),
     beta_min_points: Number(source.match(/BETA_MIN_POINTS\s*=\s*(\d+)/)[1]),

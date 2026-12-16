@@ -408,8 +408,8 @@ describe("Valorisation — source unique (config.py via /api/meta)", () => {
     const parsed = Object.fromEntries(
       parsePyValuationMetrics(source).map((m) => [m.key, m.multiple_step]),
     );
-    // PER, P/FCF et EV/EBITDA restent au pas de 1 ; P/CA et P/B passent au pas fin.
-    expect(parsed).toEqual({ eps: 1.0, fcf: 1.0, ebitda: 1.0, sales: 0.1, book: 0.2 });
+    // PER, P/FCF et EV/EBITDA restent au pas de 1 ; P/CA, P/B et P/TBV passent au pas fin.
+    expect(parsed).toEqual({ eps: 1.0, fcf: 1.0, ebitda: 1.0, sales: 0.1, book: 0.2, tbv: 0.1 });
   });
 
   it("les groupes de courbes viennent de config.py", () => {
@@ -424,5 +424,63 @@ describe("Valorisation — source unique (config.py via /api/meta)", () => {
     // L'horizon et la cible viennent de /api/meta : pas de valeur en dur.
     expect(src).not.toMatch(/HORIZON\s*=\s*5\b/);
     expect(src).not.toMatch(/TARGET\s*=\s*12\b/);
+  });
+});
+
+
+describe("P/TBV justifié (#49 4.7)", () => {
+  it("expose le multiple suggéré et l'applique au clic sur la méthode tbv", () => {
+    const comp = fiche({
+      calc: {
+        justified_ptbv: 1.25,
+        metrics: [{
+          key: "tbv",
+          label: "Actif net tangible/Action",
+          multiple: "P/TBV",
+          unit: "money",
+          per_share: { "2025": 19.12 },
+          latest: 19.12,
+          median: { "10": 0.8 },
+          current_multiple: 0.78,
+        }],
+      },
+    });
+    comp.valMetric = "tbv";
+    comp.valMultiple = 1.0;
+    let redrawn = 0;
+    comp.valOnParam = () => { redrawn += 1; };
+    expect(comp.valMetricDef().key).toBe("tbv");
+    expect(comp.valJustifiedPtbv()).toBeCloseTo(1.25, 6);
+    expect(comp.valHasJustifiedPtbv()).toBe(true);
+    comp.applyJustifiedPtbv();
+    expect(comp.valMultiple).toBeCloseTo(1.25, 6);
+    expect(redrawn).toBe(1);
+  });
+
+  it("n'affiche rien sans valeur", () => {
+    const comp = fiche({ calc: { justified_ptbv: null } });
+    comp.valMetric = "eps";
+    expect(comp.valJustifiedPtbv()).toBeNull();
+    expect(comp.valHasJustifiedPtbv()).toBe(false);
+    comp.applyJustifiedPtbv();
+    expect(comp.valMultiple).toBeNull();
+  });
+
+  it("applique le suggéré depuis une autre méthode en basculant sur tbv", () => {
+    const comp = fiche({
+      calc: {
+        justified_ptbv: 1.25,
+        metrics: [
+          { key: "eps", label: "Bénéfices/Actions", multiple: "PER", latest: 5, median: {}, current_multiple: 8 },
+          { key: "tbv", label: "Actif net tangible/Action", multiple: "P/TBV", latest: 19, median: {}, current_multiple: 0.8 },
+        ],
+      },
+    });
+    comp.valMetric = "eps";
+    comp.valMultiple = 2;
+    comp.valOnParam = () => {};
+    comp.applyJustifiedPtbv();
+    expect(comp.valMetric).toBe("tbv");
+    expect(comp.valMultiple).toBeCloseTo(1.25, 6);
   });
 });

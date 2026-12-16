@@ -453,10 +453,28 @@ SETTING_DEFS: dict[str, SettingDef] = {
         "label": "Seuil Tier 2",
         "group": "conviction",
     },
+    # Valorisation des financières (#49 4.7) : paramètres du P/TBV justifié
+    # (ROTE − g) / (Ke − g). En %, entiers pour rester dans le mécanisme de
+    # validation borné existant. Défauts d'analyste : coût du capital 10 %,
+    # croissance perpétuelle 2 %.
+    "financial_cost_of_equity": {
+        "default": 10,
+        "min": 1,
+        "max": 50,
+        "label": "Coût du capital (%)",
+        "group": "financieres",
+    },
+    "financial_growth": {
+        "default": 2,
+        "min": -5,
+        "max": 20,
+        "label": "Croissance perpétuelle (%)",
+        "group": "financieres",
+    },
 }
 # Ordre d'affichage des groupes dans la modale Paramètres. `portefeuille` est
 # volontairement absent : son réglage vit dans la section Résumé du portefeuille.
-SETTING_GROUPS = ["technique", "conviction"]
+SETTING_GROUPS = ["technique", "conviction", "financieres"]
 
 # --- Seuils de labels (calibrés, PRD §5) -------------------------------------
 # Chaque liste : (borne_sup_exclue, label). Le dernier capte le reste (None).
@@ -686,6 +704,11 @@ METRIC_UNITS: dict[str, str] = {
     "Taux de distribution": "pct",
     "BFR / CA": "pct",
     "Capitaux propres / Total bilan": "pct",
+    # Financières (#49)
+    "ROTE": "pct",
+    "Coefficient d'exploitation": "pct",
+    "Ratio CET1": "pct",
+    "Ratio Solvabilité II": "pct",
     # Multiples (sans dimension, exprimés en « × »)
     "PER": "mult",
     "P/FCF": "mult",
@@ -748,12 +771,35 @@ FUNDAMENTAL_METRICS: tuple[tuple[str, str], ...] = (
 )
 
 # Schéma FINANCIER (banques/assurances) : postes propres, sans CA/marge op.
+# Métriques métier (#49 4.4) : sources d'abord (yfinance + saisie/import #50),
+# puis dérivés (formules uniques partagées avec `fundamentals._derive`).
+# Le coût du risque, l'encours de crédits, la CSM, le CET1 et le ratio de
+# Solvabilité II ne sont JAMAIS déduits de yfinance : saisie manuelle ou import.
 FINANCIAL_METRICS: tuple[tuple[str, str], ...] = (
+    # -- Compte de résultat ---------------------------------------------------
+    ("Revenus", "source"),
+    ("Charges d'exploitation", "source"),
+    ("Bénéfice net", "source"),
+    ("BNPA dilué", "source"),
+    # -- Bilan ----------------------------------------------------------------
     ("Total de l'actif", "source"),
     ("Actif net", "source"),
-    ("Bénéfice net", "source"),
+    ("Écarts d'acquisition et incorporels", "source"),
+    ("Actions en circulation", "source"),
+    # -- Métriques métier (saisie / import / #50) -----------------------------
+    ("Coût du risque", "source"),
+    ("Encours de crédits clients", "source"),
+    ("CSM", "source"),
+    ("Ratio CET1", "source"),
+    ("Ratio Solvabilité II", "source"),
+    # -- Ratios dérivés -------------------------------------------------------
+    ("Actif net tangible", "derived"),
+    ("Actif net tangible par action", "derived"),
     ("ROA", "derived"),
     ("ROE", "derived"),
+    ("ROTE", "derived"),
+    ("Coefficient d'exploitation", "derived"),
+    ("Coût du risque (pb)", "derived"),
 )
 
 # UNION des deux schémas (ordre stable, sans doublon). Sert la reconnaissance à
@@ -816,6 +862,9 @@ SUMMARY_COLORS: dict[str, tuple[str, float | None]] = {
     "shares_change_3y": ("le", 0.0),  # <= 0 = rachats (bleu) ; > 0 = dilution
     "altman_z": ("ge", ALTMAN_DISTRESS_MAX),  # au-dessus de la détresse
     "piotroski": ("ge", 7.0),  # miroir PIOTROSKI_ZONES
+    # Financières (#49 4.6) : seuils d'analyste documentés
+    "cet1": ("ge", 12.0),  # CET1 ≥ 12 % = coussin confortable (exigence Bâle + marge)
+    "solvency2": ("ge", 150.0),  # Solvabilité II ≥ 150 % = ratio solide (minimum 100 %)
     # Rentabilité
     "roe_1y": ("ge", 10.0),  # miroir RATIO_THRESHOLDS (dernier exercice)
     "roce_1y": ("ge", 15.0),
@@ -823,6 +872,12 @@ SUMMARY_COLORS: dict[str, tuple[str, float | None]] = {
     "roe_5y": ("ge", 10.0),  # miroir RATIO_THRESHOLDS
     "roce_5y": ("ge", 15.0),  # miroir RATIO_THRESHOLDS
     "roic_5y": ("ge", 10.0),  # coût du capital approximatif
+    "rote_1y": ("ge", 10.0),  # ROTE ≥ 10 % = rentabilité du tangible au-dessus du coût du capital
+    "rote_5y": ("ge", 10.0),  # même seuil, moyenne 5 ans pour lisser le cycle
+    # Métier financier (#49 4.6)
+    "coefficient_operationnel": ("le", 60.0),  # coût/revenu ≤ 60 % = banque efficace
+    "cost_of_risk_bp": ("le", 40.0),  # coût du risque ≤ 40 pb = coût du crédit maîtrisé
+    "csm_growth_1y": ("ge", 0.0),  # CSM en croissance = positif (bleu), repli = rouge
     # Marges
     "gross_margin": ("ge", 30.0),
     "op_margin": ("ge", 5.0),  # miroir RATIO_THRESHOLDS
@@ -1192,6 +1247,17 @@ VALUATION_METRICS: list[ValuationMetricSpec] = [
         "multiple_step": 0.2,
     },
     {
+        # Financières (#49 4.7) : la ligne est DÉJÀ par action (dérivée).
+        "key": "tbv",
+        "label": "Actif net tangible/Action",
+        "metric": "Actif net tangible par action",
+        "multiple": "P/TBV",
+        "per_share": True,
+        "enterprise": False,
+        "unit": "money",
+        "multiple_step": 0.1,
+    },
+    {
         "key": "ebitda",
         "label": "EBITDA",
         "metric": "EBITDA",
@@ -1202,6 +1268,10 @@ VALUATION_METRICS: list[ValuationMetricSpec] = [
         "multiple_step": 1.0,
     },
 ]
+
+# Bases proposées à la calculatrice d'une FINANCIÈRE (#49 4.7) : PER (BNPA) et
+# P/TBV (actif net tangible par action), sans FCF ni multiples industriels.
+VALUATION_METRICS_FINANCIAL: tuple[str, ...] = ("eps", "tbv")
 
 # Grille de la matrice : nombre de lignes (croissance) et de colonnes (multiple),
 # centrées sur les valeurs courantes, avec leur pas. Le front génère la grille à
@@ -1238,6 +1308,12 @@ VALUATION_GROUPS = [
                 "series": "book_ps",
                 "unit": "money",
             },
+            {
+                "type": "vline",
+                "title": "Actif net tangible par action",
+                "series": "tbv_ps",
+                "unit": "money",
+            },
         ],
     },
     {
@@ -1247,6 +1323,7 @@ VALUATION_GROUPS = [
             {"type": "vline", "title": "P/FCF", "series": "p_fcf", "unit": "mult"},
             {"type": "vline", "title": "P/CA", "series": "p_s", "unit": "mult"},
             {"type": "vline", "title": "P/B", "series": "p_b", "unit": "mult"},
+            {"type": "vline", "title": "P/TBV", "series": "p_tbv", "unit": "mult"},
             {"type": "vline", "title": "EV/EBITDA", "series": "ev_ebitda", "unit": "mult"},
         ],
     },
@@ -1289,6 +1366,23 @@ EXCHANGE_PRIORITY = ["PAR", "NMS", "NYQ", "NGM", "LSE", "GER", "AMS", "MIL", "MC
 
 # --- Détection type d'entreprise (schéma de comptes) -------------------------
 FINANCIAL_SECTORS = {"Financial Services", "Banques", "Banks", "Insurance", "Assurance"}
+
+# Profil d'une financière (#49 4.5) : industrie yfinance -> banque / assureur,
+# tout le reste « other ». Table unique consommée par engine/financial.py.
+FINANCIAL_PROFILES: dict[str, str] = {
+    "Banks": "bank",
+    "Banks - Diversified": "bank",
+    "Banks - Regional": "bank",
+    "Banks - Community": "bank",
+    "Insurance": "insurer",
+    "Insurance - Diversified": "insurer",
+    "Insurance - Life": "insurer",
+    "Insurance - Property & Casualty": "insurer",
+    "Insurance - Reinsurance": "insurer",
+    "Insurance - Specialty": "insurer",
+    "Insurance Brokers": "insurer",
+}
+FINANCIAL_PROFILE_DEFAULT = "other"
 
 # --- Risque & dynamique (#33) ------------------------------------------------
 # Volatilité sur 60 séances (~3 mois) : réagit au régime courant sans mesurer

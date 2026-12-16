@@ -51,6 +51,29 @@ La surface HTTP : son style, ses ressources et ses contrats.
   (`calendar.past_days` / `calendar.future_days`). Le graphe « Prix et valorisation » (#34) y lit
   `valuation_chart` (`years`, `fan_growth_span`, `fan_multiple_span`, `y_cap`,
   `gap_ratio_limit`).
+- **Résumé financier (#49)** : pour une valeur `kind="financial"`, `summary` omet
+  les cartes/lignes sans objet (Marges, ROCE/ROIC, Dette nette/EBITDA, couverture des
+  intérêts, P/FCF, P/OCF, P/S, croissance du CA). La carte Valorisation porte P/E, P/B,
+  P/TBV (cours ÷ actif net tangible par action), forward P/E ; Rentabilité ROE/ROTE
+  1A/5A ; la carte **Métier** porte, selon `identity.financial_profile` (`bank`,
+  `insurer`, `other`), le coefficient d'exploitation et le coût du risque (pb) ou la
+  croissance de la CSM 1A ; Santé porte Ratio CET1 (banque) ou Ratio Solvabilité II
+  (assureur), Goodwill/Assets, Actions 3A (Altman/Piotroski restent à `null` avec la
+  note « Non applicable aux financières ») ; Croissance porte Revenus et BPA. Le schéma
+  `fundamental_metrics` accepte à l'import/export CSV les postes financiers
+  (`Revenus`, `Charges d'exploitation`, `BNPA dilué`, `Écarts d'acquisition et
+  incorporels`, `Actions en circulation`, `Coût du risque`, `Encours de crédits
+  clients`, `CSM`, `Ratio CET1`, `Ratio Solvabilité II` et leurs dérivés) ; les postes
+  métier absents de yfinance ne sont jamais inventés. Les colonnes du tableau des
+  comptes sont toujours triées du plus récent au plus ancien.
+- **Calculatrice financière et réglages (#49)** : `fundamentals.valuation_calc` d'une
+  financière n'expose que les méthodes `eps` (PER) et `tbv` (Actif net tangible par
+  action, multiple P/TBV), plus `justified_ptbv` = (ROTE moyen 5A − g) / (Ke − g), `null`
+  si Ke ≤ g ou ROTE absent. Les réglages `financial_cost_of_equity` (défaut 10 %) et
+  `financial_growth` (défaut 2 %) vivent dans `SETTING_DEFS`, groupe `financieres`, et
+  `/api/settings` ; `/api/meta` expose aussi `summary_colors` (seuils du Résumé, dont
+  `cet1`, `solvency2`, `coefficient_operationnel`, `cost_of_risk_bp`, `rote_1y/5y`,
+  `csm_growth_1y`).
 - `/api/health` renvoie 503 si SQLite ou le cache est hors service.
 - Les erreurs remontent en `HTTPException` avec un message lisible ; les erreurs métier
   typées (`IndexNotFound`, `ThesisNotFound`) sont traduites en 404.

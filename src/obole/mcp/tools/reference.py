@@ -90,6 +90,9 @@ def get_method_reference() -> dict:
       est sous le seuil, `"ge"` = bon si elle est au-dessus ;
     - `ratio_thresholds` : `{nom du ratio: [seuil, sens]}` — sens `"ge"` = bon
       si ≥ seuil, `"le"` = bon si ≤ seuil ;
+    - `summary_colors` : seuils et polarités de la synthèse « Résumé », dont les
+      seuils métier des financières (#49) : coefficient d'exploitation, coût du
+      risque (pb), CET1, Solvabilité II, ROTE, croissance de la CSM ;
     - `markowitz.table_windows` : fenêtres en années, où `0` désigne
       l'historique complet (`MAX`).
 
@@ -112,6 +115,7 @@ def get_method_reference() -> dict:
         },
         "label_polarity": meta["label_polarity"],
         "ratio_thresholds": meta["ratio_thresholds"],
+        "summary_colors": meta["summary_colors"],
         "reg_years_default": meta["reg_years_default"],
         "reg_years_financial": meta["reg_years_financial"],
         "potential_horizons": meta["potential_horizons"],

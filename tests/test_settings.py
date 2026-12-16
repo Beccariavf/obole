@@ -39,6 +39,9 @@ class TestGetSettings:
             # Seuils de conviction (#27) : milieux des ancres 1600/1500/1400.
             "conviction_tier1_min": 57,
             "conviction_tier2_min": 43,
+            # P/TBV justifié (#49 4.7) : coût du capital 10 %, croissance 2 %.
+            "financial_cost_of_equity": 10,
+            "financial_growth": 2,
         }
 
     def test_returns_defaults_from_config(self):
@@ -123,7 +126,7 @@ class TestConvictionSettings:
         assert data["values"]["conviction_tier1_min"] == 57
         assert data["values"]["conviction_tier2_min"] == 43
         # Le groupe est exposé ET ordonné après la mesure technique.
-        assert data["groups"] == ["technique", "conviction"]
+        assert data["groups"] == ["technique", "conviction", "financieres"]
         assert data["defs"]["conviction_tier1_min"] == {
             "default": 57,
             "min": 0,
@@ -235,3 +238,33 @@ class TestTrendUsesSettings:
         # de façon stable ; on vérifie qu'une MM courte très courte reste évaluable.
         short_ma = summary.index_stats(s, ma_short=5, ma_long=200)
         assert short_ma["trend"].label is not None
+
+
+class TestFinancialSettings:
+    """Réglages du P/TBV justifié (#49 4.7)."""
+
+    def test_defaults_group_and_bounds(self):
+        from obole.api.app import app
+
+        data = TestClient(app).get("/api/settings").json()
+        assert data["values"]["financial_cost_of_equity"] == 10
+        assert data["values"]["financial_growth"] == 2
+        assert data["defs"]["financial_cost_of_equity"]["group"] == "financieres"
+        assert data["defs"]["financial_growth"]["group"] == "financieres"
+        assert "financieres" in data["groups"]
+
+    def test_put_persists_and_validates(self):
+        from obole.api.app import app
+
+        client = TestClient(app)
+        r = client.put(
+            "/api/settings",
+            json={"values": {"financial_cost_of_equity": 11, "financial_growth": 3}},
+        )
+        assert r.status_code == 200
+        assert r.json()["values"]["financial_cost_of_equity"] == 11
+        assert r.json()["values"]["financial_growth"] == 3
+        assert (
+            client.put("/api/settings", json={"values": {"financial_growth": 99}}).status_code
+            == 422
+        )

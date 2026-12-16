@@ -350,7 +350,6 @@ class TestServicePerformance:
                     kind=CompanyKind.INDUSTRIAL,
                     available_years=0,
                     fetched_at=__import__("datetime").date(2024, 1, 1),
-                    market={},
                     health_rows={},
                     model_version=yahoo_mod.MODEL_VERSION,
                 ),

@@ -525,6 +525,30 @@ export const valorisationMixin = {
     return this.valMetricDef()?.current_multiple ?? null;
   },
 
+  // P/TBV justifié par le ROTE moyen 5A (#49 4.7), calculé serveur par
+  // engine/valuation_calc.justified_ptbv et exposé dans le payload.
+  valJustifiedPtbv() {
+    const c = this.valuationCalc();
+    if (!c || c.justified_ptbv == null) return null;
+    const v = Number(c.justified_ptbv);
+    return Number.isFinite(v) ? v : null;
+  },
+
+  // Affiché comme multiple suggéré cliquable, rattaché à la méthode P/TBV.
+  valHasJustifiedPtbv() {
+    return this.valJustifiedPtbv() != null;
+  },
+
+  applyJustifiedPtbv() {
+    const v = this.valJustifiedPtbv();
+    if (v == null) return;
+    // Le multiple suggéré appartient à la méthode P/TBV : on la sélectionne si
+    // l'utilisateur consultait une autre base avant d'appliquer la valeur.
+    if (this.valuationMetrics().some((m) => m.key === "tbv")) this.valMetric = "tbv";
+    this.valMultiple = round2(v);
+    this.valOnParam();
+  },
+
   // Métrique par action la plus récente (Métrique₀ de la formule).
   valLatestMetric() {
     return this.valMetricDef()?.latest ?? null;
@@ -1183,7 +1207,7 @@ export const valorisationMixin = {
   },
 
   _seriesKeyFor(def) {
-    return { eps: "eps_ps", fcf: "fcf_ps", book: "book_ps", sales: "sales_ps", ebitda: "ev_ebitda" }[def.key];
+    return { eps: "eps_ps", fcf: "fcf_ps", book: "book_ps", sales: "sales_ps", ebitda: "ev_ebitda", tbv: "tbv_ps" }[def.key];
   },
 
   // --- Rendu : Matrice (partie 1) -----------------------------------------

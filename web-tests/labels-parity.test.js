@@ -71,7 +71,7 @@ describe("source unique des seuils (/api/meta -> app.js)", () => {
       "label_polarity", "labels", "markowitz", "metric_units", "portfolio_corr_annotate_max",
       "portfolio_corr_min_obs", "portfolio_tag_max", "potential_horizons", "quant_groups",
       "ratio_thresholds", "reg_years_default", "reg_years_financial", "risk",
-      "valuation_chart", "valuation_color_ratios", "valuation_groups", "valuation_horizon_years",
+      "summary_colors", "valuation_chart", "valuation_color_ratios", "valuation_groups", "valuation_horizon_years",
       "valuation_matrix", "valuation_metrics", "valuation_period_default",
       "valuation_periods", "valuation_target_default", "watch",
     ]);

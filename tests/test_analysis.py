@@ -381,3 +381,79 @@ class TestFairPriceReference:
         cache.set_ticker_ref("FAKE", "pas-une-date")
         analysis, _ = self._analyze()
         assert self._fair(analysis).note is None
+
+
+class TestMarketSnapshotAtRequest:
+    """#49 4.1 — le snapshot de marché ne dépend plus de l'ordre de chauffe des caches.
+
+    Un cache `info` vide au moment de `fetch_fundamentals` (cas réel : TTL qui
+    expire entre deux appels, cache purgé) ne doit plus vider P/E ni P/B : les
+    instantanés vivent sur l'identité et sont assemblés à la requête.
+    """
+
+    def test_cache_info_vide_ne_vide_plus_pe_et_pb(self, tmp_path, monkeypatch):
+        from obole import config
+        from obole.data import cache, yahoo
+
+        monkeypatch.setattr(config, "CACHE_DB", tmp_path / "cache.sqlite")
+
+        cols = [pd.Timestamp(f"{y}-12-31") for y in (2025, 2024, 2023)]
+        fin = pd.DataFrame(
+            {
+                cols[0]: [100.0, 10.0, 2.0],
+                cols[1]: [90.0, 9.0, 1.8],
+                cols[2]: [80.0, 8.0, 1.6],
+            },
+            index=["Total Revenue", "Net Income", "Diluted EPS"],
+        )
+        bs = pd.DataFrame(
+            {
+                cols[0]: [50.0, 200.0, 100.0],
+                cols[1]: [48.0, 190.0, 100.0],
+                cols[2]: [45.0, 180.0, 100.0],
+            },
+            index=["Stockholders Equity", "Total Assets", "Ordinary Shares Number"],
+        )
+        info = {
+            "sector": "Financial Services",
+            "industry": "Banks - Diversified",
+            "longName": "Fake Bank",
+            "trailingPE": 7.2,
+            "priceToBook": 0.56,
+            "forwardPE": 6.1,
+            "marketCap": 50e9,
+            "dividendYield": 7.0,
+            "payoutRatio": 0.5,
+            "lastDividendValue": 1.1,
+            "lastDividendDate": 1716966000,
+        }
+
+        class _FakeTicker:
+            def __init__(self, _ticker):
+                self.info = info
+                self.financials = fin
+                self.balance_sheet = bs
+                self.cashflow = pd.DataFrame()
+                self.dividends = pd.Series(dtype=float)
+                self.revenue_estimate = None
+                self.earnings_estimate = None
+                self.calendar = {}
+
+        monkeypatch.setattr(yahoo.yf, "Ticker", _FakeTicker)
+        prices = _make_prices()
+        identity = yahoo.fetch_identity("ACA.PA", float(prices.raw.iloc[-1]))
+        # On purge `info` ET les comptes : l'identité en cache reste valide.
+        with cache._conn() as conn:
+            conn.execute("DELETE FROM cache WHERE kind IN ('info', 'fundamentals')")
+        assert cache.get("ACA.PA", "info", config.TTL_FUNDAMENTALS) is None
+
+        analysis = analyze("ACA.PA", prices)
+
+        rows = {r.key: r for c in analysis.summary if c.id == "valorisation" for r in c.rows}
+        assert rows["per"].value == pytest.approx(7.2)
+        assert rows["p_b"].value == pytest.approx(0.56)
+        assert analysis.fundamentals is not None
+        assert analysis.fundamentals.dividend["yield_pct"] == pytest.approx(7.0)
+        assert analysis.fundamentals.dividend["payout_pct"] == pytest.approx(50.0)
+        assert analysis.fundamentals.dividend["last_payment_value"] == pytest.approx(1.1)
+        assert identity.dividend_yield == pytest.approx(7.0)
