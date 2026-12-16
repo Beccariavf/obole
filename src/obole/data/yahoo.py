@@ -113,7 +113,9 @@ def _fresh_cached(obj, cls, required: tuple[str, ...]):
 #      enrichi (métriques métier) et ordre des années normalisé.
 # v10 (#50) : fusion yfinance → ESEF → manuel (comptes officiels + exercices
 #      antérieurs) et champ `Fundamentals.esef_years`.
-MODEL_VERSION = 10
+# v11 (#50) : priorité inversée yfinance → manuel → ESEF (les comptes officiels
+#      priment sur la saisie manuelle).
+MODEL_VERSION = 11
 
 # Aucun champ n'est exigé : `model_version` suffit à périmer une identité d'une
 # version antérieure du modèle. Exiger des champs d'entreprise (`industry`,
@@ -387,8 +389,9 @@ def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
         sorted(int(year) for year, metrics in esef_data.items() if metrics) or None
     )
 
-    # Fusion commune yfinance → ESEF → manuel (priorité : le manuel gagne
-    # toujours ; l'ESEF surcharge yfinance et ajoute les exercices antérieurs).
+    # Fusion commune yfinance → manuel → ESEF (priorité : les comptes officiels
+    # ESEF gagnent toujours ; la saisie manuelle comble ce que l'ESEF ne porte pas
+    # — CET1, Solvabilité II, exercices antérieurs — et prime sur yfinance).
     manual = get_manual_dict(ticker)
     manual_years: list[int] | None = sorted(manual.keys()) if manual else None
     if table.empty and not esef_data and not manual:
@@ -398,7 +401,7 @@ def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
     if esef_data or manual:
         table, _ = fundamentals.merge_sources(
             table,
-            [("esef", esef_data), ("manual", manual)],
+            [("manual", manual), ("esef", esef_data)],
             kind,
         )
 

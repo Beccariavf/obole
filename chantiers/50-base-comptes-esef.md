@@ -71,7 +71,7 @@ chaque année.
 - 4.6 Correspondance concepts → métriques dans `config.py` (source unique), pour les deux
   schémas (industriel, financier — noms de #49), avec alternatives ordonnées et sommes ou
   différences de concepts ; une métrique introuvable reste absente.
-- 4.7 Fusion dans la fiche : priorité **manuel > ESEF > yfinance**, exercices ESEF ajoutés
+- 4.7 Fusion dans la fiche : priorité **ESEF > manuel > yfinance** (inversée après la première collecte, à la demande de l'utilisateur ; d'abord manuel > ESEF), exercices ESEF ajoutés
   à l'historique ; la fiche signale les exercices issus des comptes officiels.
 - 4.8 Univers : screener français ≥ 500 M€ ∪ watchlist ∪ portefeuille. Une valeur sans
   dépôt ESEF (Euronext Growth) garde yfinance.
@@ -188,3 +188,16 @@ rééchelonné — le CAGR du BPA 5A d'ACA passe de −92 % (faux) à « -- ». 
 lecture : AXA bascule d'IFRS 4 à IFRS 17 en 2023 ; ses Revenus 2020 (96,7 Md€) et 2025
 (91,1 Md€) ne mesurent pas la même chose, la croissance 5A (−1,2 %) se lit avec cette
 rupture comptable.
+
+**Première collecte de l'univers (après fusion).** 187 valeurs, 851 dépôts `ok`,
+26 `not_esef`, 8 `error` (paquets défectueux à la source : ZIP invalides, XHTML vide ou
+mal formé — retentés à chaque exécution). 20 valeurs sans dépôt : émetteurs étrangers
+(déposent hors AMF), Euronext Access/Growth, lignes non-actions, et quatre émetteurs
+français dont le mnémonique DILA est faux (Amundi, Coface, Ayvens, Robertet) — d'où le
+repli de recherche par ISIN (`config.ESEF_ISIN_OVERRIDES`, ISIN de « Sources de la
+société » prioritaire).
+
+**Priorité inversée (décision utilisateur).** La fusion devient **ESEF > manuel >
+yfinance** (`MODEL_VERSION` v11) : le chiffre officiel fait foi même face à une saisie ;
+la saisie reste utile pour ce que l'ESEF ne porte pas (CET1, Solvabilité II, exercices
+plus anciens). La carte « Données complémentaires » le dit.

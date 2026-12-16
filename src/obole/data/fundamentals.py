@@ -576,11 +576,11 @@ def merge_sources(
     layers: list[tuple[str, dict[int, dict[str, float]]]],
     kind: CompanyKind,
 ) -> tuple[pd.DataFrame, set[str]]:
-    """Fusion commune yfinance → ESEF → manuel (couches dans l'ordre de priorité).
+    """Fusion commune de couches de comptes, dans l'ordre de priorité croissante.
 
     `layers` est une liste `(nom, {année: {métrique: valeur}})` appliquée dans
-    l'ordre : la couche suivante l'emporte sur la précédente (le manuel gagne
-    toujours). Années absentes → ajoutées ; métriques absentes → nouvelles
+    l'ordre : la couche suivante l'emporte sur la précédente (`fetch_fundamentals`
+    applique yfinance → manuel → ESEF : les comptes officiels gagnent). Années absentes → ajoutées ; métriques absentes → nouvelles
     lignes ; les dérivés (marges, ROE, ROTE, gearing…) sont recalculés **une
     fois** sur le résultat final via `_recompute_derived` / `_derive` — même
     logique que `merge_manual`, aucune formule dupliquée.

@@ -171,6 +171,17 @@ ESEF_HTTP_RETRIES = 3  # tentatives totales sur erreur transitoire (5xx, timeout
 ESEF_RETRY_BACKOFF_S = 2.0  # attente de base, multipliée par la tentative
 ESEF_DOWNLOAD_CHUNK_BYTES = 1024 * 1024  # lecture/écriture en flux (1 Mo)
 ESEF_FILE_EXTENSIONS = (".zip", ".xbri")
+# Repli de recherche par ISIN quand le mnémonique ne renvoie aucun dépôt : la base
+# DILA porte des mnémoniques erronés ou périmés pour certains émetteurs (Amundi
+# « ALUN », Coface « 99999999 », Ayvens « ALD » ex-ALD Automotive, Robertet « RBT »
+# coté CBE.PA chez Yahoo). yfinance ne fournit pas l'ISIN des valeurs françaises :
+# l'ISIN saisi dans « Sources de la société » prime, cette table sert de défaut.
+ESEF_ISIN_OVERRIDES: dict[str, str] = {
+    "AMUN.PA": "FR0004125920",
+    "COFA.PA": "FR0010667147",
+    "AYV.PA": "FR0013258662",
+    "CBE.PA": "FR0000039091",
+}
 # Exercice détecté : durée d'environ 12 mois (un exercice bissextile fait 366 j).
 ESEF_ANNUAL_DURATION_MIN_DAYS = 355
 ESEF_ANNUAL_DURATION_MAX_DAYS = 375
