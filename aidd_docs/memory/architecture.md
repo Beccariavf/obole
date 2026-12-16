@@ -72,11 +72,13 @@ Les dépendances vont dans **un seul sens** : `web → api → services → engi
   le front, lui, reste sur la série décimée — écart assumé et documenté.
 - Le screener écrit en base depuis plusieurs threads : SQLite en WAL avec `busy_timeout`.
 - `spikes/` contient des scripts de calibration jetables, exclus du lint et du format.
-- **Correspondance ESEF (#50)** : `engine/esef_mapping.py` est pur (aucun import de
-  `data/`) et `data/` fournit les faits ; `data/yahoo.py::fetch_fundamentals` lit les faits
-  officiels et appelle cette correspondance pure avant la fusion yfinance → ESEF → manuel
-  (`data/fundamentals.merge_sources`). Ce choix d'assemblage du plan #50 garde la fiche
-  relisant des comptes déjà fusionnés dans le cache `fundamentals`.
+- **Correspondance ESEF (#50)** : `data/esef_mapping.py` traduit les faits officiels en
+  métriques canoniques. C'est une **normalisation pure** (aucune I/O), au même titre que
+  `data/fundamentals.build_table` pour yfinance : elle vit donc dans `data/`, pas dans
+  `engine/`, sinon `data/yahoo.py::fetch_fundamentals` (qui fusionne yfinance → ESEF →
+  manuel via `data/fundamentals.merge_sources`, puis cache le résultat) importerait
+  `engine/` à contre-sens. Pour la même raison, `financial_profile` (banque/assureur,
+  classement d'une étiquette d'industrie comme `CompanyKind`) vit dans `models.py`.
 - **Analyseur iXBRL ciblé (#50)** : `data/ixbrl.py` lit en flux (stdlib `iterparse` +
   nettoyage des éléments, `zipfile` sur le membre `*/reports/*.xhtml|*.html`, à défaut un
   paquet imbriqué puis tout `.xhtml`/`.html` hors `META-INF/` — dépôts 2020 non normalisés)

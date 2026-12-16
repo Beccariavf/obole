@@ -154,6 +154,16 @@ def _build_indexes(
             continue
         if not math.isfinite(value):
             continue
+        if unit.endswith("/xbrli:shares") and abs(value) > config.ESEF_MAX_PER_SHARE:
+            # Erreur de balisage du déposant (échelle appliquée à un montant par
+            # action) : écarté pour ne jamais fausser BPA et CAGR.
+            logger.warning(
+                "ESEF : %s au %s écarté (%s par action, invraisemblable)",
+                safe_label(concept),
+                end_iso,
+                value,
+            )
+            continue
         if raw_start is None:
             instant.setdefault(end_iso, {}).setdefault(concept, {})[unit] = value
             continue

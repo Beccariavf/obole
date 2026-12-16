@@ -116,7 +116,7 @@ pour un assureur, CET1 / Solvabilité II), et une calculatrice qui propose le PE
   années du tableau normalisées en décroissant, rendement TTM d'ACA documenté comme
   limite yfinance dans `data.md` §Dégradation (deux versements 2026 : 1,13 € + 0,57 €).
 - **J2 livré** : taxonomie financière complète (`FINANCIAL_METRICS`, dérivés partagés
-  `_derive`/recalcul manuel), profil banque/assureur (`engine/financial.py`), Résumé
+  `_derive`/recalcul manuel), profil banque/assureur (`models.financial_profile`), Résumé
   financier (Valorisation P/TBV, Rentabilité ROTE, carte Métier, Santé CET1/Solvabilité II,
   Croissance Revenus/BPA), calculatrice PER + P/TBV avec `justified_ptbv` et réglages
   « Financières ». `identity.financial_profile` est exposé ; `/api/meta` et

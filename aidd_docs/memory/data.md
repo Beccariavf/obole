@@ -35,7 +35,7 @@ flowchart LR
 - **Correspondance** : `config.ESEF_METRIC_MAP` est la source unique des expressions
   ordonnées (`ifrs-full:Nom` exact ou `*:Nom` local quel que soit le préfixe d'extension),
   avec restrictions éventuelles par schéma (`industrial`/`financial`) ou profil
-  (`bank`/`insurer`). `engine/esef_mapping.py::map_facts` est pur : flux = faits de durée
+  (`bank`/`insurer`). `data/esef_mapping.py::map_facts` est pur : flux = faits de durée
   ~12 mois finissant à la clôture, stocks = faits instantanés à la clôture, année = année
   de la date de clôture (un exercice clos fin juin 2025 vaut 2025), première expression
   dont tous les termes existent. Les unités sont contrôlées : monétaire = une seule devise

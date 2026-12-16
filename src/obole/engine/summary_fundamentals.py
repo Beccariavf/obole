@@ -19,8 +19,14 @@ import pandas as pd
 
 from obole import config
 from obole.engine import dividends as dividends_mod
-from obole.engine.financial import financial_profile
-from obole.models import CompanyKind, Fundamentals, Identity, SummaryCard, SummaryRow
+from obole.models import (
+    CompanyKind,
+    Fundamentals,
+    Identity,
+    SummaryCard,
+    SummaryRow,
+    financial_profile,
+)
 
 
 def _good(key: str, value: float | None) -> bool | None:

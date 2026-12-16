@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from obole import config
-from obole.engine.esef_mapping import _parse_expression, map_facts
+from obole.data.esef_mapping import _parse_expression, map_facts
 from obole.models import CompanyKind
 
 
@@ -240,3 +240,26 @@ class TestUnitesEtDevise:
 
     def test_aucun_fait_renvoie_vide(self):
         assert map_facts({}, CompanyKind.INDUSTRIAL, "other", "EUR") == {}
+
+
+def test_implausible_per_share_fact_is_dropped():
+    # BPA Crédit Agricole 2020 balisé avec l'échelle des millions (804 000 €).
+    facts = {
+        (
+            "ifrs-full:DilutedEarningsLossPerShare",
+            "2020-01-01",
+            "2020-12-31",
+            "iso4217:EUR/xbrli:shares",
+        ): 804_000.0,
+        (
+            "ifrs-full:DilutedEarningsLossPerShare",
+            "2021-01-01",
+            "2021-12-31",
+            "iso4217:EUR/xbrli:shares",
+        ): 1.836,
+        ("ifrs-full:Revenue", "2020-01-01", "2020-12-31", "iso4217:EUR"): 1_000.0,
+        ("ifrs-full:Revenue", "2021-01-01", "2021-12-31", "iso4217:EUR"): 1_100.0,
+    }
+    out = map_facts(facts, CompanyKind.INDUSTRIAL, "other", "EUR")
+    assert "BNPA dilué" not in out.get(2020, {})
+    assert out[2021]["BNPA dilué"] == 1.836

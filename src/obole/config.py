@@ -178,6 +178,11 @@ ESEF_ANNUAL_DURATION_MAX_DAYS = 375
 ESEF_STATUSES = ("ok", "not_esef", "not_annual", "error")
 # `decimals="INF"` (XBRL) : précision maximale, représentée par un entier borné.
 ESEF_DECIMALS_INF = 9999
+# Plafond de vraisemblance d'un montant PAR ACTION (BPA, dividende) en devise :
+# au-delà, c'est une erreur de balisage du déposant (échelle des millions
+# appliquée à un montant par action : BPA Crédit Agricole 2020 balisé
+# 804 000 € au lieu de 0,804 €). Le fait est écarté, jamais rééchelonné.
+ESEF_MAX_PER_SHARE = 10_000.0
 # Capi minimale de l'univers ESEF (`obole esef-sync --universe`) : le screener
 # français est interrogé à partir de ce seuil, puis union watchlist + portefeuille.
 ESEF_UNIVERSE_MIN_CAP = 500_000_000
@@ -1616,7 +1621,7 @@ EXCHANGE_PRIORITY = ["PAR", "NMS", "NYQ", "NGM", "LSE", "GER", "AMS", "MIL", "MC
 FINANCIAL_SECTORS = {"Financial Services", "Banques", "Banks", "Insurance", "Assurance"}
 
 # Profil d'une financière (#49 4.5) : industrie yfinance -> banque / assureur,
-# tout le reste « other ». Table unique consommée par engine/financial.py.
+# tout le reste « other ». Table unique consommée par models.financial_profile.
 FINANCIAL_PROFILES: dict[str, str] = {
     "Banks": "bank",
     "Banks - Diversified": "bank",

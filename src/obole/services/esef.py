@@ -1,7 +1,7 @@
 """Comptes officiels ESEF : statut de collecte et lecture mappée (#50).
 
 Cas d'usage partagé par les routes REST et l'outil MCP `get_official_accounts`.
-La logique de correspondance reste pure (`engine/esef_mapping.py`) ; ce module
+La logique de correspondance reste pure (`data/esef_mapping.py`) ; ce module
 ne fait qu'assembler les faits officiels (`data/esef.py`), le contexte de la
 valeur (schéma/profil/devise via l'identité) et le statut de la collecte.
 """
@@ -14,9 +14,8 @@ from typing import Any
 from obole import config
 from obole.data import esef as esef_data
 from obole.data import yahoo
-from obole.engine.esef_mapping import map_facts
-from obole.engine.financial import financial_profile
-from obole.models import CompanyKind
+from obole.data.esef_mapping import map_facts
+from obole.models import CompanyKind, financial_profile
 
 VERSIONS = ("latest", "reported")
 _STATUS_ORDER = config.ESEF_STATUSES

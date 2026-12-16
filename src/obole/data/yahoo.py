@@ -15,10 +15,16 @@ import yfinance as yf
 
 from obole import config, observability
 from obole.data import cache, esef, fundamentals
+from obole.data.esef_mapping import map_facts
 from obole.data.manual import get_manual_dict
-from obole.engine.esef_mapping import map_facts
-from obole.engine.financial import financial_profile
-from obole.models import CompanyKind, CompanyOfficer, Fundamentals, Identity, PriceSeries
+from obole.models import (
+    CompanyKind,
+    CompanyOfficer,
+    Fundamentals,
+    Identity,
+    PriceSeries,
+    financial_profile,
+)
 
 logger = observability.get_logger(__name__)
 
@@ -322,9 +328,9 @@ def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
     """Comptes normalisés + dividende + données brutes de valorisation.
 
     Extraction, normalisation et fusion des couches (yfinance → ESEF → manuel) :
-    la correspondance ESEF appelle la fonction pure `engine/esef_mapping.map_facts`
-    sur les faits officiels de `data/esef.py` — exception d'assemblage assumée par
-    le plan #50 pour que la fiche relise des comptes déjà fusionnés et cachés. La
+    la correspondance ESEF (`data/esef_mapping.map_facts`, normalisation pure comme
+    `data/fundamentals.build_table`) traduit les faits officiels de `data/esef.py`,
+    pour que la fiche relise des comptes déjà fusionnés et cachés. La
     reconstruction des multiples (qui croise prix×comptes) reste faite par
     `services/analysis`, qui détient la série de prix. Ici on prépare seulement les
     postes bruts nécessaires (`valuation_rows`), portés par le modèle.

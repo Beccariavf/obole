@@ -11,8 +11,8 @@ import pandas as pd
 import pytest
 
 from obole import config
+from obole import models as fin
 from obole.data import fundamentals as f
-from obole.engine import financial as fin
 from obole.engine import valuation as v
 from obole.models import CompanyKind
 

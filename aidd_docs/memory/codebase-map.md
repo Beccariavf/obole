@@ -17,9 +17,10 @@ flowchart TD
   thèse, résultats d'entreprise, portefeuille, watchlist, calendrier, changements,
   imports, sérialisation, comptes officiels ESEF `esef.py` + collecte `esef_sync.py`).
 - `src/obole/engine/` : calcul pur (régression, labels, qualité, valorisation, dividende,
-  portefeuille, screener, risque, correspondance ESEF `esef_mapping.py`) — aucune I/O.
+  portefeuille, screener, risque) — aucune I/O.
 - `src/obole/data/` : I/O uniquement (`yahoo.py`, `cache.py`, `backup.py`, `health.py`,
-  `ixbrl.py` analyseur iXBRL en flux, `esef.py` API info-financière + lectures des comptes
+  `ixbrl.py` analyseur iXBRL en flux, `esef_mapping.py` correspondance
+  concepts → métriques (normalisation pure), `esef.py` API info-financière + lectures des comptes
   officiels, tables utilisateur : indices, thèses, portefeuille, points de contrôle,
   imports, watchlist, références de fenêtre, sources de société et fiches de résultats ;
   données dérivées : journal `indicator_snapshots` et tables `esef_filings`/`esef_facts`).

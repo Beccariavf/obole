@@ -128,7 +128,7 @@ et commande `obole esef-sync --ticker … | --all-known`.
   (un niveau, `__MACOSX` exclu), puis tout `.xhtml`/`.html` hors `META-INF/`. (5) Entités
   HTML nommées (`&nbsp;`…) traduites en références numériques à la lecture.
 **J2 livré** : correspondance source unique `config.ESEF_METRIC_MAP` + fonction pure
-`engine/esef_mapping.py::map_facts` (expressions signées ordonnées, préfixe d'extension
+`data/esef_mapping.py::map_facts` (expressions signées ordonnées, préfixe d'extension
 variable, schéma/profil, exercice décalé, unités et refus journalisé sur devise
 différente) ; fusion commune `data/fundamentals.py::merge_sources` appliquée par
 `data/yahoo.py::fetch_fundamentals` en priorité **yfinance → ESEF → manuel** (le manuel
@@ -178,3 +178,13 @@ commande absolue `<racine>/.venv/bin/python -m obole esef-sync --universe`, sort
   | MC.PA | Résultat opérationnel 2023-2025 ; 2019 : toutes sauf Actions en circulation ; 2020-2022 : aucune |
   | TTE.PA | Résultat opérationnel et Actions en circulation 2020-2025 |
   | ALNTG.PA | Aucun dépôt exploitable (`not_esef`), aucune métrique |
+
+**Contrôle de l'orchestrateur (J2).** (1) Sens des couches : la correspondance
+(`data/esef_mapping.py`) et `models.financial_profile` sortent d'`engine/`, que
+`data/yahoo.py` aurait importé à contre-sens. (2) BPA Crédit Agricole 2019-2020 balisé
+par le déposant avec l'échelle des millions (804 000 € au lieu de 0,804 €) : tout montant
+par action au-delà de `config.ESEF_MAX_PER_SHARE` est écarté (journalisé), jamais
+rééchelonné — le CAGR du BPA 5A d'ACA passe de −92 % (faux) à « -- ». (3) Limite de
+lecture : AXA bascule d'IFRS 4 à IFRS 17 en 2023 ; ses Revenus 2020 (96,7 Md€) et 2025
+(91,1 Md€) ne mesurent pas la même chose, la croissance 5A (−1,2 %) se lit avec cette
+rupture comptable.
