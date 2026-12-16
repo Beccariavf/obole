@@ -1354,8 +1354,8 @@ test("performance : marqueurs de transactions sur le graphe héro, hors régress
   const before = await traceCount();
 
   // Cocher « Transactions » ajoute des traces de marqueurs (achat + vente).
-  // La case est masquée dans sa pastille-interrupteur : clic sur le libellé.
-  const pill = page.locator(".toggle-pill", { hasText: "Transactions" });
+  // La case est visuellement masquée dans son interrupteur : clic sur le libellé.
+  const pill = page.locator(".toggle-switch", { hasText: "Transactions" });
   const box = pill.locator("input");
   await expect(box).toBeEnabled({ timeout: 15_000 });
   await pill.click();

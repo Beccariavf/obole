@@ -208,6 +208,24 @@ export const chartsMixin = {
     return `${f(d[s])} – ${f(d[e])}`;
   },
 
+  // Bornes de la plage visible pour les pastilles qui encadrent le curseur
+  // (même format français court que `rangeLabel`, ex. « 28 avr. 2003 »).
+  rangeStartLabel() {
+    if (!this.data) return "";
+    const d = this.data.chart.dates;
+    return new Date(d[this.visibleRange()[0]]).toLocaleDateString("fr-FR", {
+      day: "2-digit", month: "short", year: "numeric",
+    });
+  },
+
+  rangeEndLabel() {
+    if (!this.data) return "";
+    const d = this.data.chart.dates;
+    return new Date(d[this.visibleRange()[1]]).toLocaleDateString("fr-FR", {
+      day: "2-digit", month: "short", year: "numeric",
+    });
+  },
+
   // Empêche les poignées de se croiser. En « fenêtre fixe », verrouille la
   // distance temporelle (winYears) : bouger une poignée déplace l'autre en miroir.
 

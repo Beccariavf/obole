@@ -80,9 +80,52 @@ export const SPACE_OPENERS = {
   settings: { flag: "settingsOpen", open: "openSettings", close: "closeSettings" },
 };
 
+// Rail repliable : préférence locale au navigateur (comme le plan de thèse et
+// la colonne de lecture). "1" = replié, tout le reste = affiché.
+export const RAIL_COLLAPSED_KEY = "obole.rail.collapsed";
+
 export const navMixin = {
   spaces: SPACES,
   spacesFoot: RAIL_FOOT_SPACES,
+
+  // Lit la préférence de rail replié et l'applique avant tout await de `init()` :
+  // le module `app.js` pose déjà la classe sur `<html>` dès son chargement pour
+  // éviter le flash au rechargement.
+  loadRailPreference() {
+    let collapsed = false;
+    try {
+      collapsed = typeof window !== "undefined"
+        && !!window.localStorage
+        && window.localStorage.getItem(RAIL_COLLAPSED_KEY) === "1";
+    } catch { /* stockage indisponible : rail affiché */ }
+    this.railCollapsed = collapsed;
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle("rail-collapsed", collapsed);
+    }
+    return collapsed;
+  },
+
+  // Bascule le rail (vue ≥ 900 px) : l'état persiste, le contenu récupère la
+  // largeur et les tracés Plotly visibles se recalient sur la nouvelle largeur.
+  setRailCollapsed(collapsed) {
+    const next = !!collapsed;
+    if (this.railCollapsed === next) return;
+    this.railCollapsed = next;
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem(RAIL_COLLAPSED_KEY, next ? "1" : "0");
+      }
+    } catch { /* préférence non persistée : la bascule reste effective */ }
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle("rail-collapsed", next);
+    }
+    const run = () => {
+      if (typeof this.resizeViewPlots === "function") this.resizeViewPlots();
+      else if (typeof this.scheduleRedraw === "function") this.scheduleRedraw();
+    };
+    if (typeof this.$nextTick === "function") this.$nextTick(run);
+    else run();
+  },
 
   // Espace dont la modale est ouverte ; `null` quand aucune ne l'est. Sert à
   // marquer l'entrée active du rail ET à retomber sur « Analyse ».

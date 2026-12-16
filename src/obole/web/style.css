@@ -182,7 +182,7 @@ body {
   display: flex; flex-direction: column; gap: 4px;
   margin-top: auto; padding-top: 24px; border-top: none;
 }
-.app-rail-btn {
+.app-rail-btn, .rail-collapse-btn {
   position: relative;
   display: flex; align-items: center; gap: 10px;
   height: 40px; padding: 0 10px; width: 100%;
@@ -191,12 +191,26 @@ body {
   font-size: 14px; font-weight: 500; font-family: inherit; text-align: left;
   transition: background .15s, color .15s;
 }
-.app-rail-btn:hover { background: var(--bg); color: var(--text); }
+.app-rail-btn:hover, .rail-collapse-btn:hover { background: var(--bg); color: var(--text); }
 .app-rail-btn.active { background: var(--card); color: var(--text); box-shadow: var(--coq-rail-shadow); }
-.app-rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app-rail-btn:focus-visible, .rail-collapse-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app-rail-ico { display: flex; flex: 0 0 18px; width: 18px; height: 18px; }
 .app-rail-ico svg { width: 100%; height: 100%; }
-.app-rail-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-rail-label, .rail-collapse-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Rail replié : bouton fixe de réouverture, à gauche de l'en-tête. La gouttière
+   correspondante est réservée dans `.app-view` pour ne jamais recouvrir le
+   champ de recherche ; le bouton reste sous le bord haut collant. */
+.rail-reopen {
+  display: none; position: fixed; top: var(--head-top); left: 8px; z-index: 16;
+  width: 32px; height: 32px; padding: 0; align-items: center; justify-content: center;
+  background: var(--card); color: var(--text-soft);
+  border: 1px solid var(--border); border-radius: var(--r-ctl);
+  box-shadow: var(--shadow); cursor: pointer;
+}
+.rail-reopen:hover { color: var(--accent); border-color: var(--accent); }
+.rail-reopen:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rail-reopen svg { width: 18px; height: 18px; display: block; }
 
 /* Sous 1280 px : icônes seules. Le libellé, retiré du flux visuel, reste
    l'infobulle (`title`) et l'intitulé accessible (`aria-label` porte le nom). */
@@ -205,8 +219,8 @@ body {
   .app-rail { padding: 20px 6px 24px; align-items: center; }
   .app-brand { padding: 0 0 20px; font-size: 15px; }
   .app-brand-dot { display: none; }
-  .app-rail-btn { justify-content: center; padding: 0; }
-  .app-rail-label {
+  .app-rail-btn, .rail-collapse-btn { justify-content: center; padding: 0; }
+  .app-rail-label, .rail-collapse-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
   }
@@ -228,6 +242,18 @@ body {
     border-top: none; padding-left: 8px; border-left: 1px solid var(--border);
   }
   .app-rail-btn { width: auto; padding: 0 10px; }
+  /* Sous 900 px, le rail est un bandeau : le repli n'a pas de sens. */
+  .rail-collapse-btn { display: none; }
+}
+
+/* Rail replié (≥ 900 px) : une seule colonne de contenu, une gouttière à
+   gauche pour le bouton de réouverture. Sous 900 px ces règles ne s'appliquent
+   pas : le bandeau reste affiché. */
+@media (min-width: 900px) {
+  html.rail-collapsed .app-shell { grid-template-columns: minmax(0, 1fr); }
+  html.rail-collapsed .app-rail { display: none; }
+  html.rail-collapsed .app-view { padding-left: 64px; }
+  html.rail-collapsed .rail-reopen { display: inline-flex; }
 }
 
 /* --- Onglets de section (dans la fiche) ------------------------------------
@@ -1074,29 +1100,73 @@ input:focus-visible, a:focus-visible {
 
 .hero { padding: var(--sp-5); margin-top: var(--sp-4); min-width: 0; }
 .hero-head {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
   flex-wrap: wrap; margin-bottom: var(--sp-3);
 }
-.hero-title {
-  margin: 0; font-family: var(--font-title); font-size: 22px; font-weight: 400;
-  letter-spacing: 0; color: var(--text);
+/* Interrupteurs d'affichage : libellé + piste 30 × 18, bouton blanc. */
+.hero-toggles {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0;
 }
+.toggle-switch {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 4px 0; border: 0; background: transparent;
+  font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.2;
+  color: var(--text); cursor: pointer; white-space: nowrap;
+  border-radius: 8px;
+}
+.toggle-switch:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggle-switch.disabled { opacity: .45; cursor: not-allowed; }
+.switch-track {
+  position: relative; flex: 0 0 30px; width: 30px; height: 18px;
+  border-radius: var(--r-pill); background: var(--border-strong);
+  transition: background .18s;
+}
+.switch-knob {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--card);
+  box-shadow: var(--shadow-thumb);
+  transition: left .18s;
+}
+.toggle-switch input:checked ~ .switch-track { background: var(--mauve-ink); }
+.toggle-switch input:checked ~ .switch-track .switch-knob { left: 14px; }
+.toggle-switch--accent input:checked ~ .switch-track { background: var(--accent); }
+
 .hero-head-tools {
-  display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; min-width: 0;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0;
+  margin-left: auto;
 }
 .hero-head .period-label { margin: 0; font-size: 12px; color: var(--text-soft); flex-wrap: wrap; }
 .hero-head .watch-ref { margin-left: 0; }
+.hero-icon-actions { display: inline-flex; align-items: center; gap: 4px; }
+.hero-icon-btn {
+  position: relative; width: 32px; height: 32px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: var(--r-ctl);
+  background: var(--card); color: var(--text-soft); cursor: pointer;
+}
+.hero-icon-btn:hover { color: var(--accent); border-color: var(--accent); }
+.hero-icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hero-icon-btn svg { display: block; width: 16px; height: 16px; }
+.hero-icon-badge {
+  position: absolute; top: -4px; right: -4px;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent);
+  font-size: 12px; font-weight: 600; line-height: 1;
+  box-shadow: 0 0 0 2px var(--card);
+}
 .hero-layout-switch {
-  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
-  background: var(--bg-sunk); border-radius: var(--r-pill);
+  display: inline-flex; align-items: center; gap: 4px;
 }
 .hero-layout-switch button {
-  width: 36px; height: 30px; padding: 0; border: 0; border-radius: var(--r-pill);
-  background: transparent; color: var(--text-soft); cursor: pointer;
+  width: 32px; height: 32px; padding: 0;
+  border: 1px solid var(--border); border-radius: var(--r-ctl);
+  background: var(--card); color: var(--text-soft); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
 }
+.hero-layout-switch button:hover { color: var(--accent); border-color: var(--accent); }
 .hero-layout-switch button[aria-pressed="true"] {
-  background: var(--card); color: var(--accent); box-shadow: var(--e-seg-shadow);
+  color: var(--accent); border-color: var(--accent); background: var(--good-bg);
 }
 .hero-layout-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -1219,9 +1289,7 @@ input:focus-visible, a:focus-visible {
   .hero-body .hero-read, .hero-body.is-below .hero-read {
     grid-template-columns: minmax(0, 1fr);
   }
-  .hero-actions { margin-left: 0; }
-  .hero-controls { align-items: flex-start; }
-  .toggle-group { width: 100%; }
+  .hero-period-row { align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-read-card, .hero-read-list {
@@ -1256,39 +1324,37 @@ input:focus-visible, a:focus-visible {
 .measure-overlay .mea-bg { fill: var(--card); stroke: var(--border); stroke-width: 1; }
 .measure-overlay .mea-text { fill: var(--text); font-size: 12px; font-weight: 500; }
 .measure-overlay .mea-text.mea-strong { font-weight: 700; }
-.hero-controls {
-  display: flex; align-items: flex-end; gap: var(--sp-5); flex-wrap: wrap;
-  padding: var(--sp-2) 4px 0;
+
+/* Ligne unique sous le tracé : pastilles de dates · curseur · filet · deux
+   interrupteurs de régression (le sélecteur de taille apparaît avec « fenêtre
+   fixe »). `flex-wrap` laisse la ligne se replier sur écran étroit. */
+.hero-period-row {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0;
 }
-.toggle-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.toggle-group-label {
-  font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
-  color: var(--text-soft);
+.hero-date-chip {
+  display: inline-flex; align-items: center; flex: 0 0 auto;
+  height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+  background: var(--bg-sunk); color: var(--text);
+  font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.toggles { display: flex; gap: 8px; padding: 0; flex-wrap: wrap; align-items: center; }
-.toggles label.toggle-pill {
-  font-size: 13px; color: var(--text-soft); height: 34px; padding: 0 12px;
-  border: 1px solid var(--border-strong); border-radius: var(--r-pill);
-  background: var(--card); display: inline-flex; gap: 8px; align-items: center;
-  cursor: pointer; white-space: nowrap;
-  transition: background .15s, color .15s, border-color .15s;
+.hero-period-row .period {
+  flex: 1 1 60px; min-width: 60px; padding: 5px 4px; height: 32px;
+  display: flex; align-items: center;
 }
-.toggles label.toggle-pill:hover { border-color: var(--accent); color: var(--text); }
-.toggles label.toggle-pill:has(input:checked) {
-  background: var(--good-bg); border-color: var(--good-bg); color: var(--good-ink);
+.hero-period-row .dual-slider { width: 100%; }
+.hero-period-sep {
+  flex: 0 0 1px; width: 1px; height: 24px; background: var(--border-strong);
 }
-.toggles label.toggle-pill:has(input:focus-visible) {
-  outline: 2px solid var(--accent); outline-offset: 2px;
+.hero-reg-toggles {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0;
 }
-.toggles label.toggle-pill.disabled { opacity: .45; cursor: not-allowed; }
-.toggles select {
+.hero-reg-toggles select {
   height: 28px; padding: 0 8px;
   font-size: 12px; font-family: inherit; color: var(--text);
   background: var(--field); border: 1px solid var(--border-strong);
   border-radius: var(--r-ctl); cursor: pointer;
 }
-.hero-actions { display: flex; gap: 8px; align-items: center; margin-left: auto; flex-wrap: wrap; }
-.hero-actions .export-btn { margin-left: 0; }
 
 /* --- Slider de période à deux poignées --- */
 .period { padding: var(--sp-3) 4px var(--sp-2); }

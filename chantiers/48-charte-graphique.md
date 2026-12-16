@@ -216,3 +216,9 @@ lui, fonctionne).
 - **Suite : colonne de lecture** — le Résumé remplace bande verdict, règle des zones et
   section « Indicateurs » par la colonne de lecture à droite du graphe (plan
   `plan-5-resume-colonne.md`).
+- **Suite : réglages intégrés au graphe et rail repliable** — titre de carte supprimé,
+  cinq interrupteurs d'affichage sur une ligne en tête (style interrupteur), ligne unique
+  sous le tracé (pastilles de dates encadrant le curseur, filet, Synchro et Fenêtre fixe à
+  droite), boutons-icônes Export CSV / Événements / bascule de colonne, et rail gauche
+  repliable mémorisé en `obole.rail.collapsed` (exception documentée dans `design.md`
+  §Navigation).

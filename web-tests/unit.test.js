@@ -70,6 +70,18 @@ describe("colonne de lecture du Résumé (suite #48)", () => {
     comp.withDividends = false;
     expect(comp.heroPerfInfo()).toContain("hors dividendes");
   });
+
+  it("rangeStartLabel / rangeEndLabel encadrent le curseur en dates françaises courtes", () => {
+    const comp = { ...chartsMixin };
+    comp.data = { chart: { dates: ["2003-04-28", "2006-12-21", "2026-12-16"] } };
+    comp.rangeStart = 0;
+    comp.rangeEnd = 2;
+    expect(comp.visibleRange()).toEqual([0, 2]);
+    expect(comp.rangeStartLabel()).toBe("28 avr. 2003");
+    expect(comp.rangeEndLabel()).toBe("16 déc. 2026");
+    comp.rangeStart = 1;
+    expect(comp.rangeStartLabel()).toBe("21 déc. 2006");
+  });
 });
 
 describe("classify — seuils de labels", () => {

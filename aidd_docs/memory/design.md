@@ -92,7 +92,19 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   clic referme) ; le « i » de la distance porte `verdictPhrase()`. Les cartes montent une par
   une (0,5 s, décalage 120 ms) au premier défilement ≥ 16 px ou au plus tard 1,2 s après le
   rendu du graphe, une fois par fiche chargée ; `prefers-reduced-motion` les affiche
-  immédiatement. Le curseur de période et les réglages restent sous le graphe, pleine largeur.
+  immédiatement. En tête de carte, plus de titre « Cours et droite d'Obole » : cinq
+  interrupteurs d'affichage (Dividendes réinvestis, Moyennes mobiles, Échelle log,
+  Événements, Transactions) partagent une seule ligne au-dessus du tracé, puis la plage
+  de dates, la puce de fenêtre de confiance et trois boutons-icônes 32 px (Export CSV,
+  Événements avec compteur, bascule de la colonne de lecture). Sous le tracé, une ligne
+  unique encadre le curseur de période de deux pastilles de dates françaises courtes
+  (début et fin visibles), sépare d'un filet vertical puis place à droite les deux
+  interrupteurs « Synchroniser la droite avec la période » et « Fenêtre fixe » (avec son
+  sélecteur de taille quand elle est active) ; le bloc `.hero-controls` et ses groupes
+  Régression / Affichage ont disparu, chaque liaison native (`x-model`, `:disabled`,
+  `@change`, `:title`) étant conservée. Les interrupteurs reprennent le style de la
+  maquette (libellé + piste 30 × 18 px, bouton blanc) : affichage allumé en `--mauve-ink`,
+  régression allumée en `--accent`, éteint en `--border-strong`.
 - **Format français à l'affichage** : virgule décimale, signe moins typographique, montants
   d'axe en k / M / Md (`separators: ", "`), sans toucher aux valeurs.
 
@@ -283,6 +295,16 @@ Le langage visuel : charte, jetons et conventions de graphiques.
 - **Le rail n'est jamais recouvert** : les espaces sont des vues, pas des couches. Le
   passage d'un espace à l'autre se fait donc au clic comme au clavier (Tab dans le rail) ;
   Échap reste le raccourci de retour à Analyse.
+- **Exception voulue : rail gauche repliable (suite #48).** Un bouton en pied du rail
+  (`aria-label="Masquer le menu"`, `aria-expanded`) replie complètement le rail : la
+  grille `.app-shell` passe à une seule colonne de contenu (plafond 1560 px conservé) et
+  l'état vit dans `localStorage` `obole.rail.collapsed`. Replié, un bouton fixe 32 × 32
+  (`aria-label="Afficher le menu"`, `--card` + ombre de la charte, à `--head-top`) reste en
+  haut à gauche dans une gouttière réservée pour ne jamais recouvrir la recherche ; il
+  rouvre le rail. La préférence est appliquée dès le chargement du module `app.js` (pas de
+  flash), et chaque bascule redimensionne les tracés Plotly visibles (`resizeViewPlots`).
+  Sous 900 px (rail en bandeau horizontal), le bouton de repli est masqué et le rail reste
+  affiché. Échap, la marque et les espaces gardent leur comportement.
 - Fenêtre fixe du graphe héro : flèches ←/→ pour déplacer la fenêtre quand la zone est
   focus, `Shift` pour un pas fin.
 - Contraste assuré sur les fonds colorés (bandes σ, matrice de corrélation).
