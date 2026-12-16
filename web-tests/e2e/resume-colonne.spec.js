@@ -79,10 +79,13 @@ const measureColumn = () => {
   const rows = [...document.querySelectorAll(".hero-list-row")];
   const cards = [...document.querySelectorAll(".hero-read-card")];
   const overlaps = [...document.querySelectorAll(".hero-read-value-row")].filter((row) => {
-    const main = row.querySelector(".hero-read-main").getBoundingClientRect();
     const chip = row.querySelector(".hero-read-chip").getBoundingClientRect();
-    return Math.min(main.right, chip.right) - Math.max(main.left, chip.left) > 1
-      && Math.min(main.bottom, chip.bottom) - Math.max(main.top, chip.top) > 1;
+    const values = [...row.querySelectorAll(".hero-read-value, .hero-read-unit")];
+    return values.some((el) => {
+      const r = el.getBoundingClientRect();
+      return Math.min(r.right, chip.right) - Math.max(r.left, chip.left) > 1
+        && Math.min(r.bottom, chip.bottom) - Math.max(r.top, chip.top) > 1;
+    });
   }).length;
   return {
     topA: a.top,
@@ -95,7 +98,9 @@ const measureColumn = () => {
     periodGap: period.top - chart.bottom,
     collapsed: document.documentElement.classList.contains("rail-collapsed"),
     rowOverflow: rows.filter((r) => r.scrollHeight > r.clientHeight + 1).length,
-    cardOverflow: cards.filter((e) => e.scrollHeight > e.clientHeight + 1).length,
+    cardOverflow: cards.filter(
+      (e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1,
+    ).length,
     valueOverlaps: overlaps,
     docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
   };
@@ -180,6 +185,10 @@ test("colonne de lecture : un ratio tient dans la hauteur du graphe, sans débor
   await search.press("Enter");
   await waitResume(page);
   await expect(page.locator(".hero-read-list .hero-list-row").first()).toBeVisible();
+  await expect(page.locator(".hero-list-row", { hasText: "Corrélation" })).toHaveAttribute(
+    "title",
+    /Corrélation \(A ~ B\) — /,
+  );
   await page.evaluate(() => window.scrollTo(0, 20));
   await expect(page.locator(".hero-read")).toHaveClass(/is-revealed/);
   await expect
@@ -195,16 +204,31 @@ test("colonne de lecture : un ratio tient dans la hauteur du graphe, sans débor
   expect(m.valueOverlaps).toBe(0);
 });
 
-test("colonne de lecture : à 320 px, pas de chevauchement ni de débordement", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
-  await loadResume(page);
-  await page.evaluate(() => window.scrollTo(0, 20));
-  await expect(page.locator(".hero-read")).toHaveClass(/is-revealed/);
-  const m = await page.evaluate(measureColumn);
-  expect(m.rowOverflow).toBe(0);
-  expect(m.cardOverflow).toBe(0);
-  expect(m.valueOverlaps).toBe(0);
-  expect(m.docOverflow).toBe(false);
+test("colonne de lecture : repli responsive sans chevauchement de la pastille", async ({ page }) => {
+  const widths = [600, 320];
+  for (let i = 0; i < widths.length; i++) {
+    const width = widths[i];
+    await page.setViewportSize({ width, height: 800 });
+    if (i === 0) await loadResume(page);
+    else {
+      await page.reload();
+      await waitResume(page);
+    }
+    await page.evaluate(() => window.scrollTo(0, 20));
+    await expect(page.locator(".hero-read")).toHaveClass(/is-revealed/);
+    // Cas le plus long prévu par la configuration (libellé et valeur).
+    await page.evaluate(() => {
+      const dist = document.querySelector(".hero-read-card[data-card='distance']");
+      dist.querySelector(".hero-read-value").textContent = "\u221212,34";
+      dist.querySelector(".hero-read-chip span:last-child").textContent = "Légèrement sous-cotée";
+    });
+    const m = await page.evaluate(measureColumn);
+    const label = `${width} px`;
+    expect(m.rowOverflow, label).toBe(0);
+    expect(m.cardOverflow, label).toBe(0);
+    expect(m.valueOverlaps, label).toBe(0);
+    expect(m.docOverflow, label).toBe(false);
+  }
 });
 
 test("colonne de lecture : changer de période met à jour l'écart-type affiché", async ({ page }) => {

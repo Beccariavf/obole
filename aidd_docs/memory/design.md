@@ -84,15 +84,17 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   la colonne de gauche ; à droite, une **seule disposition** : la colonne de 320 px
   (`aside.hero-read`) **à côté** du graphe, sans bascule utilisateur ni préférence
   `localStorage`. Seul le **repli responsive** subsiste : sous 1100 px de fenêtre, elle passe
-  sous le graphe en grille de deux cartes par rangée (adaptation à l'écran, pas un choix).
-  Elle porte quatre **cartes compactes** — Performance passée (mauve), Écart-type (mauve clair
-  `--mauve-soft`), Distance à la droite (blanche), Potentiel / an · 5 ans avec le 10 ans en
-  sous-ligne 12 px (bleu) — puis une liste blanche compacte (Prix juste + note en `title`,
-  tendance ou corrélation/bêta pour un ratio, lignes de 32 px sur une seule ligne, libellé
-  long tronqué avec le texte complet en `title`). Carte compacte : rembourrage 12 × 16 px ;
-  ligne 1 = titre 13 px/600 + bouton « i » à droite ; ligne 2 = valeur Oswald 32 px + unité à
-  sa suite, et **pastille de jugement alignée à droite sur la même ligne** (plus de pastille
-  sur sa propre ligne). Le champ `good` pilote le point de 6 px (bleu/rouge, jamais vert) et
+  sous le graphe en grille de deux cartes par rangée, puis en colonne unique sous 560 px
+  (adaptation à l'écran, pas un choix). Elle porte quatre **cartes compactes** — Performance
+  passée (mauve), Écart-type (mauve clair `--mauve-soft`), Distance à la droite (blanche),
+  Potentiel / an · 5 ans avec le 10 ans en sous-ligne 12 px (bleu) — puis une liste blanche
+  compacte (Prix juste + note en `title`, tendance ou corrélation/bêta pour un ratio, lignes
+  de 32 px sur une seule ligne, libellé long tronqué avec le texte complet en `title`). Carte
+  compacte : rembourrage 12 × 16 px ; ligne 1 = titre 13 px/600 + bouton « i » à droite ;
+  ligne 2 = valeur Oswald 32 px + unité à sa suite, et **pastille de jugement alignée à droite
+  sur la même ligne** (plus de pastille sur sa propre ligne ; si la largeur de carte manque,
+  la pastille passe à la ligne suivante, alignée à droite, plutôt que de recouvrir la valeur).
+  Le champ `good` pilote le point de 6 px (bleu/rouge, jamais vert) et
   le bouton « i » (24 px, zone cliquable 32 px) déplie une seule explication à la fois (Échap
   ou second clic referme) ; le « i » de la distance porte `verdictPhrase()`. **Règle de
   hauteur** : la grille du héro est en `align-items: stretch` et la colonne en `flex` /

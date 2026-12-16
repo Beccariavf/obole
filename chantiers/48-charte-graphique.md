@@ -224,9 +224,10 @@ lui, fonctionne).
   §Navigation).
 - **Suite : colonne de lecture compacte** — la bascule « dessous » et la préférence
   `obole.resume.kpiLayout` sont supprimées (une seule disposition à côté du graphe, repli
-  responsive conservé sous 1100 px en grille de deux cartes) ; cartes compactes 12 × 16 px,
-  valeur Oswald 32 px et pastille de jugement sur la même ligne, lignes de liste 32 px sur
-  une seule ligne (troncature avec info-bulle) ; la colonne est étirée sur la hauteur du
-  bloc graphe (`align-items: stretch`) et son bas coïncide avec `.hero-chart-row` à 1280,
-  1440 et 1680 px, rail ouvert ou replié ; la hauteur du tracé reste inchangée et un « i »
-  ouvert ne l'étire pas (seule la colonne dépasse temporairement).
+  responsive conservé sous 1100 px en grille de deux cartes, puis une colonne sous 560 px) ;
+  cartes compactes 12 × 16 px, valeur Oswald 32 px et pastille de jugement sur la même ligne
+  (repli sous la valeur si la largeur de carte manque), lignes de liste 32 px sur une seule
+  ligne (troncature avec info-bulle) ; la colonne est étirée sur la hauteur du bloc graphe
+  (`align-items: stretch`) et son bas coïncide avec `.hero-chart-row` à 1280, 1440 et
+  1680 px, rail ouvert ou replié ; la hauteur du tracé reste inchangée et un « i » ouvert ne
+  l'étire pas (seule la colonne dépasse temporairement).
