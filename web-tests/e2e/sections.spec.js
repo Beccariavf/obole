@@ -31,7 +31,7 @@ test("fiche RI.PA : les onglets pilotent la section affichée", async ({ page })
   await expect(page.locator(".section-tab.active")).toHaveAttribute("data-section", "resume");
   await expect(page.locator(".hero")).toBeVisible();
   await expect(page.locator("#chart svg").first()).toBeVisible();
-  await expect(page.locator(".kpi").first()).toBeVisible();
+  await expect(page.locator(".hero-read-card[data-card='perf']")).toBeVisible();
 
   // Le deep-link reflète la section courante.
   await expect(page).toHaveURL(/#RI\.PA\/resume$/);

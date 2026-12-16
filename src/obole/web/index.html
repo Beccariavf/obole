@@ -18,7 +18,7 @@
 </head>
 <body>
 <div class="wrap" x-data="obole" x-init="init()"
-     @keydown.escape.window="watchPopoverOpen = false; watchRefOpen = false; closeAnySpace()">
+     @keydown.escape.window="watchPopoverOpen = false; watchRefOpen = false; heroInfo = null; closeAnySpace()">
 
   <div class="app-shell">
 
@@ -44,6 +44,15 @@
       </template>
     </nav>
     <div class="app-rail-foot">
+      <button type="button" class="rail-collapse-btn"
+              @click="setRailCollapsed(true)"
+              aria-label="Masquer le menu" title="Masquer le menu"
+              :aria-expanded="railCollapsed ? 'false' : 'true'">
+        <span class="app-rail-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 9l-3 3 3 3"/></svg>
+        </span>
+        <span class="rail-collapse-label">Replier</span>
+      </button>
       <template x-for="s in spacesFoot" :key="s.id">
         <button type="button" class="app-rail-btn"
                 :data-space="s.id"
@@ -58,6 +67,15 @@
       </template>
     </div>
   </aside>
+
+  <!-- Rail replié : bouton fixe de réouverture, à gauche de l'en-tête (une
+       gouttière lui est réservée pour ne jamais recouvrir la recherche). -->
+  <button type="button" class="rail-reopen"
+          @click="setRailCollapsed(false)"
+          aria-label="Afficher le menu" title="Afficher le menu"
+          :aria-expanded="railCollapsed ? 'false' : 'true'">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 9l3 3-3 3"/></svg>
+  </button>
 
   <main class="app-main">
 
@@ -212,137 +230,126 @@
       <!-- Membres de l'indice : stats « coup d'œil » affichées dans la section
            « Composition » sous le graphe héro (cf. plus bas). -->
 
-      <!-- Bande verdict du Résumé (charte #48 §4.12-4.13) : le z et sa lecture
-           avant le graphe, trois blocs pleins à droite. -->
-      <div class="card verdict-band section" x-show="activeSection === 'resume'">
-        <div class="verdict-main">
-          <div class="verdict-head">
-            <div class="verdict-kicker">Distance à la droite d'Obole</div>
-            <div class="verdict-z-row">
-              <span class="verdict-z" x-text="fmtVerdictZ(ind('distance_sigma').value)"></span>
-              <span class="verdict-sigma">σ</span>
-            </div>
-            <span class="k-label" :class="polarity(ind('distance_sigma').good)"
-                  x-text="ind('distance_sigma').label || '—'"></span>
-            <p class="verdict-phrase" x-text="verdictPhrase()"></p>
-          </div>
-          <div class="verdict-blocks">
-            <div class="block-fill" :class="polarity(ind('potential_5y').good)" data-block="potential-5y">
-              <div class="bf-label">Potentiel / an (5 ans)</div>
-              <div class="bf-value" x-text="pctDisplay(ind('potential_5y'))"></div>
-              <div class="bf-legend" x-text="ind('potential_5y').label || '—'"></div>
-            </div>
-            <div class="block-fill block-mauve" data-block="performance">
-              <div class="bf-label">Performance passée</div>
-              <div class="bf-value" x-text="pctDisplay(ind('perf_passee'))"></div>
-              <div class="bf-legend" x-text="ind('perf_passee').label || '—'"></div>
-            </div>
-            <template x-if="summaryHasFairPrice()">
-              <div class="block-fill block-peche" data-block="fair-price">
-                <div class="bf-label">Prix juste</div>
-                <div class="bf-value" x-text="summaryValue(summaryFairPriceRow())"></div>
-                <div class="bf-legend" x-text="summaryNote(summaryFairPriceRow()) || ''"></div>
-              </div>
-            </template>
-            <template x-if="!summaryHasFairPrice()">
-              <div class="block-fill" :class="polarity(ind('potential_10y').good)" data-block="potential-10y">
-                <div class="bf-label">Potentiel / an (10 ans)</div>
-                <div class="bf-value" x-text="pctDisplay(ind('potential_10y'))"></div>
-                <div class="bf-legend" x-text="ind('potential_10y').label || '—'"></div>
-              </div>
-            </template>
-          </div>
-        </div>
-      </div>
-
       <!-- Graphe héro (section Résumé uniquement) -->
       <div class="card hero section" x-show="activeSection === 'resume'">
         <div class="hero-head">
-          <h3 class="hero-title">Cours et droite d'Obole</h3>
-          <div class="period-label hero-period">
-            <span class="hero-period-range" x-text="rangeLabel()"></span>
-            <span class="period-hint" x-show="winLocked && periodFocused" title="Utilise les flèches du clavier pour déplacer la fenêtre de régression dans le temps">· ← → pour déplacer</span>
-            <!-- Fenêtre de confiance (#25) : la droite que la watchlist et le
-                 « Prix juste » du Résumé utilisent. Prix bruts, jusqu'au dernier cours. -->
-            <div class="watch-ref" x-show="!isRatio() && !isBasket()">
-              <button type="button" class="watch-ref-btn" :class="{ set: watchRefStart() != null }"
-                      @click="watchRefOpen = !watchRefOpen; watchRefError = ''"
-                      :aria-expanded="watchRefOpen ? 'true' : 'false'" aria-haspopup="menu"
-                      :title="watchRefStart() ? 'Fenêtre de confiance : depuis ' + watchRefStart() + ' (prix bruts)' : 'Définir la fenêtre de confiance utilisée par la watchlist et le Résumé'">
-                <span x-text="watchRefLabel()"></span>
-              </button>
-              <div class="watch-ref-pop" x-show="watchRefOpen" @click.outside="watchRefOpen = false"
-                   role="menu" aria-label="Fenêtre de confiance">
-                <div class="watch-pop-title">Fenêtre de confiance (prix bruts)</div>
-                <p class="watch-ref-hint">Depuis cette date jusqu’au dernier cours. Sert à la
-                  watchlist et au « Prix juste » du Résumé.</p>
-                <button type="button" class="watch-pop-item watch-ref-item"
-                        :disabled="!canDefineWatchRef() || watchRefBusy"
-                        @click="defineWatchRef()"
-                        :title="canDefineWatchRef() ? 'Utiliser la fenêtre affichée comme référence (jusqu’au dernier cours)' : 'Place la poignée droite sur le dernier cours — au moins le minimum de points requis'">
-                  <span class="watch-ref-define">Définir la fenêtre affichée</span>
-                  <span class="watch-ref-date" x-text="'depuis le ' + (watchRefStartDate() || '—')"></span>
+          <div class="hero-toggles" role="group" aria-label="Affichage du graphe">
+            <label class="toggle-switch" x-show="!isRatio() && !isBasket()" :class="{ disabled: !syncRegression }"
+                   :title="!syncRegression ? 'Dividendes inclus d\'office en mode régression figée (règle Obole)' : ''">
+              <input type="checkbox" class="sr-only" x-model="withDividends" :disabled="!syncRegression"
+                     @change="$nextTick(() => drawChart())" />
+              <span>Dividendes réinvestis</span>
+              <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+            </label>
+            <label class="toggle-switch">
+              <input type="checkbox" class="sr-only" x-model="showMA" @change="$nextTick(() => drawChart())" />
+              <span>Moyennes mobiles (MM<span x-text="_maShort"></span>/MM<span x-text="_maLong"></span>)</span>
+              <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+            </label>
+            <label class="toggle-switch">
+              <input type="checkbox" class="sr-only" x-model="logScale" @change="$nextTick(() => drawChart())" />
+              <span>Échelle log</span>
+              <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+            </label>
+            <label class="toggle-switch">
+              <input type="checkbox" class="sr-only" x-model="showEvents" :disabled="!events().length"
+                     @change="$nextTick(() => drawChart())" />
+              <span>Événements</span>
+              <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+            </label>
+            <label class="toggle-switch">
+              <input type="checkbox" class="sr-only" x-model="showTx" :disabled="isRatio() || isBasket()"
+                     @change="onToggleTx()" />
+              <span>Transactions</span>
+              <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+            </label>
+          </div>
+          <div class="hero-head-tools">
+            <div class="period-label hero-period">
+              <span class="hero-period-range" x-text="rangeLabel()"></span>
+              <span class="period-hint" x-show="winLocked && periodFocused" title="Utilise les flèches du clavier pour déplacer la fenêtre de régression dans le temps">· ← → pour déplacer</span>
+              <!-- Fenêtre de confiance (#25) : la droite que la watchlist et le
+                   « Prix juste » du Résumé utilisent. Prix bruts, jusqu'au dernier cours. -->
+              <div class="watch-ref" x-show="!isRatio() && !isBasket()">
+                <button type="button" class="watch-ref-btn" :class="{ set: watchRefStart() != null }"
+                        @click="watchRefOpen = !watchRefOpen; watchRefError = ''"
+                        :aria-expanded="watchRefOpen ? 'true' : 'false'" aria-haspopup="menu"
+                        :title="watchRefStart() ? 'Fenêtre de confiance : depuis ' + watchRefStart() + ' (prix bruts)' : 'Définir la fenêtre de confiance utilisée par la watchlist et le Résumé'">
+                  <span x-text="watchRefLabel()"></span>
                 </button>
-                <button type="button" class="watch-pop-item watch-ref-item" :disabled="!watchRefStart()"
-                        @click="applyWatchRef()"><span>Voir la référence</span></button>
-                <button type="button" class="watch-pop-item watch-ref-item danger"
-                        :disabled="!watchRefStart() || watchRefBusy"
-                        @click="clearWatchRef()"><span>Effacer la référence</span></button>
-                <p class="watch-ref-stats" x-show="watchRefStats()">
-                  <span x-text="'z ' + fmt(watchRefStats()?.z) + ' σ'"></span>
-                  <span x-text="'· σ ' + fmt(watchRefStats()?.ecart_type_pct) + ' %'"></span>
-                  <span x-text="'· ' + (watchRefStats()?.n_points || 0) + ' points'"></span>
-                </p>
-                <p class="watch-pop-error" x-show="watchRefError" x-text="watchRefError"></p>
+                <div class="watch-ref-pop" x-show="watchRefOpen" @click.outside="watchRefOpen = false"
+                     role="menu" aria-label="Fenêtre de confiance">
+                  <div class="watch-pop-title">Fenêtre de confiance (prix bruts)</div>
+                  <p class="watch-ref-hint">Depuis cette date jusqu’au dernier cours. Sert à la
+                    watchlist et au « Prix juste » du Résumé.</p>
+                  <button type="button" class="watch-pop-item watch-ref-item"
+                          :disabled="!canDefineWatchRef() || watchRefBusy"
+                          @click="defineWatchRef()"
+                          :title="canDefineWatchRef() ? 'Utiliser la fenêtre affichée comme référence (jusqu’au dernier cours)' : 'Place la poignée droite sur le dernier cours — au moins le minimum de points requis'">
+                    <span class="watch-ref-define">Définir la fenêtre affichée</span>
+                    <span class="watch-ref-date" x-text="'depuis le ' + (watchRefStartDate() || '—')"></span>
+                  </button>
+                  <button type="button" class="watch-pop-item watch-ref-item" :disabled="!watchRefStart()"
+                          @click="applyWatchRef()"><span>Voir la référence</span></button>
+                  <button type="button" class="watch-pop-item watch-ref-item danger"
+                          :disabled="!watchRefStart() || watchRefBusy"
+                          @click="clearWatchRef()"><span>Effacer la référence</span></button>
+                  <p class="watch-ref-stats" x-show="watchRefStats()">
+                    <span x-text="'z ' + fmt(watchRefStats()?.z) + ' σ'"></span>
+                    <span x-text="'· σ ' + fmt(watchRefStats()?.ecart_type_pct) + ' %'"></span>
+                    <span x-text="'· ' + (watchRefStats()?.n_points || 0) + ' points'"></span>
+                  </p>
+                  <p class="watch-pop-error" x-show="watchRefError" x-text="watchRefError"></p>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-
-        <div class="hero-chart-row">
-          <div class="chart-stack"><div id="chart"></div></div>
-        </div>
-
-        <!-- Règle des zones (fiche 4.13) : libellés et bornes serveur, en
-             rangée horizontale sous le graphe (du plus décoté au plus cher). -->
-        <div class="hero-zones" role="group" aria-label="Zones de distance à la droite d'Obole">
-          <template x-for="zone in heroZoneList()" :key="zone.label">
-            <div class="hero-zone"
-                 :class="'z-' + (zone.good === true ? 'good' : zone.good === false ? 'bad' : 'neutral') + (zone.current ? ' is-current' : '')"
-                 :aria-current="zone.current ? 'true' : null"
-                 :data-zone="zone.label">
-              <span class="hero-zone-text">
-                <span class="hero-zone-label" x-text="zone.label"></span>
-                <span class="hero-zone-bound" x-text="zone.bound"></span>
-              </span>
+            <div class="hero-icon-actions">
+              <button type="button" class="hero-icon-btn" @click="openExport()"
+                      aria-label="Exporter en CSV" title="Export CSV">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10"></path></svg>
+              </button>
+              <button type="button" class="hero-icon-btn hero-events-btn" @click="openEvents()"
+                      :aria-label="events().length ? 'Événements (' + events().length + ')' : 'Événements'"
+                      title="Événements">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 14V2.5M4 3h7l-1.5 2.5L11 8H4"></path></svg>
+                <span class="hero-icon-badge" x-show="events().length" x-text="events().length"></span>
+              </button>
             </div>
-          </template>
-        </div>
-
-        <!-- Slider de période à deux poignées (style référence) -->
-        <div class="period" tabindex="0" @keydown="onPeriodKey($event)"
-           @focus="periodFocused = true" @blur="periodFocused = false">
-          <div class="dual-slider">
-            <div class="ds-track"></div>
-            <div class="ds-fill" :style="`left:${pctStart()}%; right:${100 - pctEnd()}%`"></div>
-            <input type="range" class="ds-input ds-min" min="0" :max="maxIdx()" x-model.number="rangeStart"
-                   @input="clampHandles('start')" @change="onSliderRelease()" />
-            <input type="range" class="ds-input ds-max" min="0" :max="maxIdx()" x-model.number="rangeEnd"
-                   @input="clampHandles('end')" @change="onSliderRelease()" />
           </div>
         </div>
 
-        <div class="hero-controls">
-          <div class="toggle-group">
-            <span class="toggle-group-label">Régression</span>
-            <div class="toggles">
-              <label class="toggle-pill" x-show="!isRatio() && !isBasket()" :class="{ disabled: !syncRegression }"
-                     :title="!syncRegression ? 'Dividendes inclus d\'office en mode régression figée (règle Obole)' : ''">
-                <input type="checkbox" class="sr-only" x-model="withDividends" :disabled="!syncRegression"
-                       @change="$nextTick(() => drawChart())" /> <span>Dividendes réinvestis</span></label>
-              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="syncRegression" :disabled="winLocked" @change="$nextTick(() => onSyncToggle())" /> <span>Synchroniser la régression avec la période</span></label>
-              <label class="toggle-pill">
-                <input type="checkbox" class="sr-only" x-model="winLocked" @change="$nextTick(() => onWinToggle())" /> <span>Fenêtre fixe</span>
+        <div class="hero-body">
+          <div class="hero-chart-row">
+            <div class="chart-stack"><div id="chart"></div></div>
+            <!-- Ligne unique sous le tracé : les deux pastilles de dates encadrent
+                 le curseur, un filet vertical sépare les réglages de régression. -->
+            <div class="hero-period-row">
+              <span class="hero-date-chip" x-text="rangeStartLabel()"></span>
+              <div class="period" tabindex="0" @keydown="onPeriodKey($event)"
+                 @focus="periodFocused = true" @blur="periodFocused = false">
+                <div class="dual-slider">
+                  <div class="ds-track"></div>
+                  <div class="ds-fill" :style="`left:${pctStart()}%; right:${100 - pctEnd()}%`"></div>
+                  <input type="range" class="ds-input ds-min" min="0" :max="maxIdx()" x-model.number="rangeStart"
+                         @input="clampHandles('start')" @change="onSliderRelease()" />
+                  <input type="range" class="ds-input ds-max" min="0" :max="maxIdx()" x-model.number="rangeEnd"
+                         @input="clampHandles('end')" @change="onSliderRelease()" />
+                </div>
+              </div>
+              <span class="hero-date-chip" x-text="rangeEndLabel()"></span>
+              <div class="hero-reg-toggles">
+                <!-- Le filet voyage avec les réglages : jamais orphelin sur la ligne des dates. -->
+                <span class="hero-period-sep" aria-hidden="true"></span>
+                <label class="toggle-switch toggle-switch--accent">
+                  <input type="checkbox" class="sr-only" x-model="syncRegression" :disabled="winLocked" @change="$nextTick(() => onSyncToggle())" />
+                  <span>Synchroniser la droite avec la période</span>
+                  <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+                </label>
+                <label class="toggle-switch toggle-switch--accent">
+                  <input type="checkbox" class="sr-only" x-model="winLocked" @change="$nextTick(() => onWinToggle())" />
+                  <span>Fenêtre fixe</span>
+                  <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+                </label>
                 <select x-show="winLocked" x-model.number="winYears" @change="$nextTick(() => onWinSizeChange())"
                         :title="'Taille de la fenêtre de régression'">
                   <option :value="2">2 ans</option>
@@ -351,24 +358,128 @@
                   <option :value="15">15 ans</option>
                   <option :value="20">20 ans</option>
                 </select>
-              </label>
+              </div>
             </div>
           </div>
-          <div class="toggle-group">
-            <span class="toggle-group-label">Affichage</span>
-            <div class="toggles">
-              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="showMA" @change="$nextTick(() => drawChart())" /> <span>Moyennes mobiles (MM<span x-text="_maShort"></span>/MM<span x-text="_maLong"></span>)</span></label>
-              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="logScale" @change="$nextTick(() => drawChart())" /> <span>Échelle log</span></label>
-              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="showEvents" :disabled="!events().length" @change="$nextTick(() => drawChart())" /> <span>Événements</span></label>
-              <label class="toggle-pill"><input type="checkbox" class="sr-only" x-model="showTx" :disabled="isRatio() || isBasket()"
-                            @change="onToggleTx()" /> <span>Transactions</span></label>
+
+          <!-- Colonne de lecture de la droite (suite #48) : quatre cartes
+               compactes et une liste blanche ; elle passe sous le graphe
+               sous 1100 px. Les valeurs restent dans le DOM même masquées. -->
+          <aside class="hero-read" :class="{ 'is-revealed': kpiRevealed && _heroRevealData === data }" aria-label="Lecture de la droite">
+            <div class="hero-read-card is-perf" data-card="perf">
+              <div class="hero-read-head">
+                <span class="hero-read-title">Performance passée</span>
+                <button type="button" class="hero-info-btn"
+                        :aria-expanded="heroInfo === 'perf' ? 'true' : 'false'"
+                        aria-label="Qu'est-ce que c'est ?"
+                        @click="toggleHeroInfo('perf')">i</button>
+              </div>
+              <div class="hero-read-value-row">
+                <span class="hero-read-main">
+                  <span class="hero-read-value" x-text="pctDisplay(ind('perf_passee'))"></span>
+                  <span class="hero-read-unit">par an</span>
+                </span>
+                <span class="hero-read-chip" :class="polarity(ind('perf_passee').good)">
+                  <span class="hero-read-dot" :class="polarity(ind('perf_passee').good)" aria-hidden="true"></span>
+                  <span x-text="ind('perf_passee').label || '—'"></span>
+                </span>
+              </div>
+              <p class="hero-read-info" x-show="heroInfo === 'perf'" x-text="heroPerfInfo()"></p>
             </div>
-          </div>
-          <div class="hero-actions">
-            <button class="btn small ghost export-btn" @click="openExport()" title="Exporter les données de la droite de régression ou une simulation en CSV">⤓ Export CSV</button>
-            <button class="btn small ghost" @click="openEvents()" title="Annoter des dates importantes sur le graphe (OPA, crise, changement de PDG…)">⚑ Événements<span x-show="events().length" x-text="' (' + events().length + ')'"></span></button>
-          </div>
+
+            <div class="hero-read-card is-ecart" data-card="ecart">
+              <div class="hero-read-head">
+                <span class="hero-read-title">Écart-type</span>
+                <button type="button" class="hero-info-btn"
+                        :aria-expanded="heroInfo === 'ecart' ? 'true' : 'false'"
+                        aria-label="Qu'est-ce que c'est ?"
+                        @click="toggleHeroInfo('ecart')">i</button>
+              </div>
+              <div class="hero-read-value-row">
+                <span class="hero-read-main">
+                  <span class="hero-read-value" x-text="pctDisplay(ind('ecart_type'))"></span>
+                  <span class="hero-read-unit">volatilité</span>
+                </span>
+                <span class="hero-read-chip" :class="polarity(ind('ecart_type').good)">
+                  <span class="hero-read-dot" :class="polarity(ind('ecart_type').good)" aria-hidden="true"></span>
+                  <span x-text="ind('ecart_type').label || '—'"></span>
+                </span>
+              </div>
+              <p class="hero-read-info" x-show="heroInfo === 'ecart'">La largeur de la bande ±1σ : de combien le cours s’écarte d’habitude de sa droite.</p>
+            </div>
+
+            <div class="hero-read-card is-dist" data-card="distance">
+              <div class="hero-read-head">
+                <span class="hero-read-title">Distance à la droite</span>
+                <button type="button" class="hero-info-btn"
+                        :aria-expanded="heroInfo === 'distance' ? 'true' : 'false'"
+                        aria-label="Qu'est-ce que c'est ?"
+                        @click="toggleHeroInfo('distance')">i</button>
+              </div>
+              <div class="hero-read-value-row">
+                <span class="hero-read-main">
+                  <span class="hero-read-value" x-text="fmtVerdictZ(ind('distance_sigma').value)"></span>
+                  <span class="hero-read-unit">σ</span>
+                </span>
+                <span class="hero-read-chip" :class="polarity(ind('distance_sigma').good)">
+                  <span class="hero-read-dot" :class="polarity(ind('distance_sigma').good)" aria-hidden="true"></span>
+                  <span x-text="ind('distance_sigma').label || '—'"></span>
+                </span>
+              </div>
+              <p class="hero-read-info" x-show="heroInfo === 'distance'" x-text="verdictPhrase()"></p>
+            </div>
+
+            <div class="hero-read-card is-pot" data-card="potential">
+              <div class="hero-read-head">
+                <span class="hero-read-title">Potentiel / an · 5 ans</span>
+                <button type="button" class="hero-info-btn"
+                        :aria-expanded="heroInfo === 'potential' ? 'true' : 'false'"
+                        aria-label="Qu'est-ce que c'est ?"
+                        @click="toggleHeroInfo('potential')">i</button>
+              </div>
+              <div class="hero-read-value-row">
+                <span class="hero-read-main">
+                  <span class="hero-read-value" x-text="pctDisplay(ind('potential_5y'))"></span>
+                </span>
+                <span class="hero-read-chip" :class="polarity(ind('potential_5y').good)">
+                  <span class="hero-read-dot" :class="polarity(ind('potential_5y').good)" aria-hidden="true"></span>
+                  <span x-text="ind('potential_5y').label || '—'"></span>
+                </span>
+              </div>
+              <div class="hero-read-sub">
+                <span x-text="'10 ans : ' + pctDisplay(ind('potential_10y'))"></span>
+                <span class="hero-read-sub-label" x-text="ind('potential_10y').label || '—'"></span>
+              </div>
+              <p class="hero-read-info" x-show="heroInfo === 'potential'">Le rendement annuel nécessaire pour rejoindre la droite dans 5 ans (et 10 ans).</p>
+            </div>
+
+            <div class="hero-read-list">
+              <template x-if="summaryHasFairPrice()">
+                <div class="hero-list-row"
+                     :title="summaryNote(summaryFairPriceRow()) || ''"
+                     :aria-label="'Prix juste : ' + summaryValue(summaryFairPriceRow()) + (summaryNote(summaryFairPriceRow()) ? ' — ' + summaryNote(summaryFairPriceRow()) : '')">
+                  <span class="hero-list-title">Prix juste</span>
+                  <span class="hero-list-right">
+                    <span class="hero-read-dot neutral" aria-hidden="true"></span>
+                    <span class="hero-list-value" x-text="summaryValue(summaryFairPriceRow())"></span>
+                  </span>
+                </div>
+              </template>
+              <template x-for="kpi in kpiList()" :key="kpi.key">
+                <div class="hero-list-row"
+                     :title="kpi.title + (kpi.sv?.label ? ' — ' + kpi.sv.label : '')">
+                  <span class="hero-list-title" x-text="kpi.title"></span>
+                  <span class="hero-list-right">
+                    <span class="hero-read-dot" :class="polarity(kpi.sv?.good)" aria-hidden="true"></span>
+                    <span class="hero-list-value" x-text="kpi.display"></span>
+                    <span class="hero-list-label" x-show="kpi.sv?.label && kpi.sv.label !== kpi.display" x-text="kpi.sv?.label || ''"></span>
+                  </span>
+                </div>
+              </template>
+            </div>
+          </aside>
         </div>
+
       </div>
 
       <!-- Composition de l'indice : stats « coup d'œil » de chaque membre,
@@ -411,21 +522,6 @@
               </template>
             </tbody>
           </table>
-        </div>
-      </div>
-
-      <!-- Indicateurs restants : tuiles calmes sous le graphe (les métriques
-           clés vivent dans la bande verdict ; aucune n'est perdue). -->
-      <div class="section" x-show="activeSection === 'resume'">
-        <h2>Indicateurs</h2>
-        <div class="kpis">
-          <template x-for="kpi in kpiList()" :key="kpi.key">
-            <div class="card kpi">
-              <div class="k-title" x-text="kpi.title"></div>
-              <div class="k-value" x-text="kpi.display"></div>
-              <span class="k-label" :class="polarity(kpi.sv.good)" x-text="kpi.sv.label || '—'"></span>
-            </div>
-          </template>
         </div>
       </div>
 

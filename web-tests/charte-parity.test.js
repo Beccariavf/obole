@@ -60,6 +60,7 @@ describe("charte #48 — jetons de :root", () => {
       "--neutral-bg": "#F1ECE2",
       "--mauve": "#E4CBEE",
       "--mauve-ink": "#9550B4",
+      "--mauve-soft": "#F4E9F8",
       "--peche": "#F9D2B4",
       "--peche-ink": "#C9611E",
       "--teal": "#0D7A70",
@@ -137,6 +138,8 @@ describe("charte #48 — parité config.py <-> theme.js::C <-> :root", () => {
     expect(parseJsColor("ma2")).toBe("#1A1A2E");
     expect(parseJsColor("mauve")).toBe("#E4CBEE");
     expect(parseJsColor("mauveInk")).toBe("#9550B4");
+    expect(parseJsColor("mauveSoft")).toBe("#F4E9F8");
+    expect(parsePyColor("COLOR_MAUVE_SOFT")).toBe("#F4E9F8");
     expect(parseJsColor("peche")).toBe("#F9D2B4");
     expect(parseJsColor("pecheInk")).toBe("#C9611E");
     expect(parseJsColor("valo")).toBe("#C9611E");

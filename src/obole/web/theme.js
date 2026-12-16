@@ -10,7 +10,7 @@ export const C = {
   grid: "#F1ECE2", text: "#55566E", ma1: "#55566E", ma2: "#1A1A2E",
   // Palette catégorielle et pastels de la charte : mauve = droite d'Obole /
   // bandes σ / badge « Paiement », pêche = valorisation / prix juste.
-  mauve: "#E4CBEE", mauveInk: "#9550B4",
+  mauve: "#E4CBEE", mauveInk: "#9550B4", mauveSoft: "#F4E9F8",
   peche: "#F9D2B4", pecheInk: "#C9611E",
   // Teinte « terre de sienne » : indice de consensus de la calculatrice de
   // prix juste (`.val-forecast`), désormais peint en pêche.

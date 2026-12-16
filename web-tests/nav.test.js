@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  RAIL_COLLAPSED_KEY,
   RAIL_FOOT_SPACES,
   SPACE_OPENERS,
   SPACES,
@@ -196,6 +197,40 @@ describe("closeAnySpace — Échap referme l'espace ouvert", () => {
     const c = comp({ portfolioOpen: true, pfChartFull: false });
     expect(c.closeAnySpace()).toBe(true);
     expect(c.closePortfolio).toHaveBeenCalledOnce();
+  });
+});
+
+describe("rail repliable — préférence locale et redimensionnement", () => {
+  it("mémorise l'état dans localStorage et restaure la classe au démarrage", () => {
+    window.localStorage.clear();
+    document.documentElement.classList.remove("rail-collapsed");
+    const c = comp({ railCollapsed: false, resizeViewPlots: vi.fn(), $nextTick: (fn) => fn() });
+    c.setRailCollapsed(true);
+    expect(c.railCollapsed).toBe(true);
+    expect(window.localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe("1");
+    expect(document.documentElement.classList.contains("rail-collapsed")).toBe(true);
+    expect(c.resizeViewPlots).toHaveBeenCalledOnce();
+
+    const rechargé = comp({ railCollapsed: false });
+    rechargé.loadRailPreference();
+    expect(rechargé.railCollapsed).toBe(true);
+    expect(document.documentElement.classList.contains("rail-collapsed")).toBe(true);
+
+    c.setRailCollapsed(false);
+    expect(c.railCollapsed).toBe(false);
+    expect(window.localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe("0");
+    expect(document.documentElement.classList.contains("rail-collapsed")).toBe(false);
+  });
+
+  it("retombe sur scheduleRedraw si resizeViewPlots manque", () => {
+    const c = comp({
+      railCollapsed: false,
+      resizeViewPlots: undefined,
+      scheduleRedraw: vi.fn(),
+      $nextTick: (fn) => fn(),
+    });
+    c.setRailCollapsed(true);
+    expect(c.scheduleRedraw).toHaveBeenCalledOnce();
   });
 });
 

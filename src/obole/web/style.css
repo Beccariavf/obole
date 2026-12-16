@@ -23,6 +23,7 @@
   --neutral-bg: #F1ECE2;
   --mauve: #E4CBEE;
   --mauve-ink: #9550B4;
+  --mauve-soft: #F4E9F8;
   --peche: #F9D2B4;
   --peche-ink: #C9611E;
   /* Texte posé SUR un fond pastel : l'encre saturée n'y atteint pas l'AA
@@ -181,7 +182,7 @@ body {
   display: flex; flex-direction: column; gap: 4px;
   margin-top: auto; padding-top: 24px; border-top: none;
 }
-.app-rail-btn {
+.app-rail-btn, .rail-collapse-btn {
   position: relative;
   display: flex; align-items: center; gap: 10px;
   height: 40px; padding: 0 10px; width: 100%;
@@ -190,12 +191,26 @@ body {
   font-size: 14px; font-weight: 500; font-family: inherit; text-align: left;
   transition: background .15s, color .15s;
 }
-.app-rail-btn:hover { background: var(--bg); color: var(--text); }
+.app-rail-btn:hover, .rail-collapse-btn:hover { background: var(--bg); color: var(--text); }
 .app-rail-btn.active { background: var(--card); color: var(--text); box-shadow: var(--coq-rail-shadow); }
-.app-rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app-rail-btn:focus-visible, .rail-collapse-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app-rail-ico { display: flex; flex: 0 0 18px; width: 18px; height: 18px; }
 .app-rail-ico svg { width: 100%; height: 100%; }
-.app-rail-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-rail-label, .rail-collapse-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Rail replié : bouton fixe de réouverture, à gauche de l'en-tête. La gouttière
+   correspondante est réservée dans `.app-view` pour ne jamais recouvrir le
+   champ de recherche ; le bouton reste sous le bord haut collant. */
+.rail-reopen {
+  display: none; position: fixed; top: var(--head-top); left: 8px; z-index: 16;
+  width: 32px; height: 32px; padding: 0; align-items: center; justify-content: center;
+  background: var(--card); color: var(--text-soft);
+  border: 1px solid var(--border); border-radius: var(--r-ctl);
+  box-shadow: var(--shadow); cursor: pointer;
+}
+.rail-reopen:hover { color: var(--accent); border-color: var(--accent); }
+.rail-reopen:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rail-reopen svg { width: 18px; height: 18px; display: block; }
 
 /* Sous 1280 px : icônes seules. Le libellé, retiré du flux visuel, reste
    l'infobulle (`title`) et l'intitulé accessible (`aria-label` porte le nom). */
@@ -204,8 +219,8 @@ body {
   .app-rail { padding: 20px 6px 24px; align-items: center; }
   .app-brand { padding: 0 0 20px; font-size: 15px; }
   .app-brand-dot { display: none; }
-  .app-rail-btn { justify-content: center; padding: 0; }
-  .app-rail-label {
+  .app-rail-btn, .rail-collapse-btn { justify-content: center; padding: 0; }
+  .app-rail-label, .rail-collapse-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
   }
@@ -227,6 +242,18 @@ body {
     border-top: none; padding-left: 8px; border-left: 1px solid var(--border);
   }
   .app-rail-btn { width: auto; padding: 0 10px; }
+  /* Sous 900 px, le rail est un bandeau : le repli n'a pas de sens. */
+  .rail-collapse-btn { display: none; }
+}
+
+/* Rail replié (≥ 900 px) : une seule colonne de contenu, une gouttière à
+   gauche pour le bouton de réouverture. Sous 900 px ces règles ne s'appliquent
+   pas : le bandeau reste affiché. */
+@media (min-width: 900px) {
+  html.rail-collapsed .app-shell { grid-template-columns: minmax(0, 1fr); }
+  html.rail-collapsed .app-rail { display: none; }
+  html.rail-collapsed .app-view { padding-left: 64px; }
+  html.rail-collapsed .rail-reopen { display: inline-flex; }
 }
 
 /* --- Onglets de section (dans la fiche) ------------------------------------
@@ -1062,34 +1089,7 @@ input:focus-visible, a:focus-visible {
   color: var(--text-soft); margin: 0 0 12px 2px; font-weight: 600;
 }
 
-/* graphe héro */
-/* Bande verdict et blocs pleins du Résumé (lot 2 · équipe B). */
-.verdict-band { padding: var(--sp-6); margin-top: var(--sp-4); }
-.verdict-main { display: flex; align-items: stretch; gap: var(--sp-6); }
-.verdict-head { flex: 0 0 auto; min-width: 220px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.verdict-kicker {
-  font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--text-soft);
-}
-.verdict-z-row { display: flex; align-items: baseline; gap: 4px; }
-.verdict-z {
-  font-family: var(--font-num); font-weight: 200; font-size: 72px; line-height: 1;
-  letter-spacing: -.01em; color: var(--text);
-}
-.verdict-sigma { font-family: var(--font-num); font-weight: 300; font-size: 32px; color: var(--text-soft); }
-.verdict-phrase { margin: 2px 0 0; font-size: 14px; color: var(--text-soft); }
-.verdict-head .k-label {
-  display: inline-flex; align-items: center; height: 26px;
-  padding: 0 10px; border-radius: var(--r-pill);
-  font-size: 12px; font-weight: 500; text-decoration: none;
-}
-.verdict-head .k-label.good { color: var(--good-ink); background: var(--good-bg); }
-.verdict-head .k-label.bad { color: var(--bad-ink); background: var(--bad-bg); }
-.verdict-head .k-label.neutral { color: var(--text-soft); background: var(--neutral-bg); }
-.verdict-blocks {
-  flex: 1; min-width: 0; display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4);
-}
+/* graphe héro + colonne de lecture du Résumé (suite #48) */
 .block-fill {
   display: flex; flex-direction: column; justify-content: space-between; gap: 4px;
   min-width: 0; padding: 20px; border-radius: var(--r-card);
@@ -1097,73 +1097,210 @@ input:focus-visible, a:focus-visible {
 }
 .block-fill.good { background: var(--good-bg); }
 .block-fill.bad { background: var(--bad-bg); }
-.block-fill.block-mauve { background: var(--mauve); color: var(--mauve-text); }
-.block-fill.block-peche { background: var(--peche); color: var(--peche-text); }
-.bf-label {
-  font-size: 12px; font-weight: 600; letter-spacing: .01em;
-  color: var(--text-soft);
-}
-.block-fill.good .bf-label, .block-fill.good .bf-legend { color: var(--good-ink); }
-.block-fill.bad .bf-label, .block-fill.bad .bf-legend { color: var(--bad-ink); }
-.block-fill.block-mauve .bf-label, .block-fill.block-mauve .bf-legend { color: var(--mauve-text); }
-.block-fill.block-peche .bf-label, .block-fill.block-peche .bf-legend { color: var(--peche-text); }
-.bf-value {
-  font-family: var(--font-num); font-weight: 300; font-size: 36px; line-height: 1.05;
-  letter-spacing: -.01em; color: var(--text);
-}
-.block-fill.block-mauve .bf-value { color: var(--mauve-text); }
-.block-fill.block-peche .bf-value { color: var(--peche-text); }
-.bf-legend { font-size: 12px; line-height: 1.35; min-height: 18px; color: var(--text-soft); }
 
 .hero { padding: var(--sp-5); margin-top: var(--sp-4); min-width: 0; }
 .hero-head {
-  display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4);
-  flex-wrap: wrap; margin-bottom: var(--sp-2);
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  flex-wrap: wrap; margin-bottom: var(--sp-3);
 }
-.hero-title {
-  margin: 0; font-family: var(--font-title); font-size: 22px; font-weight: 400;
-  letter-spacing: 0; color: var(--text);
+/* Interrupteurs d'affichage : libellé + piste 30 × 18, bouton blanc. */
+.hero-toggles {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0;
+}
+.toggle-switch {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 32px; padding: 4px 0; border: 0; background: transparent;
+  font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.2;
+  color: var(--text); cursor: pointer; white-space: nowrap;
+  border-radius: 8px;
+}
+.toggle-switch:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggle-switch.disabled { opacity: .45; cursor: not-allowed; }
+.switch-track {
+  position: relative; flex: 0 0 30px; width: 30px; height: 18px;
+  border-radius: var(--r-pill); background: var(--border-strong);
+  transition: background .18s;
+}
+.switch-knob {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--card);
+  box-shadow: var(--shadow-thumb);
+  transition: left .18s;
+}
+.toggle-switch input:checked ~ .switch-track { background: var(--mauve-ink); }
+.toggle-switch input:checked ~ .switch-track .switch-knob { left: 14px; }
+.toggle-switch--accent input:checked ~ .switch-track { background: var(--accent); }
+
+.hero-head-tools {
+  display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0;
+  margin-left: auto;
 }
 .hero-head .period-label { margin: 0; font-size: 12px; color: var(--text-soft); flex-wrap: wrap; }
 .hero-head .watch-ref { margin-left: 0; }
-.hero-chart-row { display: flex; align-items: stretch; min-width: 0; }
+.hero-head .watch-ref-btn { padding: 3px 8px; }
+.hero-icon-actions { display: inline-flex; align-items: center; gap: 3px; }
+.hero-icon-btn {
+  position: relative; width: 32px; height: 32px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: var(--r-ctl);
+  background: var(--card); color: var(--text-soft); cursor: pointer;
+}
+.hero-icon-btn:hover { color: var(--accent); border-color: var(--accent); }
+.hero-icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hero-icon-btn svg { display: block; width: 16px; height: 16px; }
+.hero-icon-badge {
+  position: absolute; top: -4px; right: -4px;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent);
+  font-size: 12px; font-weight: 600; line-height: 1;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.hero-body {
+  display: grid; grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--sp-4); align-items: stretch; min-width: 0;
+}
+/* `align-self: start` : si le texte d'un « i » ouvert fait dépasser la
+   colonne, le bloc graphe garde sa hauteur naturelle et le curseur reste
+   collé sous le tracé (seule la colonne dépasse, temporairement). */
+.hero-chart-row {
+  display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2);
+  min-width: 0; align-self: start;
+}
 .hero-chart-row .chart-stack { flex: 1; min-width: 0; }
-.hero-zones {
-  display: flex; align-items: stretch; width: 100%; min-width: 0;
-  margin-top: var(--sp-3);
+
+/* Colonne de lecture : 4 cartes compactes (mauve, mauve clair, blanche,
+   bleu) + liste blanche. Elle prend la hauteur du bloc graphe et répartit
+   ses cartes pour que le bas de la dernière tombe sur le bas du graphe.
+   Trois blocs pleins colorés au plus, conformément à la charte (#48 §2). */
+.hero-read {
+  min-width: 0; align-self: stretch;
+  display: flex; flex-direction: column; justify-content: space-between; gap: var(--sp-2);
 }
-.hero-zone {
-  flex: 1 1 0; min-width: 0; height: 44px;
-  display: flex; align-items: flex-start; padding: 6px 10px;
-  border-top: 3px solid var(--neutral); background: var(--card);
-  color: var(--text-soft); font-size: 12px; line-height: 1.2;
+.hero-read-card {
+  position: relative; flex: 1 1 auto; min-width: 0;
+  display: flex; flex-direction: column; gap: 0;
+  padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--r-card);
+  background: var(--card); color: var(--text);
+  opacity: 0; transform: translateY(24px);
+  transition: opacity .5s ease, transform .5s ease;
 }
-.hero-zone.z-good { border-top-color: var(--good); }
-.hero-zone.z-bad { border-top-color: var(--bad); }
-.hero-zone.z-neutral { border-top-color: var(--neutral); }
-.hero-zone[aria-current="true"] { background: var(--good-bg); color: var(--good-ink); border-top-color: var(--good); }
-.hero-zone.z-bad[aria-current="true"] { background: var(--bad-bg); color: var(--bad-ink); border-top-color: var(--bad); }
-.hero-zone.z-neutral[aria-current="true"] { background: var(--neutral-bg); color: var(--text); border-top-color: var(--neutral); }
-.hero-zone-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.hero-zone-label {
-  font-size: 12px; font-weight: 600; white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+.hero-read-card:nth-child(1) { transition-delay: 0s; }
+.hero-read-card:nth-child(2) { transition-delay: .12s; }
+.hero-read-card:nth-child(3) { transition-delay: .24s; }
+.hero-read-card:nth-child(4) { transition-delay: .36s; }
+.hero-read.is-revealed .hero-read-card { opacity: 1; transform: none; }
+.hero-read-card.is-perf { background: var(--mauve); border-color: var(--mauve); color: var(--mauve-text); }
+.hero-read-card.is-ecart { background: var(--mauve-soft); border-color: var(--mauve); color: var(--mauve-text); }
+.hero-read-card.is-dist { background: var(--card); border-color: var(--border); color: var(--text); }
+.hero-read-card.is-pot { background: var(--good-bg); border-color: var(--good-bg); color: var(--good-ink); }
+.hero-read-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  min-height: 32px;
 }
-.hero-zone-bound { font-size: 12px; opacity: .8; white-space: nowrap; }
+.hero-read-title { font-size: 13px; font-weight: 600; line-height: 1.3; }
+/* Zone cliquable de 32 px ; le disque visible du « i » fait 24 px. */
+.hero-info-btn {
+  position: relative; flex: 0 0 32px; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent;
+  color: inherit; cursor: pointer;
+  font-family: var(--font-text); font-style: italic; font-weight: 600;
+  font-size: 13px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+}
+.hero-info-btn::before {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 24px; height: 24px; margin: -12px 0 0 -12px;
+  border: 1px solid currentColor; border-radius: 50%; box-sizing: border-box;
+}
+.hero-info-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hero-read-value-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  flex-wrap: wrap; row-gap: 4px; min-width: 0; line-height: 1;
+}
+.hero-read-main {
+  display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
+}
+.hero-read-value {
+  font-family: var(--font-num); font-size: 32px; font-weight: 300; line-height: 1;
+  letter-spacing: -.01em; color: inherit;
+}
+.hero-read-unit { font-size: 12px; color: inherit; white-space: nowrap; }
+.hero-read-sub {
+  display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap;
+  margin-top: 2px; font-size: 12px; line-height: 1.2; color: inherit;
+}
+.hero-read-sub-label { font-size: 12px; font-weight: 600; }
+.hero-read-chip {
+  flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
+  background: var(--card); color: var(--text-soft); border-radius: var(--r-pill);
+  padding: 3px 10px; font-size: 12px; font-weight: 600; line-height: 1.3;
+  white-space: nowrap;
+}
+.hero-read-chip.good { color: var(--good-ink); }
+.hero-read-chip.bad { color: var(--bad-ink); }
+.hero-read-chip.neutral { color: var(--text-soft); }
+.hero-read-dot {
+  width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: transparent;
+}
+.hero-read-dot.good { background: var(--good); }
+.hero-read-dot.bad { background: var(--bad); }
+.hero-read-dot.neutral { display: none; }
+.hero-read-info {
+  margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: inherit;
+}
+.hero-read-list {
+  flex: 0 0 auto;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--r-card);
+  padding: 0 16px; opacity: 0; transform: translateY(24px);
+  transition: opacity .5s ease .5s, transform .5s ease .5s;
+}
+.hero-read.is-revealed .hero-read-list { opacity: 1; transform: none; }
+.hero-list-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  height: 32px; padding: 0; border-bottom: 1px solid var(--border); font-size: 13px;
+  min-width: 0;
+}
+.hero-list-row:last-child { border-bottom: none; }
+.hero-list-title {
+  flex: 1 1 auto; min-width: 0; color: var(--text-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hero-list-right {
+  flex: 0 1 auto; min-width: 0; display: flex; align-items: center;
+  justify-content: flex-end; gap: var(--sp-2);
+}
+.hero-list-value {
+  flex: 0 0 auto;
+  font-family: var(--font-num); font-size: 18px; font-weight: 300; color: var(--text);
+  white-space: nowrap;
+}
+.hero-list-label {
+  flex: 0 1 auto; min-width: 0; font-size: 12px; color: var(--text-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
 #chart { width: 100%; height: var(--chart-h-hero); }
-@media (max-width: 900px) {
-  .verdict-main { flex-direction: column; gap: var(--sp-5); }
-  .verdict-head { min-width: 0; }
-  .hero-zones { overflow-x: auto; padding-bottom: 2px; }
-  .hero-zone { flex: 0 0 170px; }
-  .hero-actions { margin-left: 0; }
+/* Repli responsive (adaptation à l'écran, pas un choix) : sous 1100 px la
+   colonne passe sous le graphe, en deux colonnes de cartes. */
+@media (max-width: 1099.98px) {
+  .hero-body { grid-template-columns: minmax(0, 1fr); }
+  .hero-body .hero-read {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-3);
+  }
+  .hero-body .hero-read-list { grid-column: 1 / -1; }
 }
-@media (max-width: 640px) {
-  .verdict-band { padding: var(--sp-5); }
-  .verdict-blocks { grid-template-columns: 1fr; }
+@media (max-width: 560px) {
   .hero { padding: var(--sp-4); }
-  .hero-controls { align-items: flex-start; }
-  .toggle-group { width: 100%; }
+  .hero-body .hero-read {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero-period-row { align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-read-card, .hero-read-list {
+    opacity: 1; transform: none; transition: none; transition-delay: 0s;
+  }
 }
 
 /* Curseur du graphe héro (design B-2) : overlay SVG posé sur #chart. */
@@ -1193,39 +1330,42 @@ input:focus-visible, a:focus-visible {
 .measure-overlay .mea-bg { fill: var(--card); stroke: var(--border); stroke-width: 1; }
 .measure-overlay .mea-text { fill: var(--text); font-size: 12px; font-weight: 500; }
 .measure-overlay .mea-text.mea-strong { font-weight: 700; }
-.hero-controls {
-  display: flex; align-items: flex-end; gap: var(--sp-5); flex-wrap: wrap;
-  padding: var(--sp-2) 4px 0;
+
+/* Ligne unique sous le tracé : pastilles de dates · curseur · filet · deux
+   interrupteurs de régression (le sélecteur de taille apparaît avec « fenêtre
+   fixe »). `flex-wrap` laisse la ligne se replier sur écran étroit. */
+.hero-period-row {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0;
 }
-.toggle-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.toggle-group-label {
-  font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
-  color: var(--text-soft);
+.hero-date-chip {
+  display: inline-flex; align-items: center; flex: 0 0 auto;
+  height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+  background: var(--bg-sunk); color: var(--text);
+  font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.toggles { display: flex; gap: 8px; padding: 0; flex-wrap: wrap; align-items: center; }
-.toggles label.toggle-pill {
-  font-size: 13px; color: var(--text-soft); height: 34px; padding: 0 12px;
-  border: 1px solid var(--border-strong); border-radius: var(--r-pill);
-  background: var(--card); display: inline-flex; gap: 8px; align-items: center;
-  cursor: pointer; white-space: nowrap;
-  transition: background .15s, color .15s, border-color .15s;
+.hero-period-row .period {
+  flex: 1 1 60px; min-width: 60px; padding: 5px 4px; height: 32px;
+  display: flex; align-items: center;
 }
-.toggles label.toggle-pill:hover { border-color: var(--accent); color: var(--text); }
-.toggles label.toggle-pill:has(input:checked) {
-  background: var(--good-bg); border-color: var(--good-bg); color: var(--good-ink);
+.hero-period-row .dual-slider { width: 100%; }
+.hero-period-sep {
+  flex: 0 0 1px; width: 1px; height: 24px; background: var(--border-strong);
 }
-.toggles label.toggle-pill:has(input:focus-visible) {
-  outline: 2px solid var(--accent); outline-offset: 2px;
+.hero-reg-toggles {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0;
 }
-.toggles label.toggle-pill.disabled { opacity: .45; cursor: not-allowed; }
-.toggles select {
+.hero-reg-toggles select {
   height: 28px; padding: 0 8px;
   font-size: 12px; font-family: inherit; color: var(--text);
   background: var(--field); border: 1px solid var(--border-strong);
   border-radius: var(--r-ctl); cursor: pointer;
 }
-.hero-actions { display: flex; gap: 8px; align-items: center; margin-left: auto; flex-wrap: wrap; }
-.hero-actions .export-btn { margin-left: 0; }
+/* Sous 760 px la ligne des réglages passe sous celle des dates : le filet
+   n'aurait plus rien à séparer et resterait seul en tête de ligne. */
+@media (max-width: 759px) {
+  .hero-period-sep { display: none; }
+}
 
 /* --- Slider de période à deux poignées --- */
 .period { padding: var(--sp-3) 4px var(--sp-2); }
@@ -1259,15 +1399,7 @@ input:focus-visible, a:focus-visible {
 }
 .ds-input::-webkit-slider-thumb:active { cursor: grabbing; }
 
-/* --- KPI grid --- */
-/* Tuiles calmes sous le graphe (les métriques clés sont dans la bande verdict).
-   Plafond de 5 colonnes : au-delà, les tuiles s'aplatissent et les libellés
-   passent à la ligne. Le contenu élargi ne doit pas les étirer. */
-.kpis {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--sp-4);
-}
-@media (min-width: 1400px) { .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* --- KPI (tuiles du portefeuille et des autres espaces) --- */
 .kpi { padding: 20px; background: var(--card); }
 .kpi .k-title { font-size: 12px; color: var(--text-soft); margin-bottom: 8px; }
 .kpi .k-value {
@@ -1281,13 +1413,6 @@ input:focus-visible, a:focus-visible {
 .k-label.good { color: var(--good-ink); background: var(--good-bg); }
 .k-label.bad { color: var(--bad-ink); background: var(--bad-bg); }
 .k-label.neutral { color: var(--text-soft); background: var(--neutral-bg); }
-
-/* --- Layout indicateurs : grille de tuiles calmes --- */
-/* La carte vedette + jauge est remplacée par la bande verdict et la règle des
-   zones (charte #48) ; il ne reste ici que la rangée `.kpis`. */
-
-/* jauge valorisation */
-/* Remplacée par la règle des zones du graphe héro (fiche 4.13). */
 
 /* --- Sections analytiques (graphes) --- */
 /* Hauteurs des graphes : SOURCE UNIQUE config.py (CHART_HEIGHT_*, servies par

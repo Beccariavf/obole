@@ -6,7 +6,7 @@
 import { api } from "./api.js";
 import { applyMeta } from "./thresholds.js";
 import { searchMixin } from "./search.js";
-import { navMixin } from "./nav.js";
+import { navMixin, RAIL_COLLAPSED_KEY } from "./nav.js";
 import { screenerMixin } from "./screener.js";
 import { indicesMixin } from "./indices.js";
 import { chartsMixin } from "./charts.js";
@@ -28,6 +28,18 @@ import { earningsMixin } from "./earnings.js";
 import { watchlistMixin } from "./watchlist.js";
 import { calendarMixin } from "./calendar.js";
 import { convictionMixin } from "./conviction-mixin.js";
+
+// Le module est chargé dans l'en-tête : on applique la préférence de rail replié
+// avant qu'Alpine ne rende la coquille (évite un saut de mise en page).
+function railCollapsedInitial() {
+  try {
+    return typeof window !== "undefined" && !!window.localStorage
+      && window.localStorage.getItem(RAIL_COLLAPSED_KEY) === "1";
+  } catch { return false; }
+}
+if (typeof document !== "undefined" && railCollapsedInitial()) {
+  document.documentElement.classList.add("rail-collapsed");
+}
 
 // Enregistre le composant via alpine:init pour garantir qu'il est défini
 // AVANT qu'Alpine n'initialise le DOM (évite la race entre les scripts defer).
@@ -53,6 +65,13 @@ export function obole() {
     _winPrevSync: null,     // état de synchro avant activation (restauré à la désactivation)
     periodFocused: false,   // la zone période a le focus clavier (flèches actives)
     live: null,             // indicateurs recalculés client (valo/potentiels/perf/écart-type)
+    // Colonne de lecture du Résumé (suite #48) : « i » ouvert, révélation au
+    // défilement (jamais persistée).
+    heroInfo: null,
+    kpiRevealed: false,
+    _heroRevealData: null,
+    // Rail gauche repliable (préférence locale `obole.rail.collapsed`).
+    railCollapsed: railCollapsedInitial(),
     suggestions: [],        // résultats d'autocomplétion en cours
     showInfo: {},           // info-bulles cliquables (c.id -> true/false)
     _searchTimer: null,
@@ -191,6 +210,8 @@ export function obole() {
       // section demandée. On la rend idempotente.
       if (this._initialized) return;
       this._initialized = true;
+      // Préférence de rail replié d'abord (synchrone, avant tout await).
+      this.loadRailPreference();
       // Bouton « retour » du navigateur : le hash porte la fiche + la section
       // (`#RI.PA/quantitatif`). On s'abonne avant le premier chargement.
       window.addEventListener("hashchange", () => this.onHashChange());

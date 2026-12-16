@@ -45,6 +45,45 @@ describe("verdict z — format d'affichage français", () => {
   });
 });
 
+
+describe("colonne de lecture du Résumé (suite #48)", () => {
+  it("kpiList() ne garde que tendance ou corrélation/bêta (pas de doublon)", () => {
+    const comp = obole();
+    comp.live = null;
+    comp.data = {
+      kind_payload: "stock",
+      indicators: {
+        trend: { value: null, label: "Haussière", good: true },
+        correlation: { value: 0.8, label: "Corrélés", good: null },
+        beta: { value: 1.2, label: "Offensif", good: null },
+      },
+    };
+    expect(comp.kpiList().map((k) => k.key)).toEqual(["trend"]);
+    comp.data.kind_payload = "ratio";
+    expect(comp.kpiList().map((k) => k.key)).toEqual(["corr", "beta"]);
+  });
+
+  it("heroPerfInfo() précise le traitement des dividendes", () => {
+    const comp = obole();
+    comp.withDividends = true;
+    expect(comp.heroPerfInfo()).toContain("dividendes réinvestis");
+    comp.withDividends = false;
+    expect(comp.heroPerfInfo()).toContain("hors dividendes");
+  });
+
+  it("rangeStartLabel / rangeEndLabel encadrent le curseur en dates françaises courtes", () => {
+    const comp = { ...chartsMixin };
+    comp.data = { chart: { dates: ["2003-04-28", "2006-12-21", "2026-12-16"] } };
+    comp.rangeStart = 0;
+    comp.rangeEnd = 2;
+    expect(comp.visibleRange()).toEqual([0, 2]);
+    expect(comp.rangeStartLabel()).toBe("28 avr. 2003");
+    expect(comp.rangeEndLabel()).toBe("16 déc. 2026");
+    comp.rangeStart = 1;
+    expect(comp.rangeStartLabel()).toBe("21 déc. 2006");
+  });
+});
+
 describe("classify — seuils de labels", () => {
   it("renvoie le premier label dont la borne est dépassée", () => {
     expect(classify(-3, LABELS.distance)).toBe("Décotée");

@@ -142,7 +142,7 @@ describe("rendu de la grille", () => {
     expect(comp({ data: null }).summaryCards()).toEqual([]);
   });
 
-  it("lit la ligne Prix juste de la carte Valorisation pour le verdict", () => {
+  it("lit la ligne Prix juste de la carte Valorisation pour la lecture", () => {
     const cards = [
       { id: "profil", rows: [] },
       {
@@ -155,7 +155,7 @@ describe("rendu de la grille", () => {
     const c = comp({ data: { identity: {}, summary: cards } });
     expect(c.summaryFairPriceRow().key).toBe("fair_price");
     expect(c.summaryHasFairPrice()).toBe(true);
-    // Absente ou sans valeur : le verdict bascule sur le Potentiel 10 ans.
+    // Absente ou sans valeur : pas de ligne Prix juste dans la colonne de lecture.
     expect(comp({ data: { identity: {}, summary: [{ id: "valorisation", rows: [] }] } }).summaryHasFairPrice()).toBe(false);
     expect(comp().summaryHasFairPrice()).toBe(false);
   });

@@ -35,6 +35,7 @@ Le langage visuel : charte, jetons et conventions de graphiques.
 | Framboise : « mal » seulement | `--bad` ; `--bad-bg` / `--bad-ink` | `#C81E45` ; `#F8E0E6` / `#8E1230` |
 | Neutre | `--neutral` / `--neutral-bg` | `#5F6074` / `#F1ECE2` |
 | Mauve : droite d'Obole (fond / trait / texte sur fond) | `--mauve` / `--mauve-ink` / `--mauve-text` | `#E4CBEE` / `#9550B4` / `#6B2E86` |
+| Mauve clair (Écart-type du Résumé) | `--mauve-soft` | `#F4E9F8` |
 | Pêche : prix juste, valorisation (fond / trait / texte sur fond) | `--peche` / `--peche-ink` / `--peche-text` | `#F9D2B4` / `#C9611E` / `#7A3509` |
 | Dividende (catégoriel, jamais un jugement) | `--teal` / `--teal-bg` | `#0D7A70` / `#DCF3F0` |
 
@@ -61,6 +62,7 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   | bien-ink / bien pâle | 8.15 |
   | mal-ink / mal pâle | 7.37 |
   | mauve-text / mauve | 5.96 |
+  | mauve-text / mauve-soft | 7.57 |
   | pêche-text / pêche | 6.37 |
   | teal / blanc | 5.20 |
   | neutre / neutre pâle | 5.23 |
@@ -74,11 +76,47 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   (`DISTANCE_SIGMA_LABELS` / `LABEL_POLARITY` via `/api/meta`) selon sa polarité, la zone du
   dernier cours **allumée** et sa borne en plein. Droite d'Obole mauve 2 px, bornes ±1σ/±2σ
   en pointillés mauve légers, cours électrique 2 px, grille horizontale seule. Une seule
-  étiquette de lecture (pastille du curseur « cours · z σ »). La **règle des zones** est une
-  rangée sous le graphe (du plus décoté au plus cher), zone courante en `aria-current` ;
-  `hero-zones.js::zoneIndex` est testé contre le label serveur. Le Résumé s'ouvre sur une
-  **bande verdict** : z en Oswald 72 px + label + phrase, et trois blocs pleins (Potentiel
-  5 ans, Performance passée, Prix juste — ou Potentiel 10 ans si pas de prix juste).
+  étiquette de lecture (pastille du curseur « cours · z σ »). `hero-zones.js::zoneIndex` et
+  `zoneFill` pilotent le tracé (testés contre le label serveur) ; la règle des zones sous le
+  graphe a disparu.
+- **Colonne de lecture du Résumé (suite #48)** : plus de bande verdict séparée ni de section
+  « Indicateurs » — chaque chiffre n'apparaît qu'une fois dans le Résumé. Le graphe héro tient
+  la colonne de gauche ; à droite, une **seule disposition** : la colonne de 320 px
+  (`aside.hero-read`) **à côté** du graphe, sans bascule utilisateur ni préférence
+  `localStorage`. Seul le **repli responsive** subsiste : sous 1100 px de fenêtre, elle passe
+  sous le graphe en grille de deux cartes par rangée, puis en colonne unique à 560 px et
+  moins (adaptation à l'écran, pas un choix). Elle porte quatre **cartes compactes** — Performance
+  passée (mauve), Écart-type (mauve clair `--mauve-soft`), Distance à la droite (blanche),
+  Potentiel / an · 5 ans avec le 10 ans en sous-ligne 12 px (bleu) — puis une liste blanche
+  compacte (Prix juste + note en `title`, tendance ou corrélation/bêta pour un ratio, lignes
+  de 32 px sur une seule ligne, libellé long tronqué avec le texte complet en `title`). Carte
+  compacte : rembourrage 12 × 16 px ; ligne 1 = titre 13 px/600 + bouton « i » à droite ;
+  ligne 2 = valeur Oswald 32 px + unité à sa suite, et **pastille de jugement alignée à droite
+  sur la même ligne** (plus de pastille sur sa propre ligne ; si la largeur de carte manque,
+  la pastille passe à la ligne suivante, alignée à droite, plutôt que de recouvrir la valeur).
+  Le champ `good` pilote le point de 6 px (bleu/rouge, jamais vert) et
+  le bouton « i » (24 px, zone cliquable 32 px) déplie une seule explication à la fois (Échap
+  ou second clic referme) ; le « i » de la distance porte `verdictPhrase()`. **Règle de
+  hauteur** : la grille du héro est en `align-items: stretch` et la colonne en `flex` /
+  `gap: 8px` (`flex: 1 1 auto` sur les cartes) : à 1280 × 800, 1440 × 900 et 1680 × 1050,
+  rail ouvert ou replié, le haut est aligné et `bas(.hero-read) = bas(.hero-chart-row)`
+  (±1 px, le bloc graphe + curseur) — ni vide sous la colonne, ni débordement. Seul le texte
+  du « i » ouvert peut dépasser temporairement. Les cartes montent une par une (0,5 s,
+  décalage 120 ms) au premier défilement ≥ 16 px ou au plus tard 1,2 s après le rendu du
+  graphe, une fois par fiche chargée ; `prefers-reduced-motion` les affiche immédiatement. En
+  tête de carte, plus de titre « Cours et droite d'Obole » : cinq interrupteurs d'affichage
+  (Dividendes réinvestis, Moyennes mobiles, Échelle log, Événements, Transactions)
+  partagent une seule ligne au-dessus du tracé (la ligne des outils se replie à droite sous
+  les interrupteurs quand la largeur ne suffit pas, sous environ 1440 px), puis la plage de
+  dates, la puce de fenêtre de confiance et deux boutons-icônes 32 px (Export CSV, Événements
+  avec compteur). Sous le tracé, une ligne unique encadre le curseur de période de deux
+  pastilles de dates françaises courtes (début et fin visibles), sépare d'un filet vertical
+  puis place à droite les deux interrupteurs « Synchroniser la droite avec la période » et
+  « Fenêtre fixe » (avec son sélecteur de taille quand elle est active) ; le bloc
+  `.hero-controls` et ses groupes Régression / Affichage ont disparu, chaque liaison native
+  (`x-model`, `:disabled`, `@change`, `:title`) étant conservée. Les interrupteurs reprennent
+  le style de la maquette (libellé + piste 30 × 18 px, bouton blanc) : affichage allumé en
+  `--mauve-ink`, régression allumée en `--accent`, éteint en `--border-strong`.
 - **Format français à l'affichage** : virgule décimale, signe moins typographique, montants
   d'axe en k / M / Md (`separators: ", "`), sans toucher aux valeurs.
 
@@ -191,8 +229,8 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   Thèse & Société, Résultats, Valorisation, Risque & dynamique.
 - **Un espace est une PAGE, pas une couche.** Les six espaces sont des vues **sœurs** de
   l'analyse dans `.app-main` (`.app-view.view-<espace>`), sur lesquelles `x-show` bascule :
-  le rail reste donc visible ET cliquable en permanence, et passer d'un espace à l'autre
-  est un clic. Avant, chaque espace était une modale plein écran (98vw) posée sur la
+  le rail reste donc visible ET cliquable en permanence (sauf replié, voir l'exception
+  ci-dessous), et passer d'un espace à l'autre est un clic. Avant, chaque espace était une modale plein écran (98vw) posée sur la
   fiche : elle recouvrait le rail, donc il fallait fermer pour changer d'espace. Les
   **couches secondaires** restent des overlays (zoom de graphe, export, événements, import
   CSV, jeu de conviction, détails du portefeuille) : ce sont des gestes ponctuels, ils
@@ -227,6 +265,16 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   en dessous un rail étiqueté coûterait plus qu'il n'apporte.
 - Le contenu est **fluide, plafonné à 1560 px** (au lieu de 1100 px figés) : la largeur
   gagnée fait tenir une colonne de plus, elle n'étire pas les tuiles (plancher 380 px).
+- **Exception voulue : rail gauche repliable (suite #48).** Un bouton en pied du rail
+  (`aria-label="Masquer le menu"`, `aria-expanded`) replie complètement le rail : la
+  grille `.app-shell` passe à une seule colonne de contenu (plafond 1560 px conservé) et
+  l'état vit dans `localStorage` `obole.rail.collapsed`. Replié, un bouton fixe 32 × 32
+  (`aria-label="Afficher le menu"`, `--card` + ombre de la charte, à `--head-top`) reste en
+  haut à gauche dans une gouttière réservée pour ne jamais recouvrir la recherche ; il
+  rouvre le rail. La préférence est appliquée dès le chargement du module `app.js` (pas de
+  flash), et chaque bascule redimensionne les tracés Plotly visibles (`resizeViewPlots`).
+  Sous 900 px (rail en bandeau horizontal), le bouton de repli est masqué et le rail reste
+  affiché. Échap, la marque et les espaces gardent leur comportement.
 - **La recherche est le rang 1 d'un en-tête collant à deux rangs** (recherche, puis
   onglets de section collés dessous), dans la colonne Analyse — ni dans le rail (le rail
   porte les *espaces*, pas l'entrée d'une espace), ni en bandeau global (une vue occupant
