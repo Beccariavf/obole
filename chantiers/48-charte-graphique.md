@@ -222,3 +222,10 @@ lui, fonctionne).
   droite), boutons-icônes Export CSV / Événements / bascule de colonne, et rail gauche
   repliable mémorisé en `obole.rail.collapsed` (exception documentée dans `design.md`
   §Navigation).
+- **Suite : colonne de lecture compacte** — la bascule « dessous » et la préférence
+  `obole.resume.kpiLayout` sont supprimées (une seule disposition à côté du graphe, repli
+  responsive conservé sous 1100 px) ; cartes compactes 12 × 16 px, valeur Oswald 32 px et
+  pastille de jugement sur la même ligne, lignes de liste 32 px ; la colonne est étirée sur
+  la hauteur du bloc graphe (`align-items: stretch`) et son bas coïncide avec
+  `.hero-chart-row` à 1280, 1440 et 1680 px, rail ouvert ou replié (hauteur du tracé
+  inchangée).

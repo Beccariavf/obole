@@ -28,7 +28,7 @@ test("charte : polices locales et aucune requête hors 127.0.0.1", async ({ page
   expect(polices.oswald, "Oswald 300 doit être chargée").toBe(true);
   expect(polices.fontFamily).toContain("Oswald");
   expect(polices.fontWeight).toBe("300");
-  // Colonne de lecture du Résumé : chiffre-clé Oswald 300 48 px (charte #48 §1).
-  expect(polices.fontSize).toBe("48px");
+  // Colonne de lecture compacte du Résumé : chiffre-clé Oswald 300 32 px (charte #48 §1).
+  expect(polices.fontSize).toBe("32px");
   expect(requetesExternes, "aucune requête ne doit sortir de 127.0.0.1").toEqual([]);
 });

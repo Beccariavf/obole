@@ -314,25 +314,11 @@
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 14V2.5M4 3h7l-1.5 2.5L11 8H4"></path></svg>
                 <span class="hero-icon-badge" x-show="events().length" x-text="events().length"></span>
               </button>
-              <div class="hero-layout-switch" role="group" aria-label="Place des indicateurs">
-                <button type="button" data-kpi-layout="side"
-                        :aria-pressed="kpiLayout === 'side' ? 'true' : 'false'"
-                        aria-label="Indicateurs à droite" title="Indicateurs à droite"
-                        @click="setKpiLayout('side')">
-                  <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><rect x="1" y="1" width="10" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"></rect><rect x="13" y="1" width="4" height="12" rx="1.5" fill="currentColor"></rect></svg>
-                </button>
-                <button type="button" data-kpi-layout="below"
-                        :aria-pressed="kpiLayout === 'below' ? 'true' : 'false'"
-                        aria-label="Indicateurs dessous" title="Indicateurs dessous"
-                        @click="setKpiLayout('below')">
-                  <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><rect x="1" y="1" width="16" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"></rect><rect x="1" y="11" width="16" height="2.5" rx="1.2" fill="currentColor"></rect></svg>
-                </button>
-              </div>
             </div>
           </div>
         </div>
 
-        <div class="hero-body" :class="kpiLayout === 'below' ? 'is-below' : 'is-side'">
+        <div class="hero-body">
           <div class="hero-chart-row">
             <div class="chart-stack"><div id="chart"></div></div>
             <!-- Ligne unique sous le tracé : les deux pastilles de dates encadrent
@@ -376,9 +362,9 @@
             </div>
           </div>
 
-          <!-- Colonne de lecture de la droite (suite #48) : quatre cartes et une
-               liste blanche compacte ; elle passe sous le graphe en « dessous »
-               ou sous 1100 px. Les valeurs restent dans le DOM même masquées. -->
+          <!-- Colonne de lecture de la droite (suite #48) : quatre cartes
+               compactes et une liste blanche ; elle passe sous le graphe
+               sous 1100 px. Les valeurs restent dans le DOM même masquées. -->
           <aside class="hero-read" :class="{ 'is-revealed': kpiRevealed && _heroRevealData === data }" aria-label="Lecture de la droite">
             <div class="hero-read-card is-perf" data-card="perf">
               <div class="hero-read-head">
@@ -389,13 +375,15 @@
                         @click="toggleHeroInfo('perf')">i</button>
               </div>
               <div class="hero-read-value-row">
-                <span class="hero-read-value" x-text="pctDisplay(ind('perf_passee'))"></span>
-                <span class="hero-read-unit">par an</span>
+                <span class="hero-read-main">
+                  <span class="hero-read-value" x-text="pctDisplay(ind('perf_passee'))"></span>
+                  <span class="hero-read-unit">par an</span>
+                </span>
+                <span class="hero-read-chip" :class="polarity(ind('perf_passee').good)">
+                  <span class="hero-read-dot" :class="polarity(ind('perf_passee').good)" aria-hidden="true"></span>
+                  <span x-text="ind('perf_passee').label || '—'"></span>
+                </span>
               </div>
-              <span class="hero-read-chip" :class="polarity(ind('perf_passee').good)">
-                <span class="hero-read-dot" :class="polarity(ind('perf_passee').good)" aria-hidden="true"></span>
-                <span x-text="ind('perf_passee').label || '—'"></span>
-              </span>
               <p class="hero-read-info" x-show="heroInfo === 'perf'" x-text="heroPerfInfo()"></p>
             </div>
 
@@ -408,13 +396,15 @@
                         @click="toggleHeroInfo('ecart')">i</button>
               </div>
               <div class="hero-read-value-row">
-                <span class="hero-read-value" x-text="pctDisplay(ind('ecart_type'))"></span>
-                <span class="hero-read-unit">volatilité</span>
+                <span class="hero-read-main">
+                  <span class="hero-read-value" x-text="pctDisplay(ind('ecart_type'))"></span>
+                  <span class="hero-read-unit">volatilité</span>
+                </span>
+                <span class="hero-read-chip" :class="polarity(ind('ecart_type').good)">
+                  <span class="hero-read-dot" :class="polarity(ind('ecart_type').good)" aria-hidden="true"></span>
+                  <span x-text="ind('ecart_type').label || '—'"></span>
+                </span>
               </div>
-              <span class="hero-read-chip" :class="polarity(ind('ecart_type').good)">
-                <span class="hero-read-dot" :class="polarity(ind('ecart_type').good)" aria-hidden="true"></span>
-                <span x-text="ind('ecart_type').label || '—'"></span>
-              </span>
               <p class="hero-read-info" x-show="heroInfo === 'ecart'">La largeur de la bande ±1σ : de combien le cours s’écarte d’habitude de sa droite.</p>
             </div>
 
@@ -427,13 +417,15 @@
                         @click="toggleHeroInfo('distance')">i</button>
               </div>
               <div class="hero-read-value-row">
-                <span class="hero-read-value" x-text="fmtVerdictZ(ind('distance_sigma').value)"></span>
-                <span class="hero-read-unit">σ</span>
+                <span class="hero-read-main">
+                  <span class="hero-read-value" x-text="fmtVerdictZ(ind('distance_sigma').value)"></span>
+                  <span class="hero-read-unit">σ</span>
+                </span>
+                <span class="hero-read-chip" :class="polarity(ind('distance_sigma').good)">
+                  <span class="hero-read-dot" :class="polarity(ind('distance_sigma').good)" aria-hidden="true"></span>
+                  <span x-text="ind('distance_sigma').label || '—'"></span>
+                </span>
               </div>
-              <span class="hero-read-chip" :class="polarity(ind('distance_sigma').good)">
-                <span class="hero-read-dot" :class="polarity(ind('distance_sigma').good)" aria-hidden="true"></span>
-                <span x-text="ind('distance_sigma').label || '—'"></span>
-              </span>
               <p class="hero-read-info" x-show="heroInfo === 'distance'" x-text="verdictPhrase()"></p>
             </div>
 
@@ -446,16 +438,18 @@
                         @click="toggleHeroInfo('potential')">i</button>
               </div>
               <div class="hero-read-value-row">
-                <span class="hero-read-value" x-text="pctDisplay(ind('potential_5y'))"></span>
+                <span class="hero-read-main">
+                  <span class="hero-read-value" x-text="pctDisplay(ind('potential_5y'))"></span>
+                </span>
+                <span class="hero-read-chip" :class="polarity(ind('potential_5y').good)">
+                  <span class="hero-read-dot" :class="polarity(ind('potential_5y').good)" aria-hidden="true"></span>
+                  <span x-text="ind('potential_5y').label || '—'"></span>
+                </span>
               </div>
               <div class="hero-read-sub">
                 <span x-text="'10 ans : ' + pctDisplay(ind('potential_10y'))"></span>
                 <span class="hero-read-sub-label" x-text="ind('potential_10y').label || '—'"></span>
               </div>
-              <span class="hero-read-chip" :class="polarity(ind('potential_5y').good)">
-                <span class="hero-read-dot" :class="polarity(ind('potential_5y').good)" aria-hidden="true"></span>
-                <span x-text="ind('potential_5y').label || '—'"></span>
-              </span>
               <p class="hero-read-info" x-show="heroInfo === 'potential'">Le rendement annuel nécessaire pour rejoindre la droite dans 5 ans (et 10 ans).</p>
             </div>
 

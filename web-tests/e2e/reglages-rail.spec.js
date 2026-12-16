@@ -59,9 +59,10 @@ test("les cinq interrupteurs d'affichage partagent le même haut et rien ne déb
     "un libellé de dates long ne doit pas faire passer les outils à la ligne",
   ).toBe(headHeight);
 
-  // Les trois boutons-icônes (et les deux états de la bascule de colonne) font
-  // 32 × 32 ; le nom accessible des événements suit le compteur.
-  for (const label of ["Exporter en CSV", "Événements", "Indicateurs à droite", "Indicateurs dessous"]) {
+  // Les deux boutons-icônes font 32 × 32 ; le nom accessible des événements
+  // suit le compteur. La bascule de disposition de la colonne a disparu.
+  await expect(page.locator("[data-kpi-layout]")).toHaveCount(0);
+  for (const label of ["Exporter en CSV", "Événements"]) {
     const box = await page.getByRole("button", { name: label, exact: true }).boundingBox();
     expect(box, `bouton « ${label} » mesurable`).not.toBeNull();
     expect(Math.round(box.width)).toBe(32);

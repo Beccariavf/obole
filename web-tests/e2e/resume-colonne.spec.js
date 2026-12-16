@@ -1,15 +1,19 @@
 import { expect, test } from "@playwright/test";
 
 // Colonne de lecture du Résumé (suite #48) : chiffres principaux à côté du
-// graphe, « i » explicatifs repliés, bascule de place persistée et recalcul
-// live de l'écart-type au changement de période.
+// graphe, « i » explicatifs repliés, colonne compacte calée sur la hauteur du
+// graphe et recalcul live de l'écart-type au changement de période.
 
-async function loadResume(page) {
-  await page.goto("/#RI.PA/resume");
+async function waitResume(page) {
   await expect(page.locator(".header")).toBeVisible({ timeout: 30_000 });
   await expect
     .poll(async () => page.locator("#chart .scatterlayer .trace").count(), { timeout: 30_000 })
     .toBeGreaterThan(0);
+}
+
+async function loadResume(page) {
+  await page.goto("/#RI.PA/resume");
+  await waitResume(page);
 }
 
 test("colonne de lecture : les quatre chiffres et la liste sont affichés", async ({ page }) => {
@@ -67,47 +71,60 @@ test("colonne de lecture : le « i » ouvre puis referme son texte, un seul à l
   await expect(perf.locator(".hero-info-btn")).toHaveAttribute("aria-expanded", "false");
 });
 
-test("colonne de lecture : la bascule « dessous » place la colonne sous le graphe et persiste", async ({
+test("colonne de lecture : compacte et calée sur la hauteur du graphe, rail ouvert ou replié", async ({
   page,
 }) => {
-  await loadResume(page);
-  const aside = page.locator(".hero-read");
-  const chart = page.locator(".hero-chart-row");
-  await expect(page.locator("[data-kpi-layout='side']")).toHaveAttribute("aria-pressed", "true");
-  const sideAside = await aside.boundingBox();
-  const sideChart = await chart.boundingBox();
-  expect(sideAside.x).toBeGreaterThan(sideChart.x + sideChart.width - 1);
-  const plotWidth = () => page.evaluate(() => {
-    const gd = document.getElementById("chart");
-    return gd?._fullLayout?.width || gd?.querySelector(".main-svg")?.getBoundingClientRect().width || 0;
-  });
-  const sidePlotWidth = await plotWidth();
+  const sizes = [
+    { width: 1280, height: 800 },
+    { width: 1440, height: 900 },
+    { width: 1680, height: 1050 },
+  ];
+  for (let i = 0; i < sizes.length; i++) {
+    await page.setViewportSize(sizes[i]);
+    if (i === 0) await loadResume(page);
+    else {
+      await page.reload();
+      await waitResume(page);
+    }
+    await page.evaluate(() => window.scrollTo(0, 20));
+    await expect(page.locator(".hero-read")).toHaveClass(/is-revealed/);
+    // Une seule disposition : plus aucun bouton de bascule.
+    await expect(page.locator("[data-kpi-layout]")).toHaveCount(0);
 
-  await page.locator("[data-kpi-layout='below']").click();
-  await expect(page.locator("[data-kpi-layout='below']")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("[data-kpi-layout='side']")).toHaveAttribute("aria-pressed", "false");
-  const belowAside = await aside.boundingBox();
-  const belowChart = await chart.boundingBox();
-  expect(belowAside.y).toBeGreaterThan(belowChart.y + belowChart.height - 1);
-  // Le graphe est redimensionné sur la largeur pleine de la carte, et Plotly a
-  // réellement reflowé (pas seulement le conteneur CSS).
-  await expect.poll(async () => (await chart.boundingBox()).width).toBeGreaterThan(sideChart.width + 10);
-  await expect.poll(plotWidth).toBeGreaterThan(sidePlotWidth + 10);
-  // La liste occupe la largeur de la rangée sous les quatre cartes.
-  const list = await page.locator(".hero-read-list").boundingBox();
-  expect(list.width).toBeGreaterThan(belowAside.width - 2);
+    const measure = () => page.evaluate(() => {
+      const a = document.querySelector(".hero-read").getBoundingClientRect();
+      const c = document.querySelector(".hero-chart-row").getBoundingClientRect();
+      return {
+        topA: a.top,
+        bottomA: a.bottom,
+        topC: c.top,
+        bottomC: c.bottom,
+        collapsed: document.documentElement.classList.contains("rail-collapsed"),
+      };
+    });
 
-  await page.reload();
-  await expect(page.locator(".header")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator("[data-kpi-layout='below']")).toHaveAttribute("aria-pressed", "true");
-  await expect
-    .poll(async () => {
-      const a = await page.locator(".hero-read").boundingBox();
-      const c = await page.locator(".hero-chart-row").boundingBox();
-      return c && a ? a.y > c.y + c.height - 1 : false;
-    })
-    .toBe(true);
-  expect(await page.evaluate(() => localStorage.getItem("obole.resume.kpiLayout"))).toBe("below");
+    for (const collapsed of [false, true]) {
+      if (collapsed) {
+        await page.getByRole("button", { name: "Masquer le menu" }).click();
+        await expect.poll(async () => (await measure()).collapsed).toBe(true);
+      }
+      await expect
+        .poll(async () => {
+          const m = await measure();
+          return Math.max(
+            Math.abs(m.topA - m.topC),
+            Math.abs(m.bottomA - m.bottomC),
+          );
+        })
+        .toBeLessThanOrEqual(1);
+      const m = await measure();
+      expect(Math.abs(m.topA - m.topC)).toBeLessThanOrEqual(1);
+      expect(m.bottomA).toBeLessThanOrEqual(m.bottomC + 1);
+      expect(m.bottomA).toBeGreaterThanOrEqual(m.bottomC - 1);
+    }
+    await page.getByRole("button", { name: "Afficher le menu" }).click();
+    await expect.poll(async () => (await measure()).collapsed).toBe(false);
+  }
 });
 
 test("colonne de lecture : changer de période met à jour l'écart-type affiché", async ({ page }) => {

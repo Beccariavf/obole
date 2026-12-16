@@ -12,9 +12,8 @@ import { zoneIndex, zoneFill } from "./hero-zones.js";
 // Enveloppe d'affichage des voiles σ du graphe héro (±2σ).
 const HERO_ENVELOPE_SIGMA = 2;
 
-// Colonne de lecture du Résumé (suite #48) : préférence d'affichage locale et
-// arrivée au défilement (seuils d'INTERFACE, aucun seuil métier).
-const KPI_LAYOUT_KEY = "obole.resume.kpiLayout";
+// Colonne de lecture du Résumé (suite #48) : arrivée au défilement (seuils
+// d'INTERFACE, aucun seuil métier).
 const HERO_REVEAL_SCROLL_PX = 16;
 const HERO_REVEAL_DELAY_MS = 1200;
 
@@ -426,59 +425,6 @@ export const chartsMixin = {
   },
 
   // --- Colonne de lecture du Résumé (suite #48) --------------------------
-
-  // Préférence d'affichage de la colonne (localStorage, aucune route) :
-  // "side" (à droite du graphe, défaut) ou "below" (sous le graphe).
-  loadKpiLayoutPreference() {
-    try {
-      const v = typeof window !== "undefined" && window.localStorage
-        ? window.localStorage.getItem(KPI_LAYOUT_KEY)
-        : null;
-      if (v === "side" || v === "below") this.kpiLayout = v;
-      else this.kpiLayout = "side";
-    } catch {
-      this.kpiLayout = "side";
-    }
-  },
-
-  setKpiLayout(layout) {
-    if (layout !== "side" && layout !== "below") return;
-    if (this.kpiLayout === layout) return;
-    this.kpiLayout = layout;
-    try {
-      if (typeof window !== "undefined" && window.localStorage) {
-        window.localStorage.setItem(KPI_LAYOUT_KEY, layout);
-      }
-    } catch { /* stockage indisponible (navigation privée) : préférence non persistée */ }
-    const run = () => this.resizeHeroChartAfterLayout();
-    if (typeof this.$nextTick === "function") this.$nextTick(run);
-    else run();
-  },
-
-  // Le passage d'une colonne à l'autre change la largeur du graphe : Plotly
-  // doit être redimensionné explicitement (responsive n'écoute que window.resize).
-  resizeHeroChartAfterLayout() {
-    if (typeof document === "undefined") return;
-    const run = () => {
-      const node = document.getElementById("chart");
-      if (!node) return;
-      const trace = typeof window !== "undefined" ? window.Plotly : null;
-      if (trace && trace.Plots && typeof trace.Plots.resize === "function"
-          && node.classList.contains("js-plotly-plot")) {
-        try {
-          Promise.resolve(trace.Plots.resize(node))
-            .then(() => {
-              if (typeof this._setupCursor === "function") this._setupCursor();
-            })
-            .catch(() => { /* tracé purgé entre-temps */ });
-        } catch { /* tracé purgé entre-temps */ }
-      } else if (typeof this.scheduleRedraw === "function") {
-        this.scheduleRedraw();
-      }
-    };
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
-    else run();
-  },
 
   // Une seule explication ouverte à la fois dans la colonne de lecture.
   toggleHeroInfo(id) {

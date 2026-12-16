@@ -81,32 +81,39 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   graphe a disparu.
 - **Colonne de lecture du Résumé (suite #48)** : plus de bande verdict séparée ni de section
   « Indicateurs » — chaque chiffre n'apparaît qu'une fois dans le Résumé. Le graphe héro tient
-  la colonne de gauche ; à droite, une colonne de 320 px (`aside.hero-read`, passe sous le
-  graphe sous 1100 px ou par la bascule segmentée mémorisée dans `localStorage`
-  `obole.resume.kpiLayout`) porte quatre cartes — Performance passée (mauve), Écart-type
-  (mauve clair `--mauve-soft`), Distance à la droite (blanche), Potentiel / an · 5 ans avec le
-  10 ans en sous-ligne (bleu) — puis une liste blanche compacte (Prix juste + note en `title`,
-  tendance ou corrélation/bêta pour un ratio). Chaque carte affiche une pastille blanche à
-  point de 6 px pilotée par la polarité `good` (bleu/rouge, jamais vert) et un bouton « i »
-  (24 px, zone cliquable 32 px) qui déplie une seule explication à la fois (Échap ou second
-  clic referme) ; le « i » de la distance porte `verdictPhrase()`. Les cartes montent une par
-  une (0,5 s, décalage 120 ms) au premier défilement ≥ 16 px ou au plus tard 1,2 s après le
-  rendu du graphe, une fois par fiche chargée ; `prefers-reduced-motion` les affiche
-  immédiatement. En tête de carte, plus de titre « Cours et droite d'Obole » : cinq
-  interrupteurs d'affichage (Dividendes réinvestis, Moyennes mobiles, Échelle log,
-  Événements, Transactions) partagent une seule ligne au-dessus du tracé (la ligne des
-  outils se replie à droite sous les interrupteurs quand la largeur ne suffit pas, sous
-  environ 1440 px), puis la plage de dates, la puce de fenêtre de confiance et trois
-  boutons-icônes 32 px (Export CSV, Événements avec compteur, bascule de la colonne de
-  lecture). Sous le tracé, une ligne
-  unique encadre le curseur de période de deux pastilles de dates françaises courtes
-  (début et fin visibles), sépare d'un filet vertical puis place à droite les deux
-  interrupteurs « Synchroniser la droite avec la période » et « Fenêtre fixe » (avec son
-  sélecteur de taille quand elle est active) ; le bloc `.hero-controls` et ses groupes
-  Régression / Affichage ont disparu, chaque liaison native (`x-model`, `:disabled`,
-  `@change`, `:title`) étant conservée. Les interrupteurs reprennent le style de la
-  maquette (libellé + piste 30 × 18 px, bouton blanc) : affichage allumé en `--mauve-ink`,
-  régression allumée en `--accent`, éteint en `--border-strong`.
+  la colonne de gauche ; à droite, une **seule disposition** : la colonne de 320 px
+  (`aside.hero-read`) **à côté** du graphe, sans bascule utilisateur ni préférence
+  `localStorage`. Seul le **repli responsive** subsiste : sous 1100 px de fenêtre, elle passe
+  sous le graphe (rangée de cartes ; adaptation à l'écran, pas un choix). Elle porte quatre
+  **cartes compactes** — Performance passée (mauve), Écart-type (mauve clair `--mauve-soft`),
+  Distance à la droite (blanche), Potentiel / an · 5 ans avec le 10 ans en sous-ligne 12 px
+  (bleu) — puis une liste blanche compacte (Prix juste + note en `title`, tendance ou
+  corrélation/bêta pour un ratio, lignes de 32 px). Carte compacte : rembourrage 12 × 16 px ;
+  ligne 1 = titre 13 px/600 + bouton « i » à droite ; ligne 2 = valeur Oswald 32 px + unité à
+  sa suite, et **pastille de jugement alignée à droite sur la même ligne** (plus de pastille
+  sur sa propre ligne). Le champ `good` pilote le point de 6 px (bleu/rouge, jamais vert) et
+  le bouton « i » (24 px, zone cliquable 32 px) déplie une seule explication à la fois (Échap
+  ou second clic referme) ; le « i » de la distance porte `verdictPhrase()`. **Règle de
+  hauteur** : la grille du héro est en `align-items: stretch` et la colonne en `flex` /
+  `gap: 8px` (`flex: 1 1 auto` sur les cartes) : à 1280 × 800, 1440 × 900 et 1680 × 1050,
+  rail ouvert ou replié, le haut est aligné et `bas(.hero-read) = bas(.hero-chart-row)`
+  (±1 px, le bloc graphe + curseur) — ni vide sous la colonne, ni débordement. Seul le texte
+  du « i » ouvert peut dépasser temporairement. Les cartes montent une par une (0,5 s,
+  décalage 120 ms) au premier défilement ≥ 16 px ou au plus tard 1,2 s après le rendu du
+  graphe, une fois par fiche chargée ; `prefers-reduced-motion` les affiche immédiatement. En
+  tête de carte, plus de titre « Cours et droite d'Obole » : cinq interrupteurs d'affichage
+  (Dividendes réinvestis, Moyennes mobiles, Échelle log, Événements, Transactions)
+  partagent une seule ligne au-dessus du tracé (la ligne des outils se replie à droite sous
+  les interrupteurs quand la largeur ne suffit pas, sous environ 1440 px), puis la plage de
+  dates, la puce de fenêtre de confiance et deux boutons-icônes 32 px (Export CSV, Événements
+  avec compteur). Sous le tracé, une ligne unique encadre le curseur de période de deux
+  pastilles de dates françaises courtes (début et fin visibles), sépare d'un filet vertical
+  puis place à droite les deux interrupteurs « Synchroniser la droite avec la période » et
+  « Fenêtre fixe » (avec son sélecteur de taille quand elle est active) ; le bloc
+  `.hero-controls` et ses groupes Régression / Affichage ont disparu, chaque liaison native
+  (`x-model`, `:disabled`, `@change`, `:title`) étant conservée. Les interrupteurs reprennent
+  le style de la maquette (libellé + piste 30 × 18 px, bouton blanc) : affichage allumé en
+  `--mauve-ink`, régression allumée en `--accent`, éteint en `--border-strong`.
 - **Format français à l'affichage** : virgule décimale, signe moins typographique, montants
   d'axe en k / M / Md (`separators: ", "`), sans toucher aux valeurs.
 
