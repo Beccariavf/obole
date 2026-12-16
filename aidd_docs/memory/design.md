@@ -210,6 +210,14 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   (site IR fluide, ISIN 170 px, LEI 250 px, bouton aligné sur les champs), repliée en
   deux colonnes sous 900 px et une sous 520 px. Aucune couleur de jugement : les
   types de source et le compteur restent neutres.
+- **Résumé financier et carte Métier** (#49) : pour une financière, les lignes sans
+  objet disparaissent (jamais « -- ») — Marges, ROCE/ROIC, Dette nette/EBITDA,
+  couverture des intérêts, P/FCF, P/OCF, P/S, croissance du CA. La carte **Métier**
+  affiche les KPI du profil : banque = coefficient d'exploitation et coût du risque
+  (pb) ; assureur = croissance de la CSM 1A. Santé porte le ratio CET1 (banque) ou le
+  ratio Solvabilité II (assureur). Dans la calculatrice, le **P/TBV justifié** est un
+  multiple suggéré cliquable, stylé en **pêche** (`--peche` / `--peche-text`, tonalité
+  valorisation) — jamais bleu/rouge, réservés au jugement `good`.
 - **Risque & dynamique** (#33) : deux étages à axe X partagé — chute
   depuis le plus haut (aire neutre gris/ardoise) et volatilité `RISK_VOL_WINDOW`
   (ligne d'accent). Le seuil d'anomalie est une pointillée neutre ; **seuls** les

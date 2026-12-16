@@ -84,14 +84,14 @@ pour un assureur, CET1 / Solvabilité II), et une calculatrice qui propose le PE
 
 ## 5. Critères d'acceptation
 
-- [ ] `GET /api/stock/ACA.PA` et `CS.PA` : P/E et P/B non nuls dans le Résumé.
-- [ ] Aucune ligne Marges/ROCE/ROIC/Dette nette/EBITDA/croissance du CA pour ACA et CS.
-- [ ] Tableau des comptes : années dans le même ordre pour ACA, CS et OR.
-- [ ] ACA : BPA, actif net tangible par action, P/TBV, ROTE, coefficient d'exploitation
+- [x] `GET /api/stock/ACA.PA` et `CS.PA` : P/E et P/B non nuls dans le Résumé.
+- [x] Aucune ligne Marges/ROCE/ROIC/Dette nette/EBITDA/croissance du CA pour ACA et CS.
+- [x] Tableau des comptes : années dans le même ordre pour ACA, CS et OR.
+- [x] ACA : BPA, actif net tangible par action, P/TBV, ROTE, coefficient d'exploitation
       calculés depuis yfinance ; coût du risque « -- » tant que non saisi.
-- [ ] Calculatrice : méthodes PER et P/TBV pour ACA, P/TBV justifié affiché.
-- [ ] Un import CSV de « Ratio CET1 » pour ACA apparaît dans la carte Santé.
-- [ ] Les quatre portes de `coding-assertions.md` vertes, `npm test` vert, e2e vert,
+- [x] Calculatrice : méthodes PER et P/TBV pour ACA, P/TBV justifié affiché.
+- [x] Un import CSV de « Ratio CET1 » pour ACA apparaît dans la carte Santé.
+- [x] Les quatre portes de `coding-assertions.md` vertes, `npm test` vert, e2e vert,
       `pytest -m network` vert (Pernod `z = −3.81`).
 
 ## 6. Invariants préservés
@@ -111,4 +111,18 @@ pour un assureur, CET1 / Solvabilité II), et une calculatrice qui propose le PE
 
 ## 8. Note de reprise
 
-_(vide — chantier non commencé)_
+- **J1 livré** : snapshot de marché et instantanés dividende construits à la requête
+  depuis l'identité (`MODEL_VERSION` 9), lignes sans objet retirées du Résumé financier,
+  années du tableau normalisées en décroissant, rendement TTM d'ACA documenté comme
+  limite yfinance dans `data.md` §Dégradation (deux versements 2026 : 1,13 € + 0,57 €).
+- **J2 livré** : taxonomie financière complète (`FINANCIAL_METRICS`, dérivés partagés
+  `_derive`/recalcul manuel), profil banque/assureur (`engine/financial.py`), Résumé
+  financier (Valorisation P/TBV, Rentabilité ROTE, carte Métier, Santé CET1/Solvabilité II,
+  Croissance Revenus/BPA), calculatrice PER + P/TBV avec `justified_ptbv` et réglages
+  « Financières ». `identity.financial_profile` est exposé ; `/api/meta` et
+  `get_method_reference` portent `summary_colors`.
+- Validation : portes hors réseau, `npm test`, e2e (`OBOLE_E2E_PORT=8049`), test réseau
+  Pernod et preuve serveur ACA/CS sur 8049 avec base jetable. Coût du risque, encours,
+  CSM, CET1 et Solvabilité II restent saisis/importés (jamais inventés depuis yfinance) ;
+  ROTE moyen ouverture/clôture, ROE clôture (convention documentée) ; pas de retraitement
+  AT1.

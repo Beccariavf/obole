@@ -33,6 +33,16 @@ flowchart LR
 - La décimation des séries de graphe (`services/serialize._downsample`) conserve le premier
   **et le dernier** point : le dernier cours reste le point courant du graphe et des KPI
   live (sinon ils s'arrêtaient quelques séances avant l'en-tête).
+- **Schéma financier (#49)** : `config.FINANCIAL_METRICS` est la source unique des
+  postes (Revenus ← `Operating Revenue`/`Total Revenue`, Charges d'exploitation ←
+  `Operating Expense`, Bénéfice net ← `Net Income Common Stockholders`/`Net Income`,
+  BNPA dilué ← `Diluted EPS` sinon Bénéfice net ÷ actions, Actif net ←
+  `Stockholders Equity`, Écarts ← `Goodwill And Other Intangible Assets`, actions ←
+  `Ordinary Shares Number`). Coût du risque, encours de crédits, CSM, CET1 et
+  Solvabilité II ne sont jamais déduits de yfinance : saisie/import (#50). ROTE utilise
+  l'actif net tangible moyen (ouverture + clôture si les deux exercices existent, sinon
+  clôture) ; ROE reste sur la clôture. Les colonnes d'exercice sont triées du plus
+  récent au plus ancien pour tous les schémas.
 
 ## Reproducibility
 
