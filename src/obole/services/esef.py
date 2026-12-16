@@ -8,6 +8,7 @@ valeur (schéma/profil/devise via l'identité) et le statut de la collecte.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from obole import config
@@ -20,6 +21,17 @@ from obole.models import CompanyKind
 VERSIONS = ("latest", "reported")
 _STATUS_ORDER = config.ESEF_STATUSES
 _RECENT_ERRORS_LIMIT = 20
+_TICKER_RE = re.compile(r"^[A-Z0-9.\-=^]{1,24}$")
+
+
+def normalize_ticker(raw: object) -> str:
+    """Ticker Yahoo nettoyé (majuscules) ou `ValueError` si vide/illisible."""
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("Ticker requis")
+    key = raw.strip().upper()
+    if not _TICKER_RE.match(key):
+        raise ValueError(f"Ticker invalide : {raw!r}")
+    return key
 
 
 def _identity_context(ticker: str, *, allow_network: bool) -> tuple[CompanyKind, str, str | None]:
@@ -92,7 +104,7 @@ def status() -> dict[str, Any]:
 
 def accounts(ticker: object, version: str = "latest") -> dict[str, Any]:
     """Comptes officiels mappés d'une valeur + liste de ses dépôts ESEF."""
-    key = esef_data.normalize_ticker(ticker)
+    key = normalize_ticker(ticker)
     if version not in VERSIONS:
         raise ValueError(f"Version ESEF invalide : {version!r} (attendu : {', '.join(VERSIONS)})")
     filings = esef_data.list_filings(key)
@@ -116,8 +128,3 @@ def accounts(ticker: object, version: str = "latest") -> dict[str, Any]:
         },
         "filings": filings,
     }
-
-
-def recent_errors_count() -> int:
-    """Longueur du journal d'erreurs retourné par `status()` (borne documentée)."""
-    return _RECENT_ERRORS_LIMIT

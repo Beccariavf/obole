@@ -161,6 +161,8 @@ class TestAccountsApiEtMcp:
         assert bad.status_code == 422
         invalid_ticker = client.get("/api/esef/%20?version=latest")
         assert invalid_ticker.status_code == 422
+        weird_ticker = client.get("/api/esef/!!!?version=latest")
+        assert weird_ticker.status_code == 422
 
     def test_ticker_sans_depot_renvoie_vide_sans_erreur(self, monkeypatch):
         monkeypatch.setattr(
@@ -209,6 +211,13 @@ class TestAccountsApiEtMcp:
             )
         assert result.is_error is True
         assert "Version ESEF invalide" in result.content[0].text
+
+    @pytest.mark.anyio
+    async def test_outil_mcp_ticker_invalide(self):
+        async with Client(mcp_server.mcp) as client:
+            result = await client.call_tool("get_official_accounts", {"ticker": "pas un ticker"})
+        assert result.is_error is True
+        assert "Ticker invalide" in result.content[0].text
 
 
 class TestUnivers:
@@ -271,11 +280,13 @@ class TestSyncPurgeEtSansDepot:
     def test_sync_purge_cache_fundamentals_et_enregistre_derniere_execution(self, monkeypatch):
         monkeypatch.setattr(config, "ESEF_REQUEST_PAUSE_S", 0.0)
         cache.put("RNO.PA", "fundamentals", {"stale": True})
+        cache.put("RNO.PA", "fundamentals_missing", True)
         url = "https://example.test/rno.zip"
         records = [_api_record("rno.zip", url=url)]
         summary = esef_sync.run_sync(["RNO.PA"], client=FakeClient(records, {url: _zip_bytes()}))
         assert summary.facts_written == 1
         assert cache.get("RNO.PA", "fundamentals", config.TTL_FUNDAMENTALS) is None
+        assert cache.get("RNO.PA", "fundamentals_missing", config.TTL_MISSING_FUNDAMENTALS) is None
         state = esef.last_sync_run()
         assert state is not None
         assert state["facts_written"] == 1
@@ -286,3 +297,12 @@ class TestSyncPurgeEtSansDepot:
         summary = esef_sync.run_sync(["ALNTG.PA"], client=FakeClient(records=[]))
         assert (summary.found, summary.processed, summary.errors) == (0, 0, 0)
         assert summary.facts_written == 0
+
+    def test_sync_ignore_un_ticker_sans_mnemonique_et_continue(self, monkeypatch):
+        # La watchlist accepte ^FCHI ; il n'a pas de mnémonique Euronext et ne
+        # doit pas interrompre le lot ni empêcher l'enregistrement final.
+        monkeypatch.setattr(config, "ESEF_REQUEST_PAUSE_S", 0.0)
+        summary = esef_sync.run_sync(["^FCHI", "RNO.PA"], client=FakeClient(records=[]))
+        assert (summary.found, summary.processed, summary.errors) == (0, 0, 0)
+        assert summary.facts_written == 0
+        assert esef.last_sync_run() is not None

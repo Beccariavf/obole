@@ -39,10 +39,12 @@ flowchart LR
   ~12 mois finissant à la clôture, stocks = faits instantanés à la clôture, année = année
   de la date de clôture (un exercice clos fin juin 2025 vaut 2025), première expression
   dont tous les termes existent. Les unités sont contrôlées : monétaire = une seule devise
-  `iso4217:*`, BPA = devise/actions (`xbrli:shares`), actions = `xbrli:shares`. Si la devise
-  des faits diffère de la devise des comptes yfinance (`Identity.financial_currency`, à
+  `iso4217:*` retenue (la devise attendue si elle figure dans les faits, sinon la devise
+  majoritaire déterministe), BPA = devise/actions (`xbrli:shares`), actions =
+  `xbrli:shares`. Si la devise des comptes yfinance (`Identity.financial_currency`, à
   défaut `currency`, pour les sociétés qui cotent dans une devise et publient dans une
-  autre), aucune valeur ESEF n'est utilisée et un avertissement est journalisé.
+  autre) est absente des faits alors que ceux-ci portent une autre devise, aucune valeur
+  ESEF n'est utilisée et un avertissement est journalisé.
 - **Conventions de signe et de périmètre** : CAPEX = acquisitions corporelles +
   incorporelles en valeur absolue, stocké positif comme dans le tableau yfinance, et
   `Free Cash Flow = Cash-flow d'exploitation − |CAPEX|` ; Dette brute = emprunts courants et

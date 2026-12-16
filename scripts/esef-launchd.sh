@@ -73,6 +73,11 @@ EOF
   uninstall)
     if [ -f "${PLIST}" ]; then
       rm -f "${PLIST}"
+      if [ "${TARGET_DIR}" = "${HOME}/Library/LaunchAgents" ] && command -v launchctl >/dev/null 2>&1; then
+        # Best-effort : décharge l'agent s'il était chargé (sinon le job
+        # resterait actif jusqu'à la déconnexion/au redémarrage).
+        launchctl bootout "gui/$(id -u)/${LABEL}" >/dev/null 2>&1 || true
+      fi
       echo "Agent launchd retiré : ${PLIST}"
     else
       echo "Aucun agent launchd à retirer : ${PLIST}"

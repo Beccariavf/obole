@@ -70,7 +70,9 @@ def _parse_expression(expr: str) -> list[tuple[int, str]]:
                 raise ValueError(f"Concept ESEF invalide dans {expr!r} : {concept!r}")
             terms.append((current_sign, concept))
         else:
-            current_sign = sign if part == "+" else -sign
+            # Le signe unaire initial ne concerne que le premier terme ; les
+            # opérateurs internes portent leur propre signe (+/-).
+            current_sign = 1 if part == "+" else -1
     return terms
 
 
@@ -235,8 +237,11 @@ def map_facts(
 
     Returns:
         Dictionnaire `{année: {métrique: valeur}}` ; une métrique introuvable
-        reste absente (jamais de None ni de zéro inventé). Vide si la devise
-        ESEF diffère de `currency` ou si plusieurs devises coexistent.
+        reste absente (jamais de None ni de zéro inventé). Une seule devise est
+        utilisée pour les montants : `currency` (devise attendue) si elle figure
+        dans les faits, sinon la devise majoritaire déterministe ; si la devise
+        attendue est absente des faits alors que ceux-ci portent une autre devise,
+        aucune valeur ESEF n'est utilisée et un avertissement est journalisé.
     """
     if not facts:
         return {}

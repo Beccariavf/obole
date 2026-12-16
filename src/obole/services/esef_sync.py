@@ -201,6 +201,16 @@ def run_sync(
         existing = {row["file_id"]: row for row in esef.list_filings(ticker)}
         try:
             records = esef.search_filings(ticker, client=client)
+        except ValueError as exc:
+            # Ticker sans mnémonique Euronext exploitable (indice, crypto, symbole
+            # exotique de la watchlist/portefeuille) : simple « aucun dépôt »,
+            # le lot continue et cette valeur n'est pas comptée en erreur.
+            logger.warning(
+                "ESEF %s : ticker ignoré (mnémonique Euronext inexploitable : %s)",
+                safe_label(ticker),
+                safe_label(str(exc)),
+            )
+            continue
         except esef.EsefHttpError as exc:
             summary.errors += 1
             logger.error(

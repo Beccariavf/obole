@@ -351,8 +351,15 @@ def facts_as_reported(ticker: object) -> FactsDict:
 
 
 def purge_fundamentals_cache(ticker: object) -> None:
-    """Purge le cache des comptes du ticker après de nouveaux faits ESEF."""
-    cache.purge_kind(normalize_ticker(ticker), "fundamentals")
+    """Purge le cache des comptes du ticker après de nouveaux faits ESEF.
+
+    Supprime aussi le marqueur négatif `fundamentals_missing` : un titre mis en
+    cache « sans comptes » avant la collecte doit relire les faits officiels,
+    pas rester à None pendant le TTL négatif.
+    """
+    key = normalize_ticker(ticker)
+    cache.purge_kind(key, "fundamentals")
+    cache.purge_kind(key, "fundamentals_missing")
 
 
 def record_sync_run(summary: dict[str, Any]) -> None:

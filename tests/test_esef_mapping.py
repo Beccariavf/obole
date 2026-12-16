@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from obole import config
-from obole.engine.esef_mapping import map_facts
+from obole.engine.esef_mapping import _parse_expression, map_facts
 from obole.models import CompanyKind
 
 
@@ -48,6 +48,10 @@ class TestExpressions:
         out = map_facts(facts, CompanyKind.INDUSTRIAL, "other", "EUR")
         assert out[2025]["Chiffre d'affaires"] == 100.0
         assert out[2024]["Chiffre d'affaires"] == 80.0
+
+    def test_signe_unaire_initial_n_affecte_que_le_premier_terme(self):
+        assert _parse_expression("- x:A + x:B") == [(-1, "x:A"), (1, "x:B")]
+        assert _parse_expression("+ x:A - x:B") == [(1, "x:A"), (-1, "x:B")]
 
     def test_somme_signed_capex_abs_et_fcf(self):
         # Achats reportés négativement (sortie de cash) alors que la table

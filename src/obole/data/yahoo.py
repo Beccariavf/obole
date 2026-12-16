@@ -321,9 +321,12 @@ def fetch_identity_cached(ticker: str) -> Identity | None:
 def fetch_fundamentals(ticker: str, kind: CompanyKind) -> Fundamentals | None:
     """Comptes normalisés + dividende + données brutes de valorisation.
 
-    Reste 100 % « data » : extraction et normalisation, aucun calcul engine. La
-    reconstruction des multiples (qui croise prix×comptes) est faite par
-    services/analysis, qui détient la série de prix. Ici on prépare seulement les
+    Extraction, normalisation et fusion des couches (yfinance → ESEF → manuel) :
+    la correspondance ESEF appelle la fonction pure `engine/esef_mapping.map_facts`
+    sur les faits officiels de `data/esef.py` — exception d'assemblage assumée par
+    le plan #50 pour que la fiche relise des comptes déjà fusionnés et cachés. La
+    reconstruction des multiples (qui croise prix×comptes) reste faite par
+    `services/analysis`, qui détient la série de prix. Ici on prépare seulement les
     postes bruts nécessaires (`valuation_rows`), portés par le modèle.
     Renvoie None si les comptes sont indisponibles (dégradation).
 
