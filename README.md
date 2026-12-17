@@ -198,6 +198,11 @@ obole esef-sync --universe      # screener FR ≥ 500 M€ ∪ watchlist ∪ por
 obole esef-sync --all-known
 ```
 
+Les dépôts se cherchent par mnémonique Euronext, puis par ISIN si la base de l'AMF porte
+un code erroné (cas d'Amundi, Coface, Ayvens, Robertet) : saisir l'ISIN dans « Sources de
+la société » (onglet Résultats) suffit pour qu'une valeur manquante soit trouvée à la
+collecte suivante.
+
 Pour une mise à jour hebdomadaire automatique (lundi 07:30, sans exécution au chargement),
 installez l'agent launchd utilisateur — installation laissée à votre main :
 

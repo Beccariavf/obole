@@ -1,4 +1,4 @@
-"""Fusion yfinance → ESEF → manuel dans les comptes (#50) — hors réseau."""
+"""Fusion yfinance → manuel → ESEF dans les comptes (#50) — hors réseau."""
 
 from __future__ import annotations
 

@@ -75,8 +75,8 @@ Les dépendances vont dans **un seul sens** : `web → api → services → engi
 - **Correspondance ESEF (#50)** : `data/esef_mapping.py` traduit les faits officiels en
   métriques canoniques. C'est une **normalisation pure** (aucune I/O), au même titre que
   `data/fundamentals.build_table` pour yfinance : elle vit donc dans `data/`, pas dans
-  `engine/`, sinon `data/yahoo.py::fetch_fundamentals` (qui fusionne yfinance → ESEF →
-  manuel via `data/fundamentals.merge_sources`, puis cache le résultat) importerait
+  `engine/`, sinon `data/yahoo.py::fetch_fundamentals` (qui fusionne yfinance → manuel →
+  ESEF via `data/fundamentals.merge_sources`, puis cache le résultat) importerait
   `engine/` à contre-sens. Pour la même raison, `financial_profile` (banque/assureur,
   classement d'une étiquette d'industrie comme `CompanyKind`) vit dans `models.py`.
 - **Analyseur iXBRL ciblé (#50)** : `data/ixbrl.py` lit en flux (stdlib `iterparse` +

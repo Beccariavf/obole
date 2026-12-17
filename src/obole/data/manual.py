@@ -2,7 +2,8 @@
 
 Permet d'étendre l'historique des comptes au-delà des ~4-5 ans de yfinance.
 Les données survivent au refresh (table séparée du cache TTL).
-Fusionnées avec yfinance dans fundamentals.build_table via merge_manual().
+Fusionnées par `fundamentals.merge_sources` (ordre yfinance → manuel → ESEF) :
+elles priment sur yfinance, les comptes officiels ESEF priment sur elles.
 
 Le CSV n'est plus limité à 7 métriques : il couvre **toutes** les colonnes du
 tableau des comptes (postes source éditables + ratios dérivés en lecture seule).
