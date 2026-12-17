@@ -14,15 +14,17 @@ flowchart TD
 - `src/obole/api/` : routes FastAPI (`app.py`), uploads bornés (`uploads.py`), service des
   assets avec hash de contenu (`static_files.py`).
 - `src/obole/services/` : cas d'usage partagés API ↔ MCP (analyse, screener, indices,
-  thèse, résultats d'entreprise, portefeuille, watchlist, calendrier, changements,
-  imports, sérialisation, comptes officiels ESEF `esef.py` + collecte `esef_sync.py`).
+  thèse, résultats d'entreprise, marques de versement de dividendes `dividend_marks.py`,
+  portefeuille, watchlist, calendrier, changements, imports, sérialisation, comptes
+  officiels ESEF `esef.py` + collecte `esef_sync.py`).
 - `src/obole/engine/` : calcul pur (régression, labels, qualité, valorisation, dividende,
   portefeuille, screener, risque) — aucune I/O.
 - `src/obole/data/` : I/O uniquement (`yahoo.py`, `cache.py`, `backup.py`, `health.py`,
   `ixbrl.py` analyseur iXBRL en flux, `esef_mapping.py` correspondance
   concepts → métriques (normalisation pure), `esef.py` API info-financière + lectures des comptes
   officiels, tables utilisateur : indices, thèses, portefeuille, points de contrôle,
-  imports, watchlist, références de fenêtre, sources de société et fiches de résultats ;
+  imports, watchlist, références de fenêtre, sources de société, fiches de résultats et
+  marques de versement de dividendes ;
   données dérivées : journal `indicator_snapshots` et tables `esef_filings`/`esef_facts`).
   `services/esef_sync.py` orchestre la collecte ESEF (`obole esef-sync --ticker …` /
   `--universe` / `--all-known`).

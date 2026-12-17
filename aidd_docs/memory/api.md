@@ -4,7 +4,7 @@ La surface HTTP : son style, ses ressources et ses contrats.
 
 ## Style
 
-- REST JSON, FastAPI ; `api/app.py` **expose ~92 routes** et sert aussi le front.
+- REST JSON, FastAPI ; `api/app.py` **expose ~95 routes** et sert aussi le front.
 - Base `/api` ; routes **fines** : elles valident et délèguent à `services/`, jamais à
   `engine/` directement.
 - Assets statiques servis par `api/static_files.py` avec un hash de contenu
@@ -26,6 +26,13 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `PUT`/`DELETE /api/earnings/<ticker>/<period>`) et consigne
   (`GET /api/earnings/<ticker>/prompt`). Le `PUT` de fiche est la route de
   **semis de test et de secours** : l'écriture nominale passe par le MCP.
+- Marques de versement de dividendes (#52) : `GET /api/dividends/<ticker>/marks`
+  (dictionnaire date ISO → type de marque), `PUT /api/dividends/<ticker>/marks/<pay_date>`
+  (corps avec `kind` valant `acompte` ou `exceptionnel`, 422 sinon ou si la date n'est
+  pas ISO stricte) et `DELETE /api/dividends/<ticker>/marks/<pay_date>` (retire la
+  marque).
+  Donnée utilisateur (`dividend_marks`), lue à la requête par `/api/stock/<t>`,
+  jamais écrite par le MCP (aucun outil d'écriture).
 - Calendrier (#47) : `GET /api/calendar?indices=0|1`. Résultats (seulement une
   date **non estimée**), détachements et paiements de dividendes du portefeuille
   détenu ∪ watchlist (∪ membres des indices personnalisés en option), dans la
@@ -56,6 +63,8 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `valuation_chart` (`years`, `fan_growth_span`, `fan_multiple_span`, `y_cap`,
   `gap_ratio_limit`). Le Quantitatif y lit `quant_groups` (industrielles) et
   `financial_quant_groups` (#51 : taxonomie par profil `bank` / `insurer` / `other`).
+  Le bloc `dividend` expose `mark_kinds` (#52 : `config.DIVIDEND_MARK_KINDS`) pour le
+  sélecteur de marque du front.
 - **Résumé financier (#49)** : pour une valeur `kind="financial"`, `summary` omet
   les cartes/lignes sans objet (Marges, ROCE/ROIC, Dette nette/EBITDA, couverture des
   intérêts, P/FCF, P/OCF, P/S, croissance du CA). La carte Valorisation porte P/E, P/B,
@@ -139,6 +148,15 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `line`, `z`, `ecart_type_pct`, `trend_gap_pct`, `pente_pct`) : `a`/`b`/`sigma` permettent
   au front de retracer exactement la droite persistée quand la fenêtre affichée est la
   référence.
+- Dividende « en vigueur » (#52) : `fundamentals.dividend` porte `yield_pct` (dividende
+  en vigueur au dernier cours ÷ dernier cours brut × 100, arrondi à 2 décimales — plus
+  lu de `identity.dividend_yield`), `events` (versements bruts date → montant, pour la
+  carte Versements), `marks` (dict date → `acompte`/`exceptionnel`), `rhythm_alerts`
+  (dates ISO des versements récents au rythme suspect) et `cadence` (int). Les séries
+  `chart.div_yield` / `chart.sh_yield`, le Résumé, la calculatrice
+  (`fundamentals.valuation_calc.dividend_yield`), le portefeuille (`dps_ttm`) et
+  `get_stock_analysis` partagent la même règle `engine/dividends.py`. Aucun outil MCP
+  n'écrit les marques ; les champs sont lus dans le payload sérialisé.
 - `GET /api/stock/<ticker>` et `GET /api/index/<id>` portent `chart.risk` (#33), un
   objet à quatre clés : `drawdown_pct` et `vol_pct` (listes alignées 1:1 sur
   `chart.dates`, même longueur), `vol_threshold_pct` (float ou `null`) et `now`

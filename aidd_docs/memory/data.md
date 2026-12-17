@@ -15,7 +15,8 @@ Les sources, le pipeline et les règles de persistance.
 - **Saisie manuelle** : comptes importés ou corrigés par l'utilisateur (CSV Excel FR,
   export courtier, collage).
 - **Données utilisateur** : portefeuille, thèses, points de contrôle, indices, événements,
-  paramètres, brouillons d'import, sources de société et fiches de résultats.
+  paramètres, brouillons d'import, sources de société, fiches de résultats et marques de
+  versement de dividendes.
 
 ## Pipeline
 
@@ -132,7 +133,7 @@ flowchart LR
   permanent remonte après un nombre borné de tentatives.
 - `OBOLE_CACHE_DB` redirige la base (tests, e2e) ; `OBOLE_DATA_DIR` déplace les données
   utilisateur hors du paquet installé.
-- Le schéma est versionné par `config.SCHEMA_VERSION` (v11) et des migrations dans
+- Le schéma est versionné par `config.SCHEMA_VERSION` (v12) et des migrations dans
   `data/cache.MIGRATIONS` ; une base ancienne est mise à niveau à l'ouverture.
 - Watchlist (#25) : `watchlist_items` (ticker PK, tier 1..3, `added_at` préservé au
   changement de tier) et `ticker_refs` (date ISO de début de la fenêtre de confiance,
@@ -146,6 +147,23 @@ flowchart LR
   périodes coexistent. Ces deux tables sont des données utilisateur, donc
   sauvegardées ; une archive d'avant #46 reste restaurable (tables traitées comme
   vides).
+- Marques de versement (#52) : `dividend_marks` (PK `ticker, pay_date`, `kind`
+  ∈ `config.DIVIDEND_MARK_KINDS` : `acompte` / `exceptionnel`, `created_at` ISO)
+  porte le jugement humain sur un versement précis. Donnée utilisateur, sauvegardée
+  et restaurée (une archive d'avant v12 reste restaurable, table absente = vide) ;
+  jamais écrite par le MCP. Les marques sont lues **à la requête** par
+  `services/analysis` (pas figées dans le cache des comptes) : modifier une marque
+  est visible au rechargement de la fiche sans attendre un TTL.
+- Rendement du dividende « en vigueur » (#52) : `engine/dividends.py` remplace la
+  fenêtre glissante de 365 jours par la somme des `k` derniers versements, `k`
+  étant la cadence déduite des années civiles passées (mode sur 3 années parmi les
+  4 dernières, borné à [1, 4], 1 sans historique). Un versement marqué
+  `exceptionnel` est exclu ; un acompte marqué conserve le rendement d'avant
+  l'acompte jusqu'au solde ; une suspension au-delà de 1,5 cycle met le rendement à
+  0 (le trou BCE 2020-2021 d'ACA reste visible) ; `rhythm_alerts` signale un
+  versement non marqué des 365 derniers jours à moins de 0,6 cycle du précédent.
+  Constants dans `config.py` (`DIVIDEND_CADENCE_*`, `DIVIDEND_SUSPENSION_*`,
+  `DIVIDEND_RHYTHM_ALERT_CYCLE`, `DIVIDEND_MARK_KINDS`).
 - Journal des changements (#36) : `indicator_snapshots` (PK `ticker, day`) garde une
   photo quotidienne des indicateurs de watchlist — tier, cours, z, marge, Pot. 5A,
   écart à la droite, tendance. Chaque `watchlist.run` l'alimente (upsert : la dernière
@@ -174,21 +192,26 @@ flowchart LR
 - Chaque écriture **de données utilisateur** pilotée par l'IA copie la base au préalable
   (`cache.sqlite.bak`) ; les données dérivées (cache, journal `indicator_snapshots`,
   tables ESEF) en sont exclues.
-- **Rendement TTM d'ACA.PA (11,2 %) — limite de yfinance, non maquillée (#49 4.8).**
+- **Rendement d'ACA.PA (#52) — limite de yfinance traitée par la règle et les marques.**
   `yf.Ticker("ACA.PA").dividends` et `info` portent deux versements en 2026 : 1,13 € le
-  26/05/2026 et 0,57 € le 13/10/2026. yfinance en déduit `dividendYield = 11,22 %` et
-  `dividendRate = 1,70` sur douze mois glissants, alors que le dividende annuel de
-  référence est 1,13 €. Obole lit ces instantanés tels quels (`info` -> `Identity`) et
-  agrège les événements par année civile pour `per_share` (2026 = 1,70 €) sans corriger
-  la source : le rendement affiché reste celui de yfinance.
+  26/05/2026 et 0,57 € le 13/10/2026. yfinance en déduit encore `dividendYield = 11,22 %`
+  et `dividendRate = 1,70` sur douze mois glissants, alors que le dividende annuel de
+  référence est 1,13 €. Obole n'utilise plus `identity.dividend_yield` pour `yield_pct` :
+  il applique la règle « dividende en vigueur » (cadence annuelle déduite des années
+  passées → dernier versement 0,57 €, soit ≈ 3,8 % au cours de décembre 2026) et signale
+  le versement du 13/10/2026 par `rhythm_alerts`. L'utilisateur peut le marquer comme
+  `acompte` dans la section Dividende : le rendement revient alors à 1,13 € (~7,6 %) et
+  l'alerte disparaît. La limite de source n'est pas maquillée : elle est rendue visible
+  et corrigible par un geste explicite, persisté dans `dividend_marks`.
 
 ## Sauvegarde
 
 - `data/backup.py` exporte et restaure les données utilisateur en JSON (hors cache),
-  y compris `watchlist_items`, `ticker_refs`, `company_sources` et `earnings_reports`.
-  Les tables dérivées (`cache`, `indicator_snapshots`, `esef_filings`, `esef_facts`) ne
-  sont ni exportées ni restaurées, et la copie de sécurité `cache.sqlite.bak` les vide.
-  Une archive v7 reste restaurable (tables absentes traitées comme vides).
+  y compris `watchlist_items`, `ticker_refs`, `company_sources`, `earnings_reports` et
+  `dividend_marks`. Les tables dérivées (`cache`, `indicator_snapshots`, `esef_filings`,
+  `esef_facts`) ne sont ni exportées ni restaurées, et la copie de sécurité
+  `cache.sqlite.bak` les vide. Une archive v7 (ou v11, sans `dividend_marks`) reste
+  restaurable (tables absentes traitées comme vides).
   `valuation_settings` reste **hors** du registre de
   sauvegarde : l'y ajouter exigerait de préserver la table lors d'une restauration
   d'archive ancienne (sinon les prix justes enregistrés seraient effacés) — gap connu,
