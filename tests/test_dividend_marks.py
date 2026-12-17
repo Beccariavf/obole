@@ -114,7 +114,7 @@ class TestMarkVisibleInStock:
         solde_day = solde.strftime("%Y-%m-%d")
         events = {solde_day: 0.57, previous.strftime("%Y-%m-%d"): 1.13}
         for offset in range(1, 5):
-            older = pd.Timestamp(year=previous.year - offset, month=6, day=15)
+            older = previous - pd.DateOffset(years=offset)
             events[older.strftime("%Y-%m-%d")] = round(1.05 + 0.05 * (4 - offset), 2)
         fund = Fundamentals(
             table=pd.DataFrame({2025: [10.0]}, index=["Chiffre d'affaires"]),

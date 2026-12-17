@@ -214,6 +214,7 @@ export const dividendMixin = {
   async setDividendMark(payDate, kind) {
     const ticker = this.data?.identity?.ticker;
     if (!ticker || this.dividendMarkBusy) return;
+    const queryAtStart = (this.query || "").trim();
     this.dividendMarkError = "";
     this.dividendMarkBusy = true;
     try {
@@ -223,7 +224,13 @@ export const dividendMixin = {
       if (!res || !res.ok) {
         throw new Error(res?.data?.detail || "Échec de l'enregistrement de la marque");
       }
-      await this.load({ keepData: true });
+      // Rechargement silencieux seulement si l'utilisateur est resté sur la
+      // même fiche ; s'il a changé de titre pendant l'appel, chargement normal
+      // (pour réinitialiser plage, comparateur et calculatrice du nouveau titre).
+      const sameFiche =
+        this.data?.identity?.ticker === ticker &&
+        (this.query || "").trim() === queryAtStart;
+      await this.load(sameFiche ? { keepData: true } : undefined);
     } catch (e) {
       this.dividendMarkError = String(e?.message || e);
     } finally {

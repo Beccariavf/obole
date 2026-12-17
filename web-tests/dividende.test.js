@@ -529,6 +529,22 @@ describe("Dividende — carte Versements et marques (#52)", () => {
     }
   });
 
+  it("recharge normalement si l'utilisateur a changé de titre pendant le PUT", async () => {
+    const comp = fiche();
+    comp.load = vi.fn(async () => {});
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => {
+      comp.query = "AI.PA";
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    try {
+      await comp.setDividendMark("2025-12-15", "acompte");
+      expect(comp.load).toHaveBeenCalledWith(undefined);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("le sélecteur lit l'index choisi et envoie la valeur de marque correspondante", async () => {
     const comp = fiche();
     comp.setDividendMark = vi.fn(async () => {});
