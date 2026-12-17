@@ -54,7 +54,8 @@ def meta_payload() -> dict[str, Any]:
     seuils des ratios fondamentaux (`ratio_thresholds`), fenêtres de régression
     non synchronisée (`reg_years_default`/`reg_years_financial`), seuils de
     fiabilité β/ρ (`beta_min_points`/`corr_min_points`), horizons de potentiel,
-    **taxonomie des cartes du Quantitatif** (`quant_groups`), **taxonomie de la
+    **taxonomie des cartes du Quantitatif** (`quant_groups`) et des financières
+    par profil (`financial_quant_groups`), **taxonomie de la
     section Dividende** (`dividend_groups`), polarité couleur du dividende
     (`dividend_colors`) et unité d'affichage par métrique (`metric_units`,
     complétée par les unités du dividende).
@@ -96,6 +97,7 @@ def meta_payload() -> dict[str, Any]:
                 "default_years": config.RISK_DEFAULT_YEARS,
             },
             "quant_groups": config.QUANT_GROUPS,
+            "financial_quant_groups": config.FINANCIAL_QUANT_GROUPS,
             "dividend_groups": config.DIVIDEND_GROUPS,
             # Page Dividende du PORTEFEUILLE (#17.5) : taxonomie des tuiles KPI,
             # polarité couleur et unités — même source unique que le reste.

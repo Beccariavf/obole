@@ -31,6 +31,7 @@ from obole.models import (
     RatioAnalysis,
     ScoredValue,
     StockAnalysis,
+    financial_profile,
 )
 
 
@@ -317,13 +318,19 @@ def _shares_by_year_raw(table: pd.DataFrame) -> dict[int, float]:
     return out
 
 
-def _valuation_calc_payload(fundamentals, prices: PriceSeries, ticker: str) -> dict | None:
+def _valuation_calc_payload(
+    fundamentals, prices: PriceSeries, ticker: str, identity=None
+) -> dict | None:
     """Données de la calculatrice de prix juste (le front recalcule en live).
 
     On fournit les INGRÉDIENTS (métrique par action par exercice, multiple médian
     par période, multiple courant, dividende, paramètres de grille et de couleur)
     — jamais le résultat : le calcul (prix juste, rendement, matrice) est fait
     côté client, avec `engine/valuation_calc.py` comme référence testée.
+
+    `identity` (optionnelle) porte l'industrie : pour une financière, le profil
+    (`bank`/`insurer`/`other`) choisit les bases proposées (#51) — sans requête
+    réseau supplémentaire, l'identité étant déjà chargée par l'appelant.
     """
     if fundamentals is None:
         return None
@@ -337,9 +344,16 @@ def _valuation_calc_payload(fundamentals, prices: PriceSeries, ticker: str) -> d
     rows = fundamentals.valuation_rows or {}
     net_debt_ps = _net_debt_per_share(rows, shares)
     financial = fundamentals.kind is CompanyKind.FINANCIAL
+    profile = config.FINANCIAL_PROFILE_DEFAULT
+    if financial and identity is not None:
+        profile = financial_profile(identity.industry)
     specs = list(config.VALUATION_METRICS)
     if financial:
-        allowed = set(config.VALUATION_METRICS_FINANCIAL)
+        allowed = set(
+            config.VALUATION_METRICS_FINANCIAL.get(
+                profile, config.VALUATION_METRICS_FINANCIAL["other"]
+            )
+        )
         specs = [spec for spec in specs if spec["key"] in allowed]
     else:
         specs = [spec for spec in specs if spec["key"] != "tbv"]
@@ -395,6 +409,13 @@ def _valuation_calc_payload(fundamentals, prices: PriceSeries, ticker: str) -> d
         )
     return {
         "metrics": metrics,
+        "default_metric": (
+            config.VALUATION_DEFAULT_METRIC_FINANCIAL.get(
+                profile, config.VALUATION_DEFAULT_METRIC_FINANCIAL["other"]
+            )
+            if financial
+            else (metrics[0]["key"] if metrics else None)
+        ),
         "justified_ptbv": justified,
         "periods": periods,
         "period_default": config.VALUATION_PERIOD_DEFAULT,
@@ -538,7 +559,9 @@ def analyze(ticker: str, prices: PriceSeries) -> StockAnalysis:
         # calculés AVANT de libérer `valuation_rows` (les séries d'entreprise
         # lisent les postes bruts EBITDA / dette nette).
         fundamentals.valuation_series = _valuation_series(fundamentals, prices, identity.ticker)
-        fundamentals.valuation_calc = _valuation_calc_payload(fundamentals, prices, identity.ticker)
+        fundamentals.valuation_calc = _valuation_calc_payload(
+            fundamentals, prices, identity.ticker, identity
+        )
         fundamentals.valuation_rows = None  # données brutes consommées, on libère
     else:
         warnings.append("Comptes indisponibles (yfinance)")

@@ -477,7 +477,13 @@ export const valorisationMixin = {
     const saved = calc.saved || {};
     const metrics = calc.metrics || [];
     const savedMetric = metrics.find((m) => m.key === saved.metric);
-    const metric = savedMetric || metrics[0] || null;
+    // Base par défaut : choix enregistré, sinon la base désignée par le serveur
+    // (première base servie à défaut) — aucun nom de base en dur ici.
+    const metric =
+      savedMetric ||
+      metrics.find((m) => m.key === calc.default_metric) ||
+      metrics[0] ||
+      null;
     this.valMetric = metric ? metric.key : null;
     this.valPeriod = saved.period || calc.period_default || VALUATION_PERIOD_DEFAULT;
     this.valTarget = saved.target_yield != null ? Number(saved.target_yield) : calc.target_default;

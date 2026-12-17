@@ -851,6 +851,8 @@ RATIO_THRESHOLDS = {
     "ROIC": (10.0, "ge"),  # rentabilité du capital investi (coût du capital ~)
     "Cash conversion": (100.0, "ge"),  # FCF/RN : >100 % = cash réel >= comptable
     "Agilité": (50.0, "ge"),  # FCF/CAPEX : >50 % = flexibilité financière
+    # Financières (#49/#51) : ratio combiné dommages publié (< 100 % = technique rentable)
+    "Ratio combiné": (100.0, "le"),
     # Solvabilité
     "Dette nette / EBITDA": (2.0, "le"),  # < 2x sain ; >= 4x = profil risqué
     "Gearing": (50.0, "le"),  # DN / CP < 50 % = structure prudente
@@ -947,6 +949,148 @@ QUANT_GROUPS = [
     },
 ]
 
+# --- Cartes du Quantitatif d'une FINANCIÈRE (#51) ----------------------------
+# Même forme que `QUANT_GROUPS`, un jeu par profil (`models.financial_profile` :
+# banque, assureur, autre). Source unique exposée par `/api/meta`
+# (`financial_quant_groups`) : le front choisit le jeu selon le profil et ne
+# garde que les cartes dont la métrique existe réellement.
+FINANCIAL_QUANT_GROUPS: dict[str, list[dict]] = {
+    "bank": [
+        {
+            "title": "Rentabilité",
+            "cards": [
+                {
+                    "type": "line",
+                    "title": "Rentabilités (ROTE · ROE · ROA)",
+                    "metrics": ["ROTE", "ROE", "ROA"],
+                },
+                {"type": "bars", "title": "Bénéfice net", "metrics": ["Bénéfice net"]},
+                {"type": "line", "title": "BNPA dilué", "metrics": ["BNPA dilué"]},
+            ],
+        },
+        {
+            "title": "Exploitation & risque",
+            "cards": [
+                {
+                    "type": "line",
+                    "title": "Coefficient d'exploitation",
+                    "metrics": ["Coefficient d'exploitation"],
+                },
+                {
+                    "type": "line",
+                    "title": "Coût du risque (pb)",
+                    "metrics": ["Coût du risque (pb)"],
+                },
+                {
+                    "type": "bars",
+                    "title": "Encours de crédits clients",
+                    "metrics": ["Encours de crédits clients"],
+                },
+            ],
+        },
+        {
+            "title": "Bilan & solvabilité",
+            "cards": [
+                {"type": "line", "title": "Ratio CET1", "metrics": ["Ratio CET1"]},
+                {
+                    "type": "line",
+                    "title": "Actif net tangible par action",
+                    "metrics": ["Actif net tangible par action"],
+                },
+                {"type": "bars", "title": "Actif net", "metrics": ["Actif net"]},
+                {"type": "bars", "title": "Total de l'actif", "metrics": ["Total de l'actif"]},
+                {
+                    "type": "shares",
+                    "title": "Actions en circulation",
+                    "metrics": ["Actions en circulation"],
+                },
+            ],
+        },
+    ],
+    "insurer": [
+        {
+            "title": "Rentabilité",
+            "cards": [
+                {
+                    "type": "line",
+                    "title": "Rentabilités (ROE · ROA)",
+                    "metrics": ["ROE", "ROA"],
+                },
+                {"type": "bars", "title": "Bénéfice net", "metrics": ["Bénéfice net"]},
+                {"type": "line", "title": "BNPA dilué", "metrics": ["BNPA dilué"]},
+                {
+                    "type": "line",
+                    "title": "Ratio combiné (dommages)",
+                    "metrics": ["Ratio combiné"],
+                },
+            ],
+        },
+        {
+            "title": "Valeur & CSM",
+            "cards": [
+                {"type": "bars", "title": "CSM", "metrics": ["CSM"]},
+                {
+                    "type": "bars",
+                    "title": "Capitaux propres + CSM nette",
+                    "metrics": ["Capitaux propres + CSM nette"],
+                },
+                {
+                    "type": "line",
+                    "title": "Capitaux propres + CSM nette par action",
+                    "metrics": ["Capitaux propres + CSM nette par action"],
+                },
+                {
+                    "type": "line",
+                    "title": "Actif net tangible par action",
+                    "metrics": ["Actif net tangible par action"],
+                },
+            ],
+        },
+        {
+            "title": "Solvabilité",
+            "cards": [
+                {
+                    "type": "line",
+                    "title": "Ratio Solvabilité II",
+                    "metrics": ["Ratio Solvabilité II"],
+                },
+                {"type": "bars", "title": "Actif net", "metrics": ["Actif net"]},
+                {
+                    "type": "shares",
+                    "title": "Actions en circulation",
+                    "metrics": ["Actions en circulation"],
+                },
+            ],
+        },
+    ],
+    "other": [
+        {
+            "title": "Rentabilité",
+            "cards": [
+                {
+                    "type": "line",
+                    "title": "Rentabilités (ROE · ROA)",
+                    "metrics": ["ROE", "ROA"],
+                },
+                {"type": "bars", "title": "Bénéfice net", "metrics": ["Bénéfice net"]},
+                {"type": "line", "title": "BNPA dilué", "metrics": ["BNPA dilué"]},
+            ],
+        },
+        {
+            "title": "Bilan",
+            "cards": [
+                {"type": "bars", "title": "Actif net", "metrics": ["Actif net"]},
+                {"type": "bars", "title": "Total de l'actif", "metrics": ["Total de l'actif"]},
+                {
+                    "type": "shares",
+                    "title": "Actions en circulation",
+                    "metrics": ["Actions en circulation"],
+                },
+            ],
+        },
+    ],
+}
+
 # Unité d'AFFICHAGE par métrique du Quantitatif (pour l'axe Y et les pastilles) :
 # "pct" (%) ou "mult" (multiple, ex. 2,47×). Toute métrique absente est un
 # montant ("money"). SOURCE UNIQUE : exposée au front par /api/meta
@@ -973,6 +1117,7 @@ METRIC_UNITS: dict[str, str] = {
     "Coefficient d'exploitation": "pct",
     "Ratio CET1": "pct",
     "Ratio Solvabilité II": "pct",
+    "Ratio combiné": "pct",
     # Multiples (sans dimension, exprimés en « × »)
     "PER": "mult",
     "P/FCF": "mult",
@@ -1054,6 +1199,9 @@ FINANCIAL_METRICS: tuple[tuple[str, str], ...] = (
     ("Coût du risque", "source"),
     ("Encours de crédits clients", "source"),
     ("CSM", "source"),
+    # Ratio combiné dommages publié par l'assureur (#51) : jamais déduit de
+    # yfinance ni de l'ESEF, saisi ou importé (chiffre publié).
+    ("Ratio combiné", "source"),
     ("Ratio CET1", "source"),
     ("Ratio Solvabilité II", "source"),
     # -- Ratios dérivés -------------------------------------------------------
@@ -1064,6 +1212,10 @@ FINANCIAL_METRICS: tuple[tuple[str, str], ...] = (
     ("ROTE", "derived"),
     ("Coefficient d'exploitation", "derived"),
     ("Coût du risque (pb)", "derived"),
+    # Assureurs (#51) : sous IFRS 17, la CSM (profits futurs des contrats) est au
+    # passif ; on l'ajoute à l'actif net après impôt normatif.
+    ("Capitaux propres + CSM nette", "derived"),
+    ("Capitaux propres + CSM nette par action", "derived"),
 )
 
 # UNION des deux schémas (ordre stable, sans doublon). Sert la reconnaissance à
@@ -1511,6 +1663,19 @@ VALUATION_METRICS: list[ValuationMetricSpec] = [
         "multiple_step": 0.2,
     },
     {
+        # Assureurs (#51) : capitaux propres + CSM nette, déjà par action.
+        # Le multiple historique « P/(CP+CSM) » n'existe pas dans
+        # `fundamentals.valuation` : la médiane reste vide, sans erreur.
+        "key": "csm_book",
+        "label": "Capitaux propres + CSM nette/Action",
+        "metric": "Capitaux propres + CSM nette par action",
+        "multiple": "P/(CP+CSM)",
+        "per_share": True,
+        "enterprise": False,
+        "unit": "money",
+        "multiple_step": 0.1,
+    },
+    {
         # Financières (#49 4.7) : la ligne est DÉJÀ par action (dérivée).
         "key": "tbv",
         "label": "Actif net tangible/Action",
@@ -1533,9 +1698,22 @@ VALUATION_METRICS: list[ValuationMetricSpec] = [
     },
 ]
 
-# Bases proposées à la calculatrice d'une FINANCIÈRE (#49 4.7) : PER (BNPA) et
-# P/TBV (actif net tangible par action), sans FCF ni multiples industriels.
-VALUATION_METRICS_FINANCIAL: tuple[str, ...] = ("eps", "tbv")
+# Bases proposées à la calculatrice d'une FINANCIÈRE (#49 4.7, #51) : PER (BNPA),
+# P/TBV (actif net tangible par action), et pour un assureur le P/(CP+CSM) entre
+# les deux. Sans FCF ni multiples industriels.
+VALUATION_METRICS_FINANCIAL: dict[str, tuple[str, ...]] = {
+    "bank": ("eps", "tbv"),
+    "insurer": ("eps", "csm_book", "tbv"),
+    "other": ("eps", "tbv"),
+}
+
+# Base sélectionnée par défaut dans la calculatrice d'une financière (avant tout
+# choix enregistré) : le premier choix métier du profil, sans littéral côté JS.
+VALUATION_DEFAULT_METRIC_FINANCIAL: dict[str, str] = {
+    "bank": "eps",
+    "insurer": "csm_book",
+    "other": "eps",
+}
 
 # Grille de la matrice : nombre de lignes (croissance) et de colonnes (multiple),
 # centrées sur les valeurs courantes, avec leur pas. Le front génère la grille à
@@ -1647,6 +1825,11 @@ FINANCIAL_PROFILES: dict[str, str] = {
     "Insurance Brokers": "insurer",
 }
 FINANCIAL_PROFILE_DEFAULT = "other"
+
+# Taux d'impôt normatif appliqué à la CSM pour estimer « Capitaux propres + CSM
+# nette » (#51) : la convention varie selon l'assureur (certains publient une
+# CSM nette d'impôt, d'autres brute) — 25 % est une hypothèse prudente unique.
+INSURER_CSM_TAX_RATE = 25.0
 
 # --- Risque & dynamique (#33) ------------------------------------------------
 # Volatilité sur 60 séances (~3 mois) : réagit au régime courant sans mesurer

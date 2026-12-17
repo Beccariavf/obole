@@ -16,6 +16,9 @@ export let POTENTIAL_HORIZONS = [];
 // Taxonomie des cartes du Quantitatif (source unique config.QUANT_GROUPS via
 // /api/meta) : le front ne décide plus quoi afficher, il lit ce plan.
 export let QUANT_GROUPS = [];
+// Taxonomie du Quantitatif d'une financière (#51), par profil (banque,
+// assureur, autre) : source unique config.FINANCIAL_QUANT_GROUPS via /api/meta.
+export let FINANCIAL_QUANT_GROUPS = {};
 // Taxonomie de la section Dividende (source unique config.DIVIDEND_GROUPS via
 // /api/meta), même principe : le front lit le plan, il ne décide plus des cartes.
 export let DIVIDEND_GROUPS = [];
@@ -134,6 +137,7 @@ export function applyMeta(m) {
   MARKOWITZ = m.markowitz || MARKOWITZ;
   RISK = m.risk || RISK;
   QUANT_GROUPS = m.quant_groups || [];
+  FINANCIAL_QUANT_GROUPS = m.financial_quant_groups || {};
   DIVIDEND_GROUPS = m.dividend_groups || [];
   DIVIDEND_COLORS = m.dividend_colors || {};
   DIVIDEND_CAGR_HORIZONS = m.dividend_cagr_horizons || [];
