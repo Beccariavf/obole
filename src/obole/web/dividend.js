@@ -4,6 +4,7 @@
 // cartes : le front ne décide plus quoi afficher. Ce mixin assemble les groupes
 // de la section et trace les courbes. Il est séparé de `charts.js` (déjà dense)
 // comme `portfolio.js`/`summary.js` : un domaine = un module.
+import { api } from "./api.js";
 import { C } from "./theme.js";
 import {
   DIVIDEND_GROUPS,
@@ -11,6 +12,7 @@ import {
   DIVIDEND_CAGR_HORIZONS,
   DIVIDEND_DEFAULT_WINDOW_YEARS,
   DIVIDEND_MIN_WINDOW_YEARS,
+  DIVIDEND_MARK_KINDS,
   CHART_HEIGHTS,
 } from "./thresholds.js";
 import { slug } from "./util.js";
@@ -65,6 +67,9 @@ export const dividendMixin = {
         } else if (def.type === "divgrowth") {
           if (div.per_share && Object.keys(div.per_share).length)
             cards.push({ ...def, section: "dividende", id: slug(def.title) });
+        } else if (def.type === "payments") {
+          if (div.events && Object.keys(div.events).length)
+            cards.push({ ...def, section: "dividende", id: slug(def.title) });
         } else if (def.type === "lines" || def.type === "stacked") {
           const metrics = (def.metrics || []).filter(has);
           if (metrics.length) cards.push({ ...def, metrics, section: "dividende", id: slug(def.title) });
@@ -115,6 +120,126 @@ export const dividendMixin = {
     const dt = new Date(iso);
     return isNaN(dt) ? iso : dt.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
   },
+
+  // Date numérique JJ/MM/AAAA sans passage par le fuseau local (dates ISO).
+  _fmtDivDateNumeric(iso) {
+    const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || "");
+  },
+
+  // --- Versements et marques utilisateur (#52) ------------------------------
+
+  // Options du sélecteur : « Ordinaire » (aucune marque) + les types servis par
+  // /api/meta (`acompte`, `exceptionnel`) — aucun type recopié côté front.
+  dividendMarkOptions() {
+    return [
+      { value: "", label: "Ordinaire" },
+      ...(DIVIDEND_MARK_KINDS || []).map((kind) => ({
+        value: kind,
+        label: kind.charAt(0).toUpperCase() + kind.slice(1),
+      })),
+    ];
+  },
+
+  // 12 derniers versements, du plus récent au plus ancien.
+  dividendPayments() {
+    const div = this.data?.fundamentals?.dividend;
+    if (!div) return [];
+    const events = div.events || {};
+    const marks = div.marks || {};
+    const alerts = new Set(div.rhythm_alerts || []);
+    const currency = this.data?.identity?.currency || "";
+    const unit = currency === "EUR" ? "€" : currency;
+    return Object.keys(events)
+      .sort()
+      .reverse()
+      .slice(0, 12)
+      .map((date) => ({
+        date,
+        dateLabel: this._fmtDivDate(date),
+        amount: events[date],
+        amountLabel: this.fmt(events[date]) + (unit ? " " + unit : ""),
+        mark: marks[date] || "",
+        alert: alerts.has(date),
+      }));
+  },
+
+  _previousPaymentDate(alertDate) {
+    const div = this.data?.fundamentals?.dividend || {};
+    const events = div.events || {};
+    const marks = div.marks || {};
+    // Même périmètre que l'engine : un versement exceptionnel ne sert pas de
+    // précédent au calcul de l'écart affiché dans l'alerte.
+    const dates = Object.keys(events)
+      .filter((date) => marks[date] !== "exceptionnel")
+      .sort();
+    const index = dates.indexOf(alertDate);
+    return index > 0 ? dates[index - 1] : null;
+  },
+
+  _monthsBetweenIso(fromIso, toIso) {
+    const parse = (iso) => {
+      const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN;
+    };
+    const days = Math.abs(parse(toIso) - parse(fromIso)) / 864e5;
+    if (!Number.isFinite(days)) return 1;
+    return Math.max(1, Math.round(days / 30.4375));
+  },
+
+  dividendAlertMessage(alertDate) {
+    const previous = this._previousPaymentDate(alertDate);
+    const months = this._monthsBetweenIso(previous, alertDate);
+    const dateLabel = this._fmtDivDateNumeric(alertDate);
+    return `Rythme de versement à vérifier : le versement du ${dateLabel} arrive ${months} mois après le précédent. Acompte ? Marquez-le pour stabiliser le rendement.`;
+  },
+
+  dividendRhythmMessages() {
+    const alerts = this.data?.fundamentals?.dividend?.rhythm_alerts || [];
+    return alerts.map((date) => this.dividendAlertMessage(date));
+  },
+
+  // Index du sélecteur -> valeur de marque (`""` pour Ordinaire, puis les types
+  // servis par /api/meta). On lit l'index plutôt que `option.value` : les
+  // options sont rendues par x-for et leur valeur vide n'est pas fiable.
+  onDividendMarkChange(payDate, ev) {
+    const options = this.dividendMarkOptions();
+    const selected = Number(ev?.target?.selectedIndex ?? 0);
+    const choice = options[selected] || options[0];
+    this.setDividendMark(payDate, choice ? choice.value : "");
+  },
+
+  // Sélecteur changé : PUT (marque) ou DELETE (retour à Ordinaire), puis la
+  // fiche est rechargée pour que rendement, alertes et cadence suivent.
+  async setDividendMark(payDate, kind) {
+    const ticker = this.data?.identity?.ticker;
+    if (!ticker || this.dividendMarkBusy) return;
+    const queryAtStart = (this.query || "").trim();
+    this.dividendMarkError = "";
+    this.dividendMarkBusy = true;
+    try {
+      const res = kind
+        ? await api.setDividendMark(ticker, payDate, kind)
+        : await api.clearDividendMark(ticker, payDate);
+      if (!res || !res.ok) {
+        throw new Error(res?.data?.detail || "Échec de l'enregistrement de la marque");
+      }
+      // Rechargement silencieux seulement si l'utilisateur est resté sur la
+      // même fiche ; s'il a changé de titre pendant l'appel, chargement normal
+      // (pour réinitialiser plage, comparateur et calculatrice du nouveau titre).
+      const sameFiche =
+        this.data?.identity?.ticker === ticker &&
+        (this.query || "").trim() === queryAtStart;
+      await this.load(sameFiche ? { keepData: true } : undefined);
+    } catch (e) {
+      this.dividendMarkError = String(e?.message || e);
+    } finally {
+      this.dividendMarkBusy = false;
+    }
+  },
+
+  dividendMarkError: "",
+  dividendMarkBusy: false,
 
   // Années du dividende par action (ordre chronologique croissant).
   _divYears() {
@@ -398,6 +523,7 @@ export const dividendMixin = {
   dividendCardEmpty(card) {
     if (card.type === "kpi") return false;
     if (card.type === "yield") return false;
+    if (card.type === "payments") return false;
     if (card.type === "divbars" || card.type === "divgrowth") return this._divYears().length < 2;
     if (card.type === "lines" || card.type === "stacked") return this.dividendSeriesYears(card).length < 2;
     return false;
@@ -405,6 +531,7 @@ export const dividendMixin = {
 
   // Nombre d'années pour la puce « N ans » (cartes à axe temporel).
   dividendCardSpan(card) {
+    if (card.type === "payments") return 0;
     if (card.type === "divbars" || card.type === "divgrowth") return this._divYears().length;
     if (card.type === "lines" || card.type === "stacked") return this.dividendSeriesYears(card).length;
     return 0;

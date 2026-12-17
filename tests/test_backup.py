@@ -48,6 +48,7 @@ def _populate() -> None:
     cache.put("RI.PA", "fundamentals", {"fake": "fundamentals"})
     cache.put("RI.PA", "fundamentals_missing", True)
     cache.put("INDEX:1", "basket", {"fake": "basket"})
+    cache.set_dividend_mark("ACA.PA", "2026-10-13", "acompte")
 
 
 def _cache_kinds() -> set[tuple[str, str]]:
@@ -92,6 +93,14 @@ class TestBuildArchive:
         assert len(tables["custom_categories"]) == 1
         assert len(tables["custom_indices"]) == 1
         assert len(tables["events"]) == 1
+        assert tables["dividend_marks"] == [
+            {
+                "ticker": "ACA.PA",
+                "pay_date": "2026-10-13",
+                "kind": "acompte",
+                "created_at": tables["dividend_marks"][0]["created_at"],
+            }
+        ]
 
     def test_never_includes_price_cache(self):
         _populate()
@@ -409,7 +418,33 @@ class TestPurgeCache:
 
 
 class TestOlderArchive:
-    """Une archive d'un schéma antérieur reste restaurable (#25 : v7 -> v8)."""
+    """Une archive d'un schéma antérieur reste restaurable (#25/#52)."""
+
+    def test_v11_archive_without_dividend_marks_is_accepted(self, client):
+        _populate()
+        archive = backup.build_archive()
+        archive["schema_version"] = 11
+        del archive["tables"]["dividend_marks"]
+        r = client.post(
+            "/api/restore",
+            files={"file": ("b.json", json.dumps(archive), "application/json")},
+        )
+        assert r.status_code == 200, r.text
+        assert cache.get_dividend_marks("ACA.PA") == {}
+
+    def test_dividend_marks_roundtrip_with_table(self, client):
+        _populate()
+        archive = backup.build_archive()
+        assert archive["tables"]["dividend_marks"][0]["kind"] == "acompte"
+        with cache.connect() as conn:
+            conn.execute("DELETE FROM dividend_marks")
+            conn.commit()
+        r = client.post(
+            "/api/restore",
+            files={"file": ("b.json", json.dumps(archive), "application/json")},
+        )
+        assert r.status_code == 200, r.text
+        assert cache.get_dividend_marks("ACA.PA") == {"2026-10-13": "acompte"}
 
     def test_v7_archive_without_watchlist_tables_is_accepted(self, client):
         _populate()

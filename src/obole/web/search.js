@@ -58,9 +58,13 @@ export const searchMixin = {
     return this.query.includes("/") && parts.length >= 2;
   },
 
-  async load() {
+  async load(options = {}) {
     const raw = this.query.trim();
     if (!raw) return;
+    // `keepData` : rechargement silencieux depuis la fiche affichée (ex. marque
+    // de versement, #52) — on garde l'ancien payload pendant la requête pour
+    // qu'Alpine ne démonte pas les sections sur un `data` null transitoire.
+    const keepData = options && options.keepData === true;
     // Les seuils viennent de /api/meta : on attend leur chargement avant tout
     // calcul dépendant d'un seuil (labels, couleurs, fenêtres). Le flag évite
     // d'attendre une promesse déjà résolue.
@@ -77,7 +81,8 @@ export const searchMixin = {
     // `data` et le hash, rouvrant la fiche que l'utilisateur venait de quitter.
     const generation = (this._loadGeneration || 0) + 1;
     this._loadGeneration = generation;
-    this.loading = true; this.error = ""; this.data = null;
+    this.loading = !keepData; this.error = "";
+    if (!keepData) this.data = null;
     try {
       if (this.isRatioQuery()) {
         const [a, b] = this.ratioSegments().filter((p) => p.length);
@@ -94,21 +99,23 @@ export const searchMixin = {
       // pas de fenêtre fixe — pour que la droite, les KPI et la watchlist lisent
       // la même régression. L'utilisateur peut ensuite recocher les dividendes
       // ou décocher la synchro pour explorer (le KPI redevient live).
-      if (this.data?.watch?.ref?.start) {
-        this.withDividends = false;
-        this.syncRegression = true;
-        this.winLocked = false;
-        this._winPrevSync = null;
+      if (!keepData) {
+        if (this.data?.watch?.ref?.start) {
+          this.withDividends = false;
+          this.syncRegression = true;
+          this.winLocked = false;
+          this._winPrevSync = null;
+        }
+        this.initRange();
+        this.compareKeys = [];  // nouvelle fiche : comparateur remis à zéro
+        // Calculatrice de valorisation : (re)initialise ses paramètres depuis les
+        // valeurs enregistrées (ou les défauts) pour la fiche qui vient d'arriver.
+        if (typeof this.initValuation === "function") this.initValuation();
       }
-      this.initRange();
-      this.compareKeys = [];  // nouvelle fiche : comparateur remis à zéro
       // Les marqueurs de transactions ne se chargent qu'à l'activation de la case
       // « Transactions » (paresseux). Si elle est DÉJÀ active, on recharge pour le
       // nouveau ticker ; sinon aucune requête à vide à chaque fiche.
       if (this.showTx && typeof this.loadTxMarkers === "function") this.loadTxMarkers();
-      // Calculatrice de valorisation : (re)initialise ses paramètres depuis les
-      // valeurs enregistrées (ou les défauts) pour la fiche qui vient d'arriver.
-      if (typeof this.initValuation === "function") this.initValuation();
       this.$nextTick(() => {
         // Le retour à l'accueil a pu survenir pendant ce tick : on ne réécrit
         // alors ni le hash ni la section.

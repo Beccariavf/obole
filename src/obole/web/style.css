@@ -1805,6 +1805,52 @@ input:focus-visible, a:focus-visible {
 
 /* Badge de fiabilité de la section Dividende (manques de la source). */
 .div-warnings { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 var(--sp-4) 2px; }
+/* Carte Versements (#52) : liste des 12 derniers versements + marques. */
+.div-payment-alert {
+  display: flex; flex-direction: column; gap: 4px;
+  background: var(--neutral-bg); color: var(--text);
+  border-left: 3px solid var(--neutral); border-radius: var(--r-ctl);
+  padding: 8px 12px; margin-bottom: var(--sp-3);
+  font-size: 13px; line-height: 1.45;
+}
+.div-payment-alert p { margin: 0; }
+.div-payment-error { margin: 0 0 var(--sp-2); font-size: 13px; color: var(--bad-ink); }
+.div-payment-list { display: flex; flex-direction: column; }
+.div-payment-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 180px);
+  align-items: center; gap: var(--sp-2) var(--sp-3);
+  padding: 8px 10px; border-bottom: 1px solid var(--border);
+  font-size: 13px; color: var(--text);
+}
+.div-payment-row:last-child { border-bottom: none; }
+.div-payment-row.is-alert { background: var(--neutral-bg); border-radius: var(--r-ctl); }
+.div-payment-date { color: var(--text-soft); }
+.div-payment-amount { font-family: var(--font-num); font-size: 16px; white-space: nowrap; }
+.div-payment-select {
+  width: 100%; min-width: 0; font-size: 13px;
+  background: var(--field); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--r-ctl);
+  padding: 5px 8px;
+}
+.div-payment-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (max-width: 520px) {
+  .div-payment-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .div-payment-row .div-payment-select { grid-column: 1 / -1; }
+}
+/* Info-bulle de la règle « dividende en vigueur » sous le graphe Dividend Yield. */
+.div-yield-rule {
+  display: flex; align-items: flex-start; gap: 6px; margin-top: 8px;
+  font-size: 12px; line-height: 1.5; color: var(--text-soft);
+}
+.div-yield-rule .info-btn {
+  flex: 0 0 auto; width: 24px; height: 24px; padding: 0; border: none; border-radius: 50%;
+  background: none; color: var(--text-soft); font-family: var(--font-text);
+  font-size: 14px; line-height: 1; display: inline-flex; align-items: center;
+  justify-content: center; cursor: pointer;
+}
+.div-yield-rule .info-btn:hover { color: var(--text); background: var(--bg-sunk); }
+.div-yield-rule .info-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.div-yield-rule-text { min-width: 0; }
 .reliability-badge {
   font-size: 12px; color: var(--text-soft); background: var(--bg);
   border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px;

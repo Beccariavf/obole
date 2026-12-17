@@ -291,6 +291,21 @@ _CREATE_EARNINGS_REPORTS_INDEX = (
     "ON earnings_reports (ticker, published_on)"
 )
 
+# --- Marques de versement (#52) ---------------------------------------------
+# Donnée utilisateur : un versement précis (ticker + date de détachement) peut
+# être marqué « acompte » ou « exceptionnel ». `kind` est contraint en base sur
+# la source unique `config.DIVIDEND_MARK_KINDS` (validation métier côté service).
+_MARK_KINDS_SQL = ", ".join(f"'{kind}'" for kind in config.DIVIDEND_MARK_KINDS)
+_DIVIDEND_MARKS_SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS dividend_marks (
+    ticker     TEXT NOT NULL,
+    pay_date   TEXT NOT NULL,
+    kind       TEXT NOT NULL CHECK (kind IN ({_MARK_KINDS_SQL})),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (ticker, pay_date)
+)
+"""
+
 # --- Comptes officiels ESEF (#50) -------------------------------------------
 # Tables **dérivées** (retéléchargeables depuis la source officielle) : exclues
 # de la sauvegarde/restauration utilisateur et des copies de sécurité.
@@ -505,6 +520,16 @@ def _migrate_10_to_11(conn: sqlite3.Connection) -> None:
     conn.execute(_CREATE_ESEF_FACTS_UNIQUE_INDEX)
 
 
+def _migrate_11_to_12(conn: sqlite3.Connection) -> None:
+    """#52 : ajoute les marques utilisateur sur les versements de dividendes.
+
+    Idempotent (`CREATE TABLE IF NOT EXISTS`) : une base v11 existante reçoit la
+    nouvelle table sans perdre ses données. Elle démarre vide ; une marque n'y
+    entre que par un geste explicite dans le front (jamais par le MCP).
+    """
+    conn.execute(_DIVIDEND_MARKS_SCHEMA)
+
+
 # Migrations ordonnées : clé = version source, valeur = passage n -> n+1.
 # Ajouter une évolution de schéma = une entrée ici + incrémenter
 # `config.SCHEMA_VERSION`. Aucune rétro-compatibilité descendante (YAGNI).
@@ -520,6 +545,7 @@ MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {
     8: _migrate_8_to_9,
     9: _migrate_9_to_10,
     10: _migrate_10_to_11,
+    11: _migrate_11_to_12,
 }
 
 
@@ -1810,6 +1836,42 @@ def set_company_sources(ticker: str, ir_url: str | None, isin: str | None, lei: 
             "VALUES (?,?,?,?,?)",
             (ticker.upper(), ir_url, isin, lei, datetime.now(UTC).isoformat()),
         )
+
+
+# --- Marques de versement (#52) ---------------------------------------------
+# SQL confiné : `services/dividend_marks.py` valide ticker, date ISO et type
+# avant d'écrire. Un ticker est stocké en majuscules (comme partout).
+
+
+def get_dividend_marks(ticker: str) -> dict[str, str]:
+    """Marques d'un ticker : `{date ISO: kind}`, triées par date."""
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT pay_date, kind FROM dividend_marks WHERE ticker=? ORDER BY pay_date",
+            (ticker.upper(),),
+        ).fetchall()
+    return {row[0]: row[1] for row in rows}
+
+
+def set_dividend_mark(ticker: str, pay_date: str, kind: str) -> None:
+    """Crée ou met à jour la marque `(ticker, pay_date)` (upsert)."""
+    with _conn() as conn:
+        conn.execute(
+            "INSERT INTO dividend_marks (ticker, pay_date, kind, created_at) "
+            "VALUES (?,?,?,?) "
+            "ON CONFLICT(ticker, pay_date) DO UPDATE SET kind=excluded.kind",
+            (ticker.upper(), pay_date, kind, datetime.now(UTC).isoformat()),
+        )
+
+
+def delete_dividend_mark(ticker: str, pay_date: str) -> bool:
+    """Supprime une marque. Renvoie True si une ligne existait."""
+    with _conn() as conn:
+        cur = conn.execute(
+            "DELETE FROM dividend_marks WHERE ticker=? AND pay_date=?",
+            (ticker.upper(), pay_date),
+        )
+        return cur.rowcount > 0
 
 
 def _report_sources(raw: object) -> list[dict]:

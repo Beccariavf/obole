@@ -115,6 +115,11 @@ def meta_payload() -> dict[str, Any]:
             "dividend_cagr_horizons": list(config.DIVIDEND_CAGR_HORIZONS),
             "dividend_default_window_years": config.DIVIDEND_DEFAULT_WINDOW_YEARS,
             "dividend_min_window_years": config.DIVIDEND_MIN_WINDOW_YEARS,
+            # Marques de versement (#52) : le front construit le sélecteur
+            # Ordinaire / Acompte / Exceptionnel à partir de cette liste.
+            "dividend": {
+                "mark_kinds": list(config.DIVIDEND_MARK_KINDS),
+            },
             "chart_heights": {
                 "hero": config.CHART_HEIGHT_HERO,
                 "mini": config.CHART_HEIGHT_MINI,

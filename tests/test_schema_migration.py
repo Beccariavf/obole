@@ -193,10 +193,10 @@ class TestUpgradePreservesData:
 
 
 class TestFutureMigration:
-    """J3 — le mécanisme tient au-delà de la version courante (hypothétique v11 -> v12)."""
+    """J3 — le mécanisme tient au-delà de la version courante (hypothétique v12 -> v13)."""
 
-    def test_v11_to_v12_alter_preserves_data(self, monkeypatch):
-        cache._conn().close()  # base migrée jusqu'à la version courante (v11)
+    def test_v12_to_v13_alter_preserves_data(self, monkeypatch):
+        cache._conn().close()  # base migrée jusqu'à la version courante (v12)
         conn = sqlite3.connect(config.CACHE_DB)
         try:
             conn.execute(
@@ -207,15 +207,15 @@ class TestFutureMigration:
         finally:
             conn.close()
 
-        def v11_to_v12(c: sqlite3.Connection) -> None:
+        def v12_to_v13(c: sqlite3.Connection) -> None:
             c.execute("ALTER TABLE events ADD COLUMN impact TEXT")
 
-        monkeypatch.setitem(cache.MIGRATIONS, 11, v11_to_v12)
-        monkeypatch.setattr(config, "SCHEMA_VERSION", 12)
+        monkeypatch.setitem(cache.MIGRATIONS, 12, v12_to_v13)
+        monkeypatch.setattr(config, "SCHEMA_VERSION", 13)
 
         conn = cache._conn()
         try:
-            assert cache._read_user_version(conn) == 12
+            assert cache._read_user_version(conn) == 13
             assert "impact" in _columns(conn, "events")
             assert conn.execute("SELECT label FROM events").fetchone()[0] == "Résultats"
         finally:
@@ -547,3 +547,56 @@ class TestEarningsMigration:
             )
         finally:
             conn.close()
+
+
+class TestDividendMarksMigration:
+    """#52 — la migration 11 -> 12 crée la table des marques de versement."""
+
+    def test_table_created_at_current_version(self):
+        conn = cache._conn()
+        try:
+            assert cache._read_user_version(conn) == config.SCHEMA_VERSION
+            assert "dividend_marks" in _table_names(conn)
+            assert _columns(conn, "dividend_marks") == {
+                "ticker",
+                "pay_date",
+                "kind",
+                "created_at",
+            }
+        finally:
+            conn.close()
+
+    def test_v11_db_gains_table_without_data_loss(self):
+        conn = sqlite3.connect(config.CACHE_DB)
+        try:
+            for version in range(0, 11):
+                cache.MIGRATIONS[version](conn)
+            conn.execute(
+                "INSERT INTO settings (key, value, updated_at) VALUES ('trend_ma_long','150',1.0)"
+            )
+            cache._write_user_version(conn, 11)
+            conn.commit()
+            assert "dividend_marks" not in _table_names(conn)
+        finally:
+            conn.close()
+
+        conn = cache._conn()
+        try:
+            assert cache._read_user_version(conn) == 12
+            assert "dividend_marks" in _table_names(conn)
+            assert (
+                conn.execute("SELECT value FROM settings WHERE key='trend_ma_long'").fetchone()[0]
+                == "150"
+            )
+        finally:
+            conn.close()
+
+    def test_helpers_upsert_and_delete(self):
+        assert cache.get_dividend_marks("ACA.PA") == {}
+        cache.set_dividend_mark("aca.pa", "2026-10-13", "acompte")
+        assert cache.get_dividend_marks("ACA.PA") == {"2026-10-13": "acompte"}
+        cache.set_dividend_mark("ACA.PA", "2026-10-13", "exceptionnel")
+        assert cache.get_dividend_marks("ACA.PA") == {"2026-10-13": "exceptionnel"}
+        assert cache.delete_dividend_mark("ACA.PA", "2026-10-13") is True
+        assert cache.delete_dividend_mark("ACA.PA", "2026-10-13") is False
+        assert cache.get_dividend_marks("ACA.PA") == {}

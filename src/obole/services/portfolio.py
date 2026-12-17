@@ -1518,12 +1518,14 @@ def dividend_page(account_id: int | None, tag: str | None = None) -> dict:
     shareholder_ps: dict[str, float | None] = {}
     dividend_paid: dict[str, float | None] = {}
     net_income: dict[str, float | None] = {}
+    today = pd.Timestamp.today().normalize()
     for tk in (r["ticker"] for r in rows):
         analysis = analyses.get(tk)
         payload = analysis.fundamentals.dividend if analysis and analysis.fundamentals else None
         payload = payload or {}
         events = payload.get("events") or {}
-        dps_ttm[tk] = dividends_mod.ttm_per_share(events)
+        marks = payload.get("marks") or {}
+        dps_ttm[tk] = dividends_mod.in_force_per_share(events, today, marks)
         stats = payload.get("stats") or {}
         horizons = config.DIVIDEND_CAGR_HORIZONS
         cagr_map = stats.get("cagr") or {}

@@ -38,13 +38,16 @@ def _isolated_db():
 
 
 def _recent_events() -> dict[str, float]:
-    """Deux versements DANS la fenêtre TTM (le DPA courant se lit sur 365 jours).
+    """Deux versements récents, dans deux années civiles distinctes (1 chacun).
 
-    Les dates sont relatives à aujourd'hui : une fixture figée en 2024 sortirait
-    de la fenêtre au fil du temps et ferait tomber silencieusement le rendement.
+    Dates relatives à aujourd'hui : une fixture figée sortirait de la fenêtre au
+    fil du temps. 440 jours séparent les deux dates, elles ne peuvent donc jamais
+    tomber dans la même année civile — la cadence déduite reste 1 toute l'année
+    (sinon le 1er janvier les deux versements basculent dans l'année précédente
+    et la cadence passe à 2, changeant le DPA retenu).
     """
     today = pd.Timestamp.today().normalize()
-    first = (today - pd.Timedelta(days=200)).strftime("%Y-%m-%d")
+    first = (today - pd.Timedelta(days=500)).strftime("%Y-%m-%d")
     second = (today - pd.Timedelta(days=60)).strftime("%Y-%m-%d")
     return {first: 3.5, second: 4.0}
 
@@ -349,20 +352,21 @@ class TestDividendLine:
         assert "dps_absent" in line["flags"]
 
 
-class TestTtmPerShare:
-    def test_sums_last_365_days(self):
+class TestInForcePerShare:
+    def test_uses_in_force_rule_not_rolling_window(self):
         from obole.engine import dividends as div_engine
 
-        out = div_engine.ttm_per_share(
-            {"2024-11-01": 1.0, "2025-03-01": 2.0, "2023-06-01": 9.0},
-            today="2025-06-01",
+        # Cadence annuelle (1 versement en 2024) -> le dernier versement seul.
+        out = div_engine.in_force_per_share(
+            {"2024-06-01": 1.0, "2025-05-01": 2.0},
+            "2025-06-01",
         )
-        assert out == pytest.approx(3.0)  # la vieille de 2023 sort de la fenêtre
+        assert out == pytest.approx(2.0)
 
     def test_none_without_events(self):
         from obole.engine import dividends as div_engine
 
-        assert div_engine.ttm_per_share({}, today="2025-06-01") is None
+        assert div_engine.in_force_per_share({}, "2025-06-01") is None
 
 
 class TestServiceDividendPage:
@@ -432,9 +436,9 @@ class TestServiceDividendPage:
         acc = self._seed()
         self._patch(monkeypatch)
         out = service.dividend_page(acc)
-        # Coût = 10×100 + 10×150 = 2500. La fixture attribue le MÊME DPA TTM
-        # (7,50/action) aux deux lignes : (7,5×10 + 7,5×10) / 2500 = 6 %.
-        assert out["stats"]["yield_on_cost_pct"]["value"] == pytest.approx(6.0)
+        # Coût = 10×100 + 10×150 = 2500. La règle « en vigueur » (#52) retient
+        # le dernier versement (4,0/action) aux deux lignes : (4×10 + 4×10) / 2500 = 3,2 %.
+        assert out["stats"]["yield_on_cost_pct"]["value"] == pytest.approx(3.2)
 
     def test_lines_sorted_by_income_share(self, monkeypatch):
         acc = self._seed()

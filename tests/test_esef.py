@@ -36,7 +36,7 @@ class TestEsefMigration:
     def test_tables_created_at_current_version(self):
         conn = cache._conn()
         try:
-            assert cache._read_user_version(conn) == config.SCHEMA_VERSION == 11
+            assert cache._read_user_version(conn) == config.SCHEMA_VERSION == 12
             assert {"esef_filings", "esef_facts"} <= _tables(conn)
             assert _columns(conn, "esef_filings") == {
                 "file_id",

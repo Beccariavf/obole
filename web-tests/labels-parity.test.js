@@ -67,7 +67,7 @@ describe("source unique des seuils (/api/meta -> app.js)", () => {
     // soit visible.
     expect(Object.keys(meta).sort()).toEqual([
       "beta_min_points", "calendar", "chart_heights", "checkpoint_label_max", "corr_min_points",
-      "dividend_cagr_horizons", "dividend_colors", "dividend_default_window_years",
+      "dividend", "dividend_cagr_horizons", "dividend_colors", "dividend_default_window_years",
       "dividend_groups", "dividend_min_window_years", "financial_quant_groups",
       "fundamental_metrics", "label_polarity", "labels", "markowitz", "metric_units",
       "portfolio_corr_annotate_max",
@@ -132,8 +132,15 @@ describe("source unique des seuils (/api/meta -> app.js)", () => {
     expect(app.DIVIDEND_COLORS).toEqual(parsePyDividendColors(configSource));
     const types = app.DIVIDEND_GROUPS.flatMap((g) => g.cards.map((c) => c.type));
     for (const t of types) {
-      expect(["kpi", "yield", "divbars", "divgrowth", "lines", "stacked"]).toContain(t);
+      expect(["kpi", "yield", "divbars", "divgrowth", "lines", "stacked", "payments"]).toContain(t);
     }
+  });
+
+  it("les types de marque de versement viennent de config.py (source unique)", () => {
+    const app = loadApp();
+    app.applyMeta(meta);
+    expect(app.DIVIDEND_MARK_KINDS).toEqual(meta.dividend.mark_kinds);
+    expect(meta.dividend.mark_kinds).toEqual(["acompte", "exceptionnel"]);
   });
 
   it("les horizons de CAGR du dividende viennent de config.py", () => {

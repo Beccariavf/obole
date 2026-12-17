@@ -33,6 +33,10 @@ export let DIVIDEND_CAGR_HORIZONS = [];
 // front n'affiche que les dernières années par défaut (le zoom sert à voir plus).
 export let DIVIDEND_DEFAULT_WINDOW_YEARS = 0;
 export let DIVIDEND_MIN_WINDOW_YEARS = 0;
+// Types de marque d'un versement (#52, `acompte` / `exceptionnel`), source
+// unique config.DIVIDEND_MARK_KINDS via /api/meta : le sélecteur du front est
+// construit à partir de cette liste, jamais d'une valeur en dur.
+export let DIVIDEND_MARK_KINDS = [];
 // Hauteurs de tracé (standard UI, source unique config.py via /api/meta) : le CSS
 // et le layout Plotly doivent coïncider. Aucune valeur écrite en dur côté JS.
 export let CHART_HEIGHTS = { hero: 440, mini: 200, dividend_hero: 300, valuation_hero: 560, portfolio_resume: 360, portfolio_donut: 320, portfolio_drawdown: 300, portfolio_corr: 460, portfolio_corr_test: 110, portfolio_monthly: 300, portfolio_contrib: 300, portfolio_dividends: 300, portfolio_div_conc: 300, portfolio_div_conc_row: 34, portfolio_div_conc_pad: 40, detail: 420, risk: 420 };
@@ -143,6 +147,7 @@ export function applyMeta(m) {
   DIVIDEND_CAGR_HORIZONS = m.dividend_cagr_horizons || [];
   DIVIDEND_DEFAULT_WINDOW_YEARS = m.dividend_default_window_years || 0;
   DIVIDEND_MIN_WINDOW_YEARS = m.dividend_min_window_years || 0;
+  DIVIDEND_MARK_KINDS = (m.dividend && m.dividend.mark_kinds) || [];
   CHART_HEIGHTS = m.chart_heights || CHART_HEIGHTS;
   PORTFOLIO_DIVIDEND_GROUPS = m.portfolio_dividend_groups || [];
   PORTFOLIO_DIVIDEND_POLARITY = m.portfolio_dividend_polarity || {};

@@ -124,8 +124,9 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   vide). Concerne les rachats, la génération de cash, les mono-montants courts.
 - **Area fill** : sous les courbes simples (mono, combo, rachats), opacité 6-8 %. Pas de
   fill sur les multi-séries (superposition illisible).
-- **Cartes wide** : dividend-kpi, dividend-hist, buyback-hist — les échelles temporelles
-  différentes (dividendes 20-40 ans vs rachats 4-5 ans) sont séparées visuellement.
+- **Cartes wide** : dividend-kpi, dividend-hist, buyback-hist, versements — les échelles
+  temporelles différentes (dividendes 20-40 ans vs rachats 4-5 ans) sont séparées
+  visuellement.
 - **Mini-charts** : 220 px de haut (CSS `.mini-chart`), cohérent avec le layout Plotly.
 - **Watchlist** (#25) : espace plein écran (même gabarit que Screener/Portefeuille), barre
   de tiers avec compteurs, tableau dense à première colonne gelée. La **source du prix
@@ -237,6 +238,18 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   jugement), avec le libellé accessible `Comptes officiels ESEF` sur le groupe et le
   badge. Les années sont triées de la plus récente à la plus ancienne ; le bloc est
   masqué quand `fundamentals.esef_years` est vide.
+- **Dividende « en vigueur »** (#52) : sous le graphe **Dividend Yield**, l'info-bulle ⓘ
+  explique la règle en une phrase (les k derniers versements en vigueur, acompte
+  conservé jusqu'au solde, exceptionnels exclus). La carte **Versements** (wide) liste
+  les 12 derniers versements (date FR, montant, sélecteur Ordinaire / Acompte /
+  Exceptionnel construit depuis `config.DIVIDEND_MARK_KINDS`). Changer le sélecteur
+  écrit la marque via l'API puis recharge la fiche. Quand `rhythm_alerts` est non vide,
+  un bandeau sobre au-dessus de la liste dit « Rythme de versement à vérifier : le
+  versement du JJ/MM/AAAA arrive N mois après le précédent. Acompte ? Marquez-le pour
+  stabiliser le rendement. » et la ligne concernée est mise en évidence. Couleurs
+  **neutres** (`--neutral-bg` / `--neutral`) ou pêche, jamais bleu/rouge : ce n'est pas
+  un jugement ; aucun texte sous 12 px ; la grille des lignes se replie à 390 px
+  (sélecteur pleine largeur sous la date et le montant).
 - **Risque & dynamique** (#33) : deux étages à axe X partagé — chute
   depuis le plus haut (aire neutre gris/ardoise) et volatilité `RISK_VOL_WINDOW`
   (ligne d'accent). Le seuil d'anomalie est une pointillée neutre ; **seuls** les
