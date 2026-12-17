@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadApp, metaFromConfig, readConfigSource } from "./helpers/load-app.js";
+import { loadApp, metaFromConfig, readChartsSource, readConfigSource } from "./helpers/load-app.js";
 
 // Chantier Quantitatif : la section quantitative est pilotée par la taxonomie
 // `config.QUANT_GROUPS` (source unique via /api/meta). Ce fichier verrouille
@@ -230,6 +230,131 @@ describe("Quantitatif — comparateur de métriques", () => {
     const keys = comp.compareOptions().map((o) => o.key);
     expect(keys).toContain("Chiffre d'affaires");
     expect(keys).toContain("Agilité");
+  });
+});
+
+describe("Quantitatif — financières pilotées par le profil (#51)", () => {
+  function ficheFin(profile, metrics) {
+    const comp = fiche({ metrics });
+    comp.data.identity.financial_profile = profile;
+    comp.data.fundamentals.kind = "financial";
+    return comp;
+  }
+
+  it("choisit le jeu de cartes du profil banque et filtre les métriques absentes", () => {
+    const comp = ficheFin("bank", {
+      "ROTE": [12, 11, 10, 9],
+      "ROE": [10, 9, 8, 7],
+      "ROA": [0.6, 0.5, 0.5, 0.4],
+      "Bénéfice net": [120, 110, 100, 90],
+      "BNPA dilué": [1.2, 1.1, 1.0, 0.9],
+      "Coefficient d'exploitation": [60, 61, 62, 63],
+      "Ratio CET1": [13.5, 13.2, 13.0, 12.8],
+      "Actions en circulation": [100, 100, 100, 100],
+    });
+    const groups = comp.financialGroups(comp.data.fundamentals);
+    expect(groups.map((g) => g.title)).toEqual(["Rentabilité", "Exploitation & risque", "Bilan & solvabilité"]);
+    const cards = groups.flatMap((g) => g.cards);
+    expect(cards.map((c) => c.title)).toEqual([
+      "Rentabilités (ROTE · ROE · ROA)",
+      "Bénéfice net",
+      "BNPA dilué",
+      "Coefficient d'exploitation",
+      "Ratio CET1",
+      "Actions en circulation",
+    ]);
+    expect(cards[0].metrics).toEqual(["ROTE", "ROE", "ROA"]);
+    for (const c of cards) expect(comp.infoText(c.id), `infoText(${c.id})`).not.toBe("");
+  });
+
+  it("profil assureur : ordre des cartes, ratio combiné et CP + CSM", () => {
+    const comp = ficheFin("insurer", {
+      "ROE": [10, 9, 8, 7],
+      "Bénéfice net": [120, 110, 100, 90],
+      "BNPA dilué": [1.2, 1.1, 1.0, 0.9],
+      "Ratio combiné": [96.5, 97, 98, 99],
+      "CSM": [200, 190, 180, 170],
+      "Capitaux propres + CSM nette": [1150, 1100, 1050, 1000],
+      "Capitaux propres + CSM nette par action": [11.5, 11, 10.5, 10],
+      "Actif net tangible par action": [8, 7.5, 7, 6.5],
+      "Ratio Solvabilité II": [210, 205, 200, 195],
+      "Actif net": [1000, 950, 900, 850],
+      "Actions en circulation": [100, 100, 100, 100],
+    });
+    const groups = comp.financialGroups(comp.data.fundamentals);
+    expect(groups.map((g) => g.title)).toEqual(["Rentabilité", "Valeur & CSM", "Solvabilité"]);
+    const titles = groups.flatMap((g) => g.cards.map((c) => c.title));
+    expect(titles).toEqual([
+      "Rentabilités (ROE · ROA)",
+      "Bénéfice net",
+      "BNPA dilué",
+      "Ratio combiné (dommages)",
+      "CSM",
+      "Capitaux propres + CSM nette",
+      "Capitaux propres + CSM nette par action",
+      "Actif net tangible par action",
+      "Ratio Solvabilité II",
+      "Actif net",
+      "Actions en circulation",
+    ]);
+    const valeur = groups[1].cards.map((c) => c.title);
+    expect(valeur.indexOf("Actif net tangible par action"))
+      .toBeGreaterThan(valeur.indexOf("Capitaux propres + CSM nette par action"));
+    for (const c of groups.flatMap((g) => g.cards)) {
+      expect(comp.infoText(c.id), `infoText(${c.id})`).not.toBe("");
+    }
+  });
+
+  it("repli « other » quand le profil est absent ou inconnu", () => {
+    const comp = ficheFin(undefined, {
+      "ROE": [10, 9, 8, 7],
+      "Bénéfice net": [120, 110, 100, 90],
+      "Actif net": [1000, 950, 900, 850],
+    });
+    const groups = comp.financialGroups(comp.data.fundamentals);
+    expect(groups.map((g) => g.title)).toEqual(["Rentabilité", "Bilan"]);
+    expect(groups[0].cards.map((c) => c.title)).toEqual(["Rentabilités (ROE · ROA)", "Bénéfice net"]);
+  });
+
+  it("filtre les cartes dont la métrique est vide dans le payload réel (lignes réindexées)", () => {
+    // Forme réelle du serveur : toutes les lignes du schéma financier sont
+    // présentes dans `metrics`, avec des séries nulles quand la donnée manque.
+    const comp = ficheFin("insurer", {
+      "ROE": [10, 9, 8, 7],
+      "ROA": [0.6, 0.5, 0.5, 0.4],
+      "Bénéfice net": [120, 110, 100, 90],
+      "BNPA dilué": [1.2, 1.1, 1.0, 0.9],
+      "Ratio combiné": [null, null, null, null],
+      "CSM": [null, null, null, null],
+      "Capitaux propres + CSM nette": [null, null, null, null],
+      "Capitaux propres + CSM nette par action": [null, null, null, null],
+      "Actif net tangible par action": [8, 7.5, 7, 6.5],
+      "Ratio Solvabilité II": [null, null, null, null],
+      "Actif net": [1000, 950, 900, 850],
+      "Actions en circulation": [100, 100, 100, 100],
+    });
+    const groups = comp.financialGroups(comp.data.fundamentals);
+    const titles = groups.flatMap((g) => g.cards.map((c) => c.title));
+    expect(titles).toEqual([
+      "Rentabilités (ROE · ROA)",
+      "Bénéfice net",
+      "BNPA dilué",
+      "Actif net tangible par action",
+      "Actif net",
+      "Actions en circulation",
+    ]);
+    expect(titles).not.toContain("Ratio combiné (dommages)");
+    expect(titles).not.toContain("CSM");
+    expect(titles).not.toContain("Ratio Solvabilité II");
+  });
+
+  it("financialGroups ne contient plus de titre ni de métrique littéral", () => {
+    const src = readChartsSource();
+    const start = src.indexOf("financialGroups(f) {");
+    const end = src.indexOf("\n  },", start);
+    const body = src.slice(start, end);
+    expect(body).not.toMatch(/Rentabilit|Bénéfice net|ROE|ROA|CET1|Solvabilit|CSM|Total de l'actif/);
+    expect(body).toContain("FINANCIAL_QUANT_GROUPS");
   });
 });
 

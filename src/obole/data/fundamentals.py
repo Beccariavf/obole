@@ -130,6 +130,15 @@ def _derive(name: str, get):
         return _div(get("Charges d'exploitation"), get("Revenus"), 100)
     if name == "Coût du risque (pb)":
         return _div(get("Coût du risque"), get("Encours de crédits clients"), 10_000)
+    if name == "Capitaux propres + CSM nette":
+        # Assureurs (#51) : Actif net + CSM nette d'un impôt normatif.
+        equity = get("Actif net")
+        csm = get("CSM")
+        if equity is None or csm is None:
+            return None
+        return equity + csm * (1 - config.INSURER_CSM_TAX_RATE / 100)
+    if name == "Capitaux propres + CSM nette par action":
+        return _div(get("Capitaux propres + CSM nette"), get("Actions en circulation"))
     return None
 
 

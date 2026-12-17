@@ -115,7 +115,9 @@ def _fresh_cached(obj, cls, required: tuple[str, ...]):
 #      antérieurs) et champ `Fundamentals.esef_years`.
 # v11 (#50) : priorité inversée yfinance → manuel → ESEF (les comptes officiels
 #      priment sur la saisie manuelle).
-MODEL_VERSION = 11
+# v12 (#51) : dérivés assureur « Capitaux propres + CSM nette » (et par action) ;
+#      calculatrice assureur avec la base `csm_book`.
+MODEL_VERSION = 12
 
 # Aucun champ n'est exigé : `model_version` suffit à périmer une identité d'une
 # version antérieure du modèle. Exiger des champs d'entreprise (`industry`,

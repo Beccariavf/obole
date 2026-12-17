@@ -3,7 +3,7 @@ import { C } from "./theme.js";
 import {
   olsLog, betaLive, corrLive, scored, ratioGood,
   LABELS, REG_YEARS_DEFAULT, REG_YEARS_FINANCIAL, RATIO_THRESHOLDS, POTENTIAL_HORIZONS,
-  QUANT_GROUPS, METRIC_UNITS, CHART_HEIGHTS,
+  QUANT_GROUPS, FINANCIAL_QUANT_GROUPS, METRIC_UNITS, CHART_HEIGHTS,
 } from "./thresholds.js";
 import { slug } from "./util.js";
 import { CURSOR_MARGIN_R } from "./cursor.js";
@@ -895,17 +895,29 @@ export const chartsMixin = {
   },
 
   financialGroups(f) {
-    const has = (n) => f.metrics[n] !== undefined;
+    // Le tableau financier porte TOUTES les lignes du schéma (réindexation),
+    // souvent vides : une métrique « existe » pour la carte seulement si elle
+    // a au moins une valeur renseignée (sinon la carte serait un graphe vide).
+    const has = (n) =>
+      Array.isArray(f.metrics?.[n]) && f.metrics[n].some((v) => v != null);
     const card = (section, c) => ({ ...c, section, id: slug(c.title) });
     const groups = [];
-    const rent = ["ROE", "ROA"].filter(has);
-    const cards1 = [];
-    if (rent.length) cards1.push(card("quantitatif", { type: "line", title: "Rentabilités", metrics: rent }));
-    if (has("Bénéfice net")) cards1.push(card("quantitatif", { type: "bars", title: "Bénéfice net", metrics: ["Bénéfice net"] }));
-    if (cards1.length) groups.push({ title: "Rentabilité", cards: cards1 });
-    const bilan = ["Total de l'actif", "Actif net"].filter(has)
-      .map((m) => card("quantitatif", { type: "bars", title: m, metrics: [m] }));
-    if (bilan.length) groups.push({ title: "Bilan", cards: bilan });
+    // Taxonomie SERVEUR par profil (#51) : le front ne contient plus aucun
+    // titre ni nom de métrique, il lit le jeu du profil (repli « other »).
+    const profile = this.data?.identity?.financial_profile || "other";
+    const defs = FINANCIAL_QUANT_GROUPS[profile] || FINANCIAL_QUANT_GROUPS.other || [];
+    for (const grp of defs) {
+      const cards = [];
+      for (const def of grp.cards) {
+        if (def.type === "cagr") {
+          if (f.growth) cards.push(card("quantitatif", { ...def }));
+          continue;
+        }
+        const metrics = (def.metrics || []).filter(has);
+        if (metrics.length) cards.push(card("quantitatif", { ...def, metrics }));
+      }
+      if (cards.length) groups.push({ title: grp.title, cards });
+    }
     return groups;
   },
 
@@ -1440,6 +1452,18 @@ export const chartsMixin = {
       "Rentabilit-s--ROE---ROA---ROCE---ROIC-": "ROE = Résultat net / Capitaux propres (rentabilité des fonds actionnaires). ROA = Résultat net / Total actif. ROCE = EBIT / Capitaux employés (seuil 15 %). ROIC = Résultat opérationnel × (1 − impôt) / capital investi (seuil 10 %, à comparer au coût du capital).",
       "Couverture-des-int-r-ts": "Résultat opérationnel / charges d'intérêts. Mesure la capacité à payer les intérêts de la dette. < 3× = couverture tendue, risque accru si les taux montent.",
       "Rentabilit-s": "ROE = Résultat net / Capitaux propres (rentabilité pour l'actionnaire). ROA = Résultat net / Total actif (efficacité de l'actif).",
+      "Rentabilit-s--ROE---ROA-": "ROE = Résultat net / Capitaux propres (rentabilité pour l'actionnaire). ROA = Résultat net / Total actif (efficacité de l'actif).",
+      "Rentabilit-s--ROTE---ROE---ROA-": "ROTE = Résultat net / actif net tangible moyen (rentabilité du capital tangible, hors écarts d'acquisition). ROE = Résultat net / capitaux propres. ROA = Résultat net / total de l'actif.",
+      "Coefficient-d-exploitation": "Charges d'exploitation / revenus, en %. Un coefficient bas signale une banque efficace ; au-dessus de 60 %, le coût de structure pèse sur la rentabilité.",
+      "Co-t-du-risque--pb-": "Coût du risque rapporté à l'encours de crédits clients, en points de base. Un coût faible signale un crédit maîtrisé ; sa hausse annonce des dépréciations.",
+      "Encours-de-cr-dits-clients": "Encours de crédits clients au bilan : la base sur laquelle se mesure le coût du risque et le développement de l'activité bancaire.",
+      "Ratio-CET1": "Ratio CET1 publié par la banque : coussin de fonds propres durs rapporté aux actifs pondérés. Plus il est élevé, plus le bilan est solide.",
+      "Actif-net-tangible-par-action": "Actif net tangible par action = (actif net − écarts d'acquisition et incorporels) / actions en circulation. C'est la base du P/TBV et du ROTE.",
+      "Ratio-combin---dommages-": "Ratio combiné dommages publié par l'assureur : coûts des sinistres et frais rapportés aux primes. Sous 100 %, l'activité dommages est rentable ; au-dessus, elle est déficitaire.",
+      "CSM": "CSM (Contractual Service Margin, IFRS 17) : profits futurs des contrats d'assurance, portés au passif. C'est un gisement de résultat que l'actif net comptable ne voit pas.",
+      "Capitaux-propres---CSM-nette": "Actif net + CSM nette d'un impôt normatif (25 %). Sous IFRS 17, cette base corrige la sous-estimation de l'assureur par l'actif net comptable seul.",
+      "Capitaux-propres---CSM-nette-par-action": "Capitaux propres + CSM nette divisés par les actions en circulation : la base par action du multiple P/(CP+CSM).",
+      "Ratio-Solvabilit--II": "Ratio de solvabilité Solvabilité II publié par l'assureur : fonds propres éligibles / capital requis. Au-dessus de 100 %, l'exigence est couverte ; 150 % et plus signale une marge confortable.",
       "Cash-conversion--FCF---RN-": "Free Cash Flow / Résultat net, en %. > 100 % = le cash généré dépasse le bénéfice comptable (qualité du cash).",
       "Agilit---FCF---CAPEX-": "Free Cash Flow / CAPEX (dépenses d'investissement), en %. > 50 % = l'entreprise génère suffisamment de cash pour financer ses investissements. Mesure la flexibilité financière (Obole).",
       "Levier--dette-nette---EBITDA-": "Dette nette / EBITDA. < 2 = endettement sain ; 2-4 = modéré ; > 4 = profil risqué. L'EBITDA mesure la capacité de remboursement.",

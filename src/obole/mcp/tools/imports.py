@@ -41,6 +41,12 @@ def propose_import(target: str, ref: str, csv_text: str) -> dict:
             dont les milliers seraient écrits au point (`8.500.000`) doit être
             reformaté (espace ou virgule décimale).
 
+            Postes financiers acceptés (chiffres publiés, à la demande de
+            l'utilisateur) : outre les postes de compte courants, « Ratio
+            combiné » (dommages), « Ratio CET1 » et « Ratio Solvabilité II »
+            peuvent être proposés ; ils ne sont jamais estimés ni déduits de
+            yfinance ou de l'ESEF, et restent soumis à validation humaine.
+
     Returns:
         `{"draft_id": int, "target": str, "ref": str, "status": "pending",
         "accepted": int, "overridden": int, "rejected_total": int,

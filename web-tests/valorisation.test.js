@@ -132,6 +132,38 @@ describe("Valorisation — calculatrice (état + rendus)", () => {
     expect(comp.valIncludeDividends).toBe(true);
   });
 
+  it("sélectionne par défaut la base désignée par le serveur (#51)", () => {
+    const comp = fiche({
+      calc: {
+        default_metric: "csm_book",
+        metrics: [
+          { key: "eps", label: "Bénéfices/Actions", multiple: "PER", latest: 5, median: { "10": 10 }, current_multiple: 8 },
+          { key: "csm_book", label: "Capitaux propres + CSM nette/Action", multiple: "P/(CP+CSM)", latest: 12, median: {}, current_multiple: 0.8 },
+          { key: "tbv", label: "Actif net tangible/Action", multiple: "P/TBV", latest: 8, median: { "10": 1 }, current_multiple: 1.2 },
+        ],
+      },
+    });
+    comp.initValuation();
+    expect(comp.valMetric).toBe("csm_book");
+    // Un choix enregistré garde la priorité.
+    comp.data.fundamentals.valuation_calc.saved = { metric: "tbv", period: 5, growth: 3, multiple: 1, target_yield: 12 };
+    comp.initValuation();
+    expect(comp.valMetric).toBe("tbv");
+  });
+
+  it("sans base désignée par le serveur, prend la première base servie", () => {
+    const comp = fiche({
+      calc: {
+        metrics: [
+          { key: "csm_book", label: "Capitaux propres + CSM nette/Action", multiple: "P/(CP+CSM)", latest: 12, median: {}, current_multiple: 0.8 },
+          { key: "eps", label: "Bénéfices/Actions", multiple: "PER", latest: 5, median: { "10": 10 }, current_multiple: 8 },
+        ],
+      },
+    });
+    comp.initValuation();
+    expect(comp.valMetric).toBe("csm_book");
+  });
+
   it("initValuation privilégie les paramètres enregistrés", () => {
     const comp = fiche({ calc: { saved: {
       metric: "eps", period: 5, growth: 7, multiple: 12, target_yield: 15,
@@ -408,8 +440,9 @@ describe("Valorisation — source unique (config.py via /api/meta)", () => {
     const parsed = Object.fromEntries(
       parsePyValuationMetrics(source).map((m) => [m.key, m.multiple_step]),
     );
-    // PER, P/FCF et EV/EBITDA restent au pas de 1 ; P/CA, P/B et P/TBV passent au pas fin.
-    expect(parsed).toEqual({ eps: 1.0, fcf: 1.0, ebitda: 1.0, sales: 0.1, book: 0.2, tbv: 0.1 });
+    // PER, P/FCF, EV/EBITDA et P/TBV restent au pas de 1 ou fin selon config :
+    // P/CA, P/B, P/TBV et P/(CP+CSM) passent au pas fin.
+    expect(parsed).toEqual({ eps: 1.0, fcf: 1.0, ebitda: 1.0, sales: 0.1, book: 0.2, tbv: 0.1, csm_book: 0.1 });
   });
 
   it("les groupes de courbes viennent de config.py", () => {

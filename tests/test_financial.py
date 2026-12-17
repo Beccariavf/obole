@@ -62,6 +62,7 @@ class TestFinancialTaxonomy:
             "Coût du risque",
             "Encours de crédits clients",
             "CSM",
+            "Ratio combiné",
             "Ratio CET1",
             "Ratio Solvabilité II",
         ]
@@ -73,9 +74,32 @@ class TestFinancialTaxonomy:
             "ROTE",
             "Coefficient d'exploitation",
             "Coût du risque (pb)",
+            "Capitaux propres + CSM nette",
+            "Capitaux propres + CSM nette par action",
         ]
         assert metrics["Ratio CET1"] == "source"
+        assert metrics["Ratio combiné"] == "source"
         assert "Ratio CET1" in {n for n, _ in config.FUNDAMENTAL_METRICS_ALL}
+        assert "Ratio combiné" in {n for n, _ in config.FUNDAMENTAL_METRICS_ALL}
+        assert "Ratio combiné" not in config.ESEF_METRIC_MAP
+        assert config.METRIC_UNITS["Ratio combiné"] == "pct"
+        assert config.RATIO_THRESHOLDS["Ratio combiné"] == (100.0, "le")
+        assert config.INSURER_CSM_TAX_RATE == 25.0
+
+    def test_taxonomie_quantitatif_financier_coherente(self):
+        """#51 : chaque métrique des cartes existe dans FINANCIAL_METRICS."""
+        names = {n for n, _ in config.FINANCIAL_METRICS}
+        assert set(config.FINANCIAL_QUANT_GROUPS) == {"bank", "insurer", "other"}
+        for profile, groups in config.FINANCIAL_QUANT_GROUPS.items():
+            for group in groups:
+                for card in group["cards"]:
+                    for metric in card.get("metrics", []):
+                        assert metric in names, f"{profile}/{card['title']} : {metric} inconnue"
+        # Les unités et seuils des ratios financiers sont présents dans la source unique.
+        assert config.METRIC_UNITS["Ratio combiné"] == "pct"
+        assert config.RATIO_THRESHOLDS["Ratio combiné"][0] == 100.0
+        for metric in ("ROTE", "Coefficient d'exploitation", "Ratio CET1", "Ratio Solvabilité II"):
+            assert config.METRIC_UNITS[metric] == "pct"
 
     def test_yfinance_ne_fournit_jamais_les_postes_metier(self):
         fin_df, bs, cf = _financial_frames()
@@ -84,6 +108,7 @@ class TestFinancialTaxonomy:
             "Coût du risque",
             "Encours de crédits clients",
             "CSM",
+            "Ratio combiné",
             "Ratio CET1",
             "Ratio Solvabilité II",
         ):
@@ -140,6 +165,46 @@ class TestFinancialFormulas:
         table = f.build_table(fin_df, bs, pd.DataFrame(), CompanyKind.FINANCIAL)
         assert table.at["Revenus", 2025] == 500.0
         assert table.at["Bénéfice net", 2025] == 50.0
+
+    def test_capitaux_propres_plus_csm_nette_et_par_action(self):
+        """#51 : dérivé assureur avec CSM, et absence sans CSM (jamais inventé)."""
+        fin_df, bs, cf = _financial_frames()
+        table = f.build_table(fin_df, bs, cf, CompanyKind.FINANCIAL)
+        # Sans CSM : dérivé vide (NaN), pas de calcul inventé.
+        assert table.loc["Capitaux propres + CSM nette"].isna().all()
+        assert table.loc["Capitaux propres + CSM nette par action"].isna().all()
+
+        merged, enriched = f.merge_manual(
+            table,
+            {
+                2025: {
+                    "CSM": 200.0,
+                    "Actions en circulation": 100.0,
+                }
+            },
+            CompanyKind.FINANCIAL,
+        )
+        # Actif net 1000 + CSM 200 × (1 − 25 %) = 1150 ; par action = 11,5
+        assert merged.at["Capitaux propres + CSM nette", 2025] == pytest.approx(1150.0)
+        assert merged.at["Capitaux propres + CSM nette par action", 2025] == pytest.approx(11.5)
+        assert "Capitaux propres + CSM nette" in enriched
+        assert "Capitaux propres + CSM nette par action" in enriched
+        # 2024 n'a pas de CSM : reste vide.
+        assert pd.isna(merged.at["Capitaux propres + CSM nette", 2024])
+
+        # CSM présent mais Actif net absent : le dérivé reste vide (jamais inventé).
+        fin_sans_actif = _df({"Net Income": [10.0]}, years=(2025,))
+        bs_sans_actif = _df({"Total Assets": [200.0]}, years=(2025,))
+        table_sans_actif = f.build_table(
+            fin_sans_actif, bs_sans_actif, pd.DataFrame(), CompanyKind.FINANCIAL
+        )
+        merged_sans_actif, _ = f.merge_manual(
+            table_sans_actif,
+            {2025: {"CSM": 200.0, "Actions en circulation": 100.0}},
+            CompanyKind.FINANCIAL,
+        )
+        assert pd.isna(merged_sans_actif.at["Capitaux propres + CSM nette", 2025])
+        assert pd.isna(merged_sans_actif.at["Capitaux propres + CSM nette par action", 2025])
 
     def test_cout_du_risque_pb_et_recalcul_manuel_partage(self):
         fin_df, bs, cf = _financial_frames()
@@ -351,3 +416,68 @@ class TestFinancialValuationCalc:
         cache.set_settings({"financial_cost_of_equity": 12, "financial_growth": 2})
         payload2 = _valuation_calc_payload(fund, prices, "ACA.PA")
         assert payload2["justified_ptbv"] == pytest.approx((10 - 2) / (12 - 2))
+
+    def test_assureur_propose_csm_book_entre_eps_et_tbv(self, tmp_path, monkeypatch):
+        from datetime import date
+
+        from obole import config
+        from obole.models import Fundamentals, Identity, PriceSeries
+        from obole.services.analysis import _valuation_calc_payload
+
+        monkeypatch.setattr(config, "CACHE_DB", tmp_path / "cache.sqlite")
+        years = [2025, 2024, 2023, 2022, 2021]
+        table = pd.DataFrame(
+            {
+                "Actions en circulation": [100.0] * 5,
+                "BNPA dilué": [1.2, 1.0, 0.9, 0.8, 0.7],
+                "Actif net tangible par action": [8.0, 7.0, 6.0, 5.0, 4.0],
+                "Capitaux propres + CSM nette par action": [12.0, 11.0, 10.0, 9.0, 8.0],
+                "ROTE": [12.0, 11.0, 10.0, 9.0, 8.0],
+            },
+            index=years,
+        ).T
+        table.columns.name = None
+        valuation = pd.DataFrame(
+            {
+                "PER": [10.0, 9.0, 8.0, 7.0, 6.0],
+                "P/TBV": [1.25, 1.0, 0.9, 0.8, 0.7],
+            },
+            index=years,
+        ).T
+        fund = Fundamentals(
+            table=table,
+            kind=CompanyKind.FINANCIAL,
+            available_years=5,
+            fetched_at=date.today(),
+            valuation=valuation,
+        )
+        idx = pd.date_range("2024-01-01", periods=10, freq="D")
+        prices = PriceSeries(
+            raw=pd.Series(10.0, index=idx),
+            adjusted=pd.Series(10.0, index=idx),
+            fetched_at=date.today(),
+        )
+        insurer = Identity(ticker="CS.PA", industry="Insurance - Life")
+        payload = _valuation_calc_payload(fund, prices, "CS.PA", insurer)
+        assert payload is not None
+        keys = [m["key"] for m in payload["metrics"]]
+        assert keys == ["eps", "csm_book", "tbv"]
+        csm = next(m for m in payload["metrics"] if m["key"] == "csm_book")
+        assert csm["label"] == "Capitaux propres + CSM nette/Action"
+        assert csm["multiple"] == "P/(CP+CSM)"
+        assert csm["latest"] == pytest.approx(12.0)
+        assert csm["current_multiple"] == pytest.approx(10.0 / 12.0, abs=1e-4)
+        # Multiple historique absent -> médiane vide, sans erreur.
+        assert csm["median"] == {}
+        assert payload["default_metric"] == "csm_book"
+        assert payload["justified_ptbv"] == pytest.approx(1.0)
+
+        # Banque et « other » gardent eps + tbv comme aujourd'hui.
+        bank = Identity(ticker="ACA.PA", industry="Banks - Diversified")
+        bank_payload = _valuation_calc_payload(fund, prices, "ACA.PA", bank)
+        assert [m["key"] for m in bank_payload["metrics"]] == ["eps", "tbv"]
+        assert bank_payload["default_metric"] == "eps"
+        other = Identity(ticker="OTHER.PA", industry="Asset Management")
+        other_payload = _valuation_calc_payload(fund, prices, "OTHER.PA", other)
+        assert [m["key"] for m in other_payload["metrics"]] == ["eps", "tbv"]
+        assert other_payload["default_metric"] == "eps"

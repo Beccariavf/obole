@@ -5,6 +5,7 @@ import {
   metaFromConfig,
   parsePyDividendColors,
   parsePyDividendGroups,
+  parsePyFinancialQuantGroups,
   parsePyLabelList,
   parsePyLabelPolarity,
   parsePyQuantGroups,
@@ -67,8 +68,9 @@ describe("source unique des seuils (/api/meta -> app.js)", () => {
     expect(Object.keys(meta).sort()).toEqual([
       "beta_min_points", "calendar", "chart_heights", "checkpoint_label_max", "corr_min_points",
       "dividend_cagr_horizons", "dividend_colors", "dividend_default_window_years",
-      "dividend_groups", "dividend_min_window_years", "fundamental_metrics",
-      "label_polarity", "labels", "markowitz", "metric_units", "portfolio_corr_annotate_max",
+      "dividend_groups", "dividend_min_window_years", "financial_quant_groups",
+      "fundamental_metrics", "label_polarity", "labels", "markowitz", "metric_units",
+      "portfolio_corr_annotate_max",
       "portfolio_corr_min_obs", "portfolio_tag_max", "potential_horizons", "quant_groups",
       "ratio_thresholds", "reg_years_default", "reg_years_financial", "risk",
       "summary_colors", "valuation_chart", "valuation_color_ratios", "valuation_groups", "valuation_horizon_years",
@@ -100,6 +102,15 @@ describe("source unique des seuils (/api/meta -> app.js)", () => {
     for (const g of app.QUANT_GROUPS) {
       for (const c of g.cards) {
         expect(["line", "bars", "shares", "cagr"]).toContain(c.type);
+      }
+    }
+    // Quantitatif des financières (#51) : un jeu par profil, même source unique.
+    expect(app.FINANCIAL_QUANT_GROUPS).toEqual(parsePyFinancialQuantGroups(configSource));
+    for (const profile of ["bank", "insurer", "other"]) {
+      for (const g of app.FINANCIAL_QUANT_GROUPS[profile]) {
+        for (const c of g.cards) {
+          expect(["line", "bars", "shares", "cagr"]).toContain(c.type);
+        }
       }
     }
   });
