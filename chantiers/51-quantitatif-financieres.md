@@ -1,7 +1,7 @@
 # #51 — Quantitatif des financières (banque / assureur / autre) + ratio combiné + capitaux propres + CSM
 
-> **Statut :** en cours · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
-> **Branche proposée :** `feat/quantitatif-financieres` · **Taille :** ~1 session
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Branche (historique) :** `feat/quantitatif-financieres` · **Taille :** ~1 session
 
 > **Convention de traçabilité.** La branche est un **repère de travail**, pas une preuve : elle
 > n'est annotée « Branche (historique) » qu'une fois le chantier **clos** (jamais tant qu'il reste
@@ -93,7 +93,15 @@ action) ; une calculatrice qui propose le P/(CP+CSM) pour un assureur.
 
 - **Plan** : plan validé par l'utilisateur (plan-51) exécuté en autonome jusqu'à la PR
   en brouillon.
-- **Branche** : `feat/quantitatif-financieres`.
+- **Branche (historique)** : `feat/quantitatif-financieres`, fusionnée sur `main`.
 - **État** : implémentation, documentation et preuve serveur livrées ; revue
   indépendante passée (filtrage des cartes sur les métriques réellement renseignées
-  corrigé). PR en brouillon ouverte, aucun jalon restant.
+  corrigé). Fusionné sur `main` (PR 25), aucun jalon restant.
+- **Vérification sur données réelles** (copie de la base) : Crédit Agricole affiche les
+  cartes bancaires ; AXA les groupes « Valeur & CSM » et « Solvabilité », avec la base
+  `csm_book` par défaut dans la calculatrice.
+- **Limites connues** : Coface et Scor n'ont pas de CSM dans les faits ESEF lus (Coface
+  relève sans doute de la méthode simplifiée IFRS 17, sans CSM ; pour Scor, la CSM est
+  probablement publiée en annexe dimensionnelle, écartée par le parseur) ; leurs cartes
+  CSM restent vides et leur calculatrice retombe sur le PER. Ratio combiné et ratio de
+  Solvabilité II restent vides tant qu'ils ne sont pas saisis ou proposés par l'IA.
