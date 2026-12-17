@@ -192,6 +192,20 @@ class TestFinancialFormulas:
         # 2024 n'a pas de CSM : reste vide.
         assert pd.isna(merged.at["Capitaux propres + CSM nette", 2024])
 
+        # CSM présent mais Actif net absent : le dérivé reste vide (jamais inventé).
+        fin_sans_actif = _df({"Net Income": [10.0]}, years=(2025,))
+        bs_sans_actif = _df({"Total Assets": [200.0]}, years=(2025,))
+        table_sans_actif = f.build_table(
+            fin_sans_actif, bs_sans_actif, pd.DataFrame(), CompanyKind.FINANCIAL
+        )
+        merged_sans_actif, _ = f.merge_manual(
+            table_sans_actif,
+            {2025: {"CSM": 200.0, "Actions en circulation": 100.0}},
+            CompanyKind.FINANCIAL,
+        )
+        assert pd.isna(merged_sans_actif.at["Capitaux propres + CSM nette", 2025])
+        assert pd.isna(merged_sans_actif.at["Capitaux propres + CSM nette par action", 2025])
+
     def test_cout_du_risque_pb_et_recalcul_manuel_partage(self):
         fin_df, bs, cf = _financial_frames()
         table = f.build_table(fin_df, bs, cf, CompanyKind.FINANCIAL)

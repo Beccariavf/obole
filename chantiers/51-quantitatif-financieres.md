@@ -94,5 +94,6 @@ action) ; une calculatrice qui propose le P/(CP+CSM) pour un assureur.
 - **Plan** : plan validé par l'utilisateur (plan-51) exécuté en autonome jusqu'à la PR
   en brouillon.
 - **Branche** : `feat/quantitatif-financieres`.
-- **État** : implémentation en cours — configuration, dérivés, API, front et tests
-  ajoutés ; documentation et preuve serveur à compléter.
+- **État** : implémentation, documentation et preuve serveur livrées ; revue
+  indépendante passée (filtrage des cartes sur les métriques réellement renseignées
+  corrigé). PR en brouillon ouverte, aucun jalon restant.

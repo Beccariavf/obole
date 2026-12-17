@@ -316,6 +316,38 @@ describe("Quantitatif — financières pilotées par le profil (#51)", () => {
     expect(groups[0].cards.map((c) => c.title)).toEqual(["Rentabilités (ROE · ROA)", "Bénéfice net"]);
   });
 
+  it("filtre les cartes dont la métrique est vide dans le payload réel (lignes réindexées)", () => {
+    // Forme réelle du serveur : toutes les lignes du schéma financier sont
+    // présentes dans `metrics`, avec des séries nulles quand la donnée manque.
+    const comp = ficheFin("insurer", {
+      "ROE": [10, 9, 8, 7],
+      "ROA": [0.6, 0.5, 0.5, 0.4],
+      "Bénéfice net": [120, 110, 100, 90],
+      "BNPA dilué": [1.2, 1.1, 1.0, 0.9],
+      "Ratio combiné": [null, null, null, null],
+      "CSM": [null, null, null, null],
+      "Capitaux propres + CSM nette": [null, null, null, null],
+      "Capitaux propres + CSM nette par action": [null, null, null, null],
+      "Actif net tangible par action": [8, 7.5, 7, 6.5],
+      "Ratio Solvabilité II": [null, null, null, null],
+      "Actif net": [1000, 950, 900, 850],
+      "Actions en circulation": [100, 100, 100, 100],
+    });
+    const groups = comp.financialGroups(comp.data.fundamentals);
+    const titles = groups.flatMap((g) => g.cards.map((c) => c.title));
+    expect(titles).toEqual([
+      "Rentabilités (ROE · ROA)",
+      "Bénéfice net",
+      "BNPA dilué",
+      "Actif net tangible par action",
+      "Actif net",
+      "Actions en circulation",
+    ]);
+    expect(titles).not.toContain("Ratio combiné (dommages)");
+    expect(titles).not.toContain("CSM");
+    expect(titles).not.toContain("Ratio Solvabilité II");
+  });
+
   it("financialGroups ne contient plus de titre ni de métrique littéral", () => {
     const src = readChartsSource();
     const start = src.indexOf("financialGroups(f) {");

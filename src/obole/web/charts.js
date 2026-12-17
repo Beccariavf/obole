@@ -895,7 +895,11 @@ export const chartsMixin = {
   },
 
   financialGroups(f) {
-    const has = (n) => f.metrics[n] !== undefined;
+    // Le tableau financier porte TOUTES les lignes du schéma (réindexation),
+    // souvent vides : une métrique « existe » pour la carte seulement si elle
+    // a au moins une valeur renseignée (sinon la carte serait un graphe vide).
+    const has = (n) =>
+      Array.isArray(f.metrics?.[n]) && f.metrics[n].some((v) => v != null);
     const card = (section, c) => ({ ...c, section, id: slug(c.title) });
     const groups = [];
     // Taxonomie SERVEUR par profil (#51) : le front ne contient plus aucun

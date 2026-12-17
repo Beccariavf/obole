@@ -356,7 +356,7 @@ def _valuation_calc_payload(
         )
         specs = [spec for spec in specs if spec["key"] in allowed]
     else:
-        specs = [spec for spec in specs if spec["key"] != "tbv"]
+        specs = [spec for spec in specs if spec["key"] not in {"tbv", "csm_book"}]
     metrics = []
     for spec in specs:
         per_share = _per_share_by_year(
