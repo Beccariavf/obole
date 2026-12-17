@@ -54,7 +54,8 @@ La surface HTTP : son style, ses ressources et ses contrats.
   fenêtres (`markowitz.table_windows`) ; le calendrier y lit la sienne
   (`calendar.past_days` / `calendar.future_days`). Le graphe « Prix et valorisation » (#34) y lit
   `valuation_chart` (`years`, `fan_growth_span`, `fan_multiple_span`, `y_cap`,
-  `gap_ratio_limit`).
+  `gap_ratio_limit`). Le Quantitatif y lit `quant_groups` (industrielles) et
+  `financial_quant_groups` (#51 : taxonomie par profil `bank` / `insurer` / `other`).
 - **Résumé financier (#49)** : pour une valeur `kind="financial"`, `summary` omet
   les cartes/lignes sans objet (Marges, ROCE/ROIC, Dette nette/EBITDA, couverture des
   intérêts, P/FCF, P/OCF, P/S, croissance du CA). La carte Valorisation porte P/E, P/B,
@@ -67,17 +68,22 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `fundamental_metrics` accepte à l'import/export CSV les postes financiers
   (`Revenus`, `Charges d'exploitation`, `BNPA dilué`, `Écarts d'acquisition et
   incorporels`, `Actions en circulation`, `Coût du risque`, `Encours de crédits
-  clients`, `CSM`, `Ratio CET1`, `Ratio Solvabilité II` et leurs dérivés) ; les postes
+  clients`, `CSM`, `Ratio combiné`, `Ratio CET1`, `Ratio Solvabilité II` et leurs
+  dérivés, dont `Capitaux propres + CSM nette` et sa version par action) ; les postes
   métier absents de yfinance ne sont jamais inventés. Les colonnes du tableau des
   comptes sont toujours triées du plus récent au plus ancien.
-- **Calculatrice financière et réglages (#49)** : `fundamentals.valuation_calc` d'une
-  financière n'expose que les méthodes `eps` (PER) et `tbv` (Actif net tangible par
-  action, multiple P/TBV), plus `justified_ptbv` = (ROTE moyen 5A − g) / (Ke − g), `null`
-  si Ke ≤ g ou ROTE absent. Les réglages `financial_cost_of_equity` (défaut 10 %) et
-  `financial_growth` (défaut 2 %) vivent dans `SETTING_DEFS`, groupe `financieres`, et
-  `/api/settings` ; `/api/meta` expose aussi `summary_colors` (seuils du Résumé, dont
-  `cet1`, `solvency2`, `coefficient_operationnel`, `cost_of_risk_bp`, `rote_1y/5y`,
-  `csm_growth_1y`).
+- **Calculatrice financière et réglages (#49/#51)** : `fundamentals.valuation_calc` d'une
+  financière propose `eps` (PER) et `tbv` (Actif net tangible par action, P/TBV) pour une
+  banque ou un profil `other`, et pour un **assureur** `eps`, puis `csm_book` (« Capitaux
+  propres + CSM nette/Action », multiple `P/(CP+CSM)`), puis `tbv` ; le payload porte
+  `default_metric` (`csm_book` pour un assureur, `eps` sinon) pour la sélection par défaut
+  du front. La médiane de `csm_book` reste vide (`{}`) sans historique
+  `P/(CP+CSM)` dans `fundamentals.valuation`. Plus `justified_ptbv` = (ROTE moyen 5A − g)
+  / (Ke − g), `null` si Ke ≤ g ou ROTE absent. Les réglages `financial_cost_of_equity`
+  (défaut 10 %) et `financial_growth` (défaut 2 %) vivent dans `SETTING_DEFS`, groupe
+  `financieres`, et `/api/settings` ; `/api/meta` expose aussi `summary_colors` (seuils du
+  Résumé, dont `cet1`, `solvency2`, `coefficient_operationnel`, `cost_of_risk_bp`,
+  `rote_1y/5y`, `csm_growth_1y`).
 - `/api/health` renvoie 503 si SQLite ou le cache est hors service.
 - Les erreurs remontent en `HTTPException` avec un message lisible ; les erreurs métier
   typées (`IndexNotFound`, `ThesisNotFound`) sont traduites en 404.

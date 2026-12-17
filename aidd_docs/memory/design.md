@@ -218,6 +218,18 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   ratio Solvabilité II (assureur). Dans la calculatrice, le **P/TBV justifié** est un
   multiple suggéré cliquable, stylé en **pêche** (`--peche` / `--peche-text`, tonalité
   valorisation) — jamais bleu/rouge, réservés au jugement `good`.
+- **Quantitatif des financières (#51)** : les cartes ne sont plus figées en JS ; la
+  taxonomie `config.FINANCIAL_QUANT_GROUPS` est servie par `/api/meta`
+  (`financial_quant_groups`) et le front choisit le jeu selon `identity.financial_profile`
+  (`bank`, `insurer`, `other`, repli `other`), en ne gardant que les métriques présentes.
+  Une banque lit ROTE · ROE · ROA, coefficient d'exploitation, coût du risque (pb),
+  encours de crédits, CET1, actif net tangible par action et bilan ; un assureur lit
+  ROE · ROA, ratio combiné dommages, CSM, capitaux propres + CSM nette (et par action)
+  — l'actif net tangible par action reste **secondaire**, derrière la CSM, car sous IFRS 17
+  l'actif net comptable sous-estime l'assureur — puis Solvabilité II et bilan. Le ratio
+  combiné suit le seuil `RATIO_THRESHOLDS` (bleu sous 100 %, rouge au-dessus). Dans la
+  calculatrice, un assureur propose PER, P/(CP+CSM) (base `csm_book`, sélectionnée par
+  défaut) puis P/TBV ; banque et autre gardent PER puis P/TBV.
 - **Comptes officiels ESEF** (#50) : dans la section Finance, la carte « Données
   complémentaires » signale les exercices issus des comptes officiels par des pastilles
   sobres **année + badge « ESEF »** (fond `--bg-sunk`, filet `--border-strong`, texte

@@ -50,8 +50,9 @@ flowchart LR
   `Free Cash Flow = Cash-flow d'exploitation − |CAPEX|` ; Dette brute = emprunts courants et
   non courants **hors dettes locatives** (IFRS 16), `Dette nette = Dette brute −
   Trésorerie` ; Coût du risque en valeur absolue ; CSM = CSM des passifs + CSM des actifs
-  (la CSM en position d'actif reste une marge positive, on additionne) ; EBITDA, Ratio CET1
-  et Ratio Solvabilité II ne sont jamais mappés (absents des états IFRS/ESEF).
+  (la CSM en position d'actif reste une marge positive, on additionne) ; EBITDA, Ratio
+  CET1, Ratio Solvabilité II et Ratio combiné ne sont jamais mappés (absents des états
+  IFRS/ESEF ou chiffres publiés hors états).
 - **Fusion** : `data/yahoo.py::fetch_fundamentals` applique **yfinance → manuel → ESEF**
   via `data/fundamentals.py::merge_sources` (couches ordonnées, dérivés recalculés une
   seule fois par `_derive`) : **les comptes officiels ESEF gagnent toujours**, la saisie
@@ -96,11 +97,16 @@ flowchart LR
   `Stockholders Equity`, Écarts ← `Goodwill And Other Intangible Assets`, actions ←
   `Ordinary Shares Number`). Coût du risque, encours de crédits et CSM ne sont jamais
   déduits de yfinance : ils viennent des comptes officiels ESEF (#50) ou de la
-  saisie/import ; Ratio CET1 et Ratio Solvabilité II restent saisis/importés (absents de
-  l'ESEF). ROTE utilise
-  l'actif net tangible moyen (ouverture + clôture si les deux exercices existent, sinon
-  clôture) ; ROE reste sur la clôture. Les colonnes d'exercice sont triées du plus
-  récent au plus ancien pour tous les schémas.
+  saisie/import ; Ratio CET1, Ratio Solvabilité II et Ratio combiné restent
+  saisis/importés (chiffres publiés, jamais estimés ni déduits de l'ESEF ; « Ratio
+  combiné » est un poste source accepté par l'import CSV et `propose_import`). ROTE
+  utilise l'actif net tangible moyen (ouverture + clôture si les deux exercices
+  existent, sinon clôture) ; ROE reste sur la clôture. Pour un assureur (#51), les
+  dérivés « Capitaux propres + CSM nette » = Actif net + CSM × (1 −
+  `INSURER_CSM_TAX_RATE` / 100) avec un taux normatif de 25 % (la convention varie selon
+  l'assureur), et sa version par action (÷ Actions en circulation) ; `None` si Actif net
+  ou CSM manque. Les colonnes d'exercice sont triées du plus récent au plus ancien pour
+  tous les schémas.
 
 ## Reproducibility
 
