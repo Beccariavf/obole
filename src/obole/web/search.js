@@ -58,9 +58,13 @@ export const searchMixin = {
     return this.query.includes("/") && parts.length >= 2;
   },
 
-  async load() {
+  async load(options = {}) {
     const raw = this.query.trim();
     if (!raw) return;
+    // `keepData` : rechargement silencieux depuis la fiche affichée (ex. marque
+    // de versement, #52) — on garde l'ancien payload pendant la requête pour
+    // qu'Alpine ne démonte pas les sections sur un `data` null transitoire.
+    const keepData = options && options.keepData === true;
     // Les seuils viennent de /api/meta : on attend leur chargement avant tout
     // calcul dépendant d'un seuil (labels, couleurs, fenêtres). Le flag évite
     // d'attendre une promesse déjà résolue.
@@ -77,7 +81,8 @@ export const searchMixin = {
     // `data` et le hash, rouvrant la fiche que l'utilisateur venait de quitter.
     const generation = (this._loadGeneration || 0) + 1;
     this._loadGeneration = generation;
-    this.loading = true; this.error = ""; this.data = null;
+    this.loading = true; this.error = "";
+    if (!keepData) this.data = null;
     try {
       if (this.isRatioQuery()) {
         const [a, b] = this.ratioSegments().filter((p) => p.length);

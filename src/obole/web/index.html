@@ -612,6 +612,7 @@
                         x-text="cardSpanOf(c) + ' ans'"
                         :title="'Données disponibles : ' + cardSpanOf(c) + ' exercice(s)'"></span>
                   <button type="button" class="info-btn" @click.stop="toggleInfo(c.id)"
+                          x-show="!(c.type === 'yield' && c.series === 'div_yield')"
                           :aria-expanded="showInfo[c.id] ? 'true' : 'false'"
                           :aria-label="'Plus d’informations sur ' + c.title"
                           x-text="showInfo[c.id] ? '✕' : 'ⓘ'"></button>
@@ -639,7 +640,9 @@
                 </div>
 
                 <!-- Info-bulle cliquable -->
-                <div class="info-panel" x-show="showInfo[c.id]" x-text="infoText(c.id)"></div>
+                <div class="info-panel"
+                     x-show="showInfo[c.id] && !(c.type === 'yield' && c.series === 'div_yield')"
+                     x-text="infoText(c.id)"></div>
 
                 <!-- CAGR : bandeau de chiffres -->
                 <template x-if="c.type === 'cagr'">
@@ -673,6 +676,33 @@
                   </div>
                 </template>
 
+                <!-- Dividende : 12 derniers versements + marques (#52) -->
+                <template x-if="c.type === 'payments'">
+                  <div class="div-payments">
+                    <div class="div-payment-alert" x-show="dividendRhythmMessages().length" role="status">
+                      <template x-for="msg in dividendRhythmMessages()" :key="msg">
+                        <p x-text="msg"></p>
+                      </template>
+                    </div>
+                    <p class="div-payment-error" x-show="dividendMarkError" role="alert" x-text="dividendMarkError"></p>
+                    <div class="div-payment-list">
+                      <template x-for="p in dividendPayments()" :key="p.date">
+                        <div class="div-payment-row" :class="{ 'is-alert': p.alert }">
+                          <span class="div-payment-date" x-text="p.dateLabel"></span>
+                          <span class="div-payment-amount" x-text="p.amountLabel"></span>
+                          <select class="div-payment-select" :disabled="dividendMarkBusy"
+                                  :aria-label="'Marque pour le versement du ' + p.dateLabel"
+                                  @change="onDividendMarkChange(p.date, $event)">
+                            <template x-for="opt in dividendMarkOptions()" :key="opt.value">
+                              <option :selected="p.mark === opt.value" x-text="opt.label"></option>
+                            </template>
+                          </select>
+                        </div>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+
                 <!-- Graphes : tout le reste. Si la donnée est trop courte
                      (< 2 points), on affiche un état vide explicite plutôt
                      qu'un cadre de graphe nu. Hauteur pilotée par le CSS
@@ -692,6 +722,13 @@
                       <b x-text="p.label + ' : '"></b><span x-text="p.display"></span>
                     </span>
                   </template>
+                </div>
+                <!-- Règle du rendement en vigueur : info-bulle ⓘ sous le graphe. -->
+                <div class="div-yield-rule" x-show="c.type === 'yield' && c.series === 'div_yield'">
+                  <button type="button" class="info-btn" @click.stop="toggleInfo(c.id)"
+                          :aria-expanded="showInfo[c.id] ? 'true' : 'false'"
+                          aria-label="Règle du Dividend Yield">ⓘ</button>
+                  <span class="div-yield-rule-text" x-show="showInfo[c.id]" x-text="infoText(c.id)"></span>
                 </div>
               </div>
             </template>

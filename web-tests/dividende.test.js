@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadApp, metaFromConfig, readConfigSource, readDividendSource } from "./helpers/load-app.js";
 
 // Section Dividende : les cartes viennent de la taxonomie `config.DIVIDEND_GROUPS`
@@ -15,7 +15,7 @@ function fiche({ withDividend = true } = {}) {
   comp.activeSection = "dividende";
   comp.data = {
     kind_payload: "stock",
-    identity: { last_price: 100, currency: "EUR" },
+    identity: { ticker: "RI.PA", last_price: 100, currency: "EUR" },
     chart: {
       dates: ["2020-01-01", "2021-01-01", "2022-01-01", "2023-01-01", "2024-01-01", "2025-01-01"],
       price_raw: [100, 101, 102, 103, 104, 105],
@@ -45,6 +45,9 @@ function fiche({ withDividend = true } = {}) {
         },
         last_payment_value: 1.25,
         last_payment_date: "2026-05-28",
+        marks: {},
+        rhythm_alerts: [],
+        cadence: 2,
         // Statistiques précalculées serveur (engine/dividends) : le front les
         // affiche telles quelles (source unique, aucun recalcul).
         stats: {
@@ -80,11 +83,12 @@ describe("Dividende — taxonomie et filtrage", () => {
     const comp = fiche();
     const types = comp.dividendGroups().flatMap((g) => g.cards.map((c) => c.type));
     for (const t of types) {
-      expect(["kpi", "yield", "divbars", "divgrowth", "lines", "stacked"]).toContain(t);
+      expect(["kpi", "yield", "divbars", "divgrowth", "lines", "stacked", "payments"]).toContain(t);
     }
     // Le rendement continu n'apparaît que si la série existe dans le payload.
     expect(types).toContain("yield");
     expect(types).toContain("kpi");
+    expect(types).toContain("payments");
     expect(types).toContain("stacked");
   });
 
@@ -329,7 +333,7 @@ describe("Dividende — rendements continus", () => {
     // neuf chiffres tiennent sur un rang en pleine largeur, contre trois rangs en
     // colonne simple.
     const wideTitles = app.DIVIDEND_GROUPS.flatMap((g) => g.cards).filter((c) => c.wide).map((c) => c.title);
-    expect(wideTitles).toEqual(["Dividend Yield", "Métriques clés"]);
+    expect(wideTitles).toEqual(["Dividend Yield", "Métriques clés", "Versements"]);
   });
 
   it("le tracé des rendements utilise la hauteur héro de la section (300) hors zoom", () => {
@@ -437,5 +441,95 @@ describe("Dividende — zoom : plage partagée avec le héro", () => {
     expect(s).toBeGreaterThan(0);
     // La borne gauche correspond à la fenêtre par défaut (10 ans), pas aux 20 du héro.
     expect(2024 - Number(comp.data.chart.dates[s].slice(0, 4))).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("Dividende — carte Versements et marques (#52)", () => {
+  it("les types de marque viennent de /api/meta et le sélecteur propose Ordinaire en tête", () => {
+    const comp = fiche();
+    expect(comp.dividendMarkOptions()).toEqual([
+      { value: "", label: "Ordinaire" },
+      { value: "acompte", label: "Acompte" },
+      { value: "exceptionnel", label: "Exceptionnel" },
+    ]);
+  });
+
+  it("liste les 12 derniers versements du plus récent au plus ancien avec date FR", () => {
+    const comp = fiche();
+    const payments = comp.dividendPayments();
+    expect(payments.map((p) => p.date)).toEqual([
+      "2025-12-15", "2025-06-15", "2024-12-15", "2024-06-15",
+    ]);
+    expect(payments[0].amountLabel).toBe("0,7 €");
+    expect(payments[0].mark).toBe("");
+    expect(comp.dividendPayments().length).toBeLessThanOrEqual(12);
+  });
+
+  it("lit la marque du versement et signale la ligne en alerte", () => {
+    const comp = fiche();
+    comp.data.fundamentals.dividend.marks = { "2025-12-15": "acompte" };
+    comp.data.fundamentals.dividend.rhythm_alerts = ["2025-12-15"];
+    expect(comp.dividendMarkKind("2025-12-15")).toBe("acompte");
+    expect(comp.dividendMarkKind("2025-06-15")).toBe("");
+    const first = comp.dividendPayments()[0];
+    expect(first.mark).toBe("acompte");
+    expect(first.alert).toBe(true);
+  });
+
+  it("formate le bandeau d'alerte de rythme en mois et en date JJ/MM/AAAA", () => {
+    const comp = fiche();
+    comp.data.fundamentals.dividend.rhythm_alerts = ["2025-12-15"];
+    const messages = comp.dividendRhythmMessages();
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toBe(
+      "Rythme de versement à vérifier : le versement du 15/12/2025 arrive 6 mois après le précédent. Acompte ? Marquez-le pour stabiliser le rendement.",
+    );
+  });
+
+  it("l'info-bulle du Dividend Yield explique la règle en vigueur", () => {
+    const comp = fiche();
+    const text = comp.infoText("Dividend-Yield");
+    expect(text).toContain("en vigueur");
+    expect(text).toContain("k derniers versements");
+  });
+
+  it("changer le sélecteur appelle PUT puis DELETE et recharge la fiche", async () => {
+    const comp = fiche();
+    comp.load = vi.fn(async () => {});
+    const calls = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, opts = {}) => {
+      calls.push({ url, method: opts.method || "GET", body: opts.body });
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    try {
+      await comp.setDividendMark("2025-12-15", "acompte");
+      expect(calls[0]).toEqual({
+        url: "/api/dividends/RI.PA/marks/2025-12-15",
+        method: "PUT",
+        body: JSON.stringify({ kind: "acompte" }),
+      });
+      await comp.setDividendMark("2025-12-15", "");
+      expect(calls[1]).toEqual({
+        url: "/api/dividends/RI.PA/marks/2025-12-15",
+        method: "DELETE",
+        body: undefined,
+      });
+      expect(comp.load).toHaveBeenCalledTimes(2);
+      expect(comp.load).toHaveBeenCalledWith({ keepData: true });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("le sélecteur lit l'index choisi et envoie la valeur de marque correspondante", async () => {
+    const comp = fiche();
+    comp.setDividendMark = vi.fn(async () => {});
+    comp.onDividendMarkChange("2025-12-15", { target: { selectedIndex: 0 } });
+    expect(comp.setDividendMark).toHaveBeenLastCalledWith("2025-12-15", "");
+    comp.onDividendMarkChange("2025-12-15", { target: { selectedIndex: 1 } });
+    expect(comp.setDividendMark).toHaveBeenLastCalledWith("2025-12-15", "acompte");
+    comp.onDividendMarkChange("2025-12-15", { target: { selectedIndex: 2 } });
+    expect(comp.setDividendMark).toHaveBeenLastCalledWith("2025-12-15", "exceptionnel");
   });
 });

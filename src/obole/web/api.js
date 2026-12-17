@@ -127,6 +127,27 @@ export const api = {
     return _loadOrThrow(`/api/calendar?indices=${includeIndices ? 1 : 0}`);
   },
 
+  // --- Marques de versement de dividendes (#52) ----------------------------
+  // Donnée utilisateur : marquer un versement « acompte » ou « exceptionnel »,
+  // ou retirer la marque (chaîne vide -> DELETE). Jamais écrit par le MCP.
+  dividendMarks(ticker) {
+    return _loadOrThrow(`/api/dividends/${encodeURIComponent(ticker)}/marks`);
+  },
+  setDividendMark(ticker, payDate, kind) {
+    return _send(
+      `/api/dividends/${encodeURIComponent(ticker)}/marks/${encodeURIComponent(payDate)}`,
+      "PUT",
+      { kind },
+    );
+  },
+  async clearDividendMark(ticker, payDate) {
+    const r = await fetch(
+      `/api/dividends/${encodeURIComponent(ticker)}/marks/${encodeURIComponent(payDate)}`,
+      { method: "DELETE" },
+    );
+    return { ok: r.ok, status: r.status, data: await _json(r) };
+  },
+
   // --- Portefeuille (#17) --------------------------------------------------
   portfolioAccounts() {
     return _loadOrThrow("/api/portfolio/accounts");

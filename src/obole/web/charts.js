@@ -20,7 +20,7 @@ const HERO_REVEAL_DELAY_MS = 1200;
 // Types de cartes SANS graphe (bandeaux de chiffres : CAGR, KPI dividende).
 // SOURCE UNIQUE côté front : consommée par `chartsMixin.isChartCard` ET par
 // `sections.js::expectedMiniIds` (un seul jeu de règles, pas de dérive).
-export const NON_CHART_TYPES = new Set(["cagr", "kpi"]);
+export const NON_CHART_TYPES = new Set(["cagr", "kpi", "payments"]);
 
 export const chartsMixin = {
   // Exposé à Alpine : la modale watchlist affiche le label/couleur de la
@@ -972,7 +972,9 @@ export const chartsMixin = {
   },
 
   isDividendCard(c) {
-    return ["yield", "divbars", "divgrowth", "lines", "stacked", "kpi"].includes(c.type);
+    return ["yield", "divbars", "divgrowth", "lines", "stacked", "kpi", "payments"].includes(
+      c.type,
+    );
   },
 
   // La carte est-elle extensible en plein écran ? (courbes continues uniquement).
@@ -1476,9 +1478,10 @@ export const chartsMixin = {
       "Actif-net": "Actif net comptable : ce qui reste aux actionnaires une fois les dettes déduites. C'est la base de calcul de la valeur comptable par action.",
       "Dividende---Action": "Dividende annuel versé par action. Série longue (~20-40 ans). Un dividende stable ou croissant signale une politique actionnariale généreuse.",
       "Comparateur-de-m-triques": "Superpose jusqu'à 3 métriques, rebasées à 100 sur leur première valeur, pour comparer des évolutions d'unités différentes.",
-      "Dividend-Yield": "Rendement du dividende continu : dividende par action des 12 derniers mois / cours, jour après jour. La médiane et les bornes High/Low se lisent sur la période affichée.",
-      "Shareholder-Yield": "Rendement pour l'actionnaire : (dividendes + rachats d'actions) / cours. Les rachats sont annuels (comptes ~5 ans) : la courbe les intègre en escalier.",
-      "M-triques-cl-s": "Yield TTM, payout, régularité (années de hausse / sans baisse), CAGR du dividende, fréquence de versement et dernier paiement. Le prochain paiement n'est pas fourni de façon fiable par la source.",
+      "Dividend-Yield": "Dividende annuel en vigueur : les k derniers versements (k = cadence déduite des années passées ; un acompte conserve le rendement d'avant le solde ; les versements exceptionnels sont exclus) rapportés au cours du jour.",
+      "Shareholder-Yield": "Rendement pour l'actionnaire : (dividendes en vigueur + rachats d'actions) / cours. Les rachats sont annuels (comptes ~5 ans) : la courbe les intègre en escalier.",
+      "M-triques-cl-s": "Yield en vigueur, payout, régularité (années de hausse / sans baisse), CAGR du dividende, fréquence de versement et dernier paiement. Le prochain paiement n'est pas fourni de façon fiable par la source.",
+      "Versements": "Les 12 derniers versements. Marquez un versement comme acompte (provisoire, en attendant son solde) ou exceptionnel (exclu du rendement récurrent) : le rendement en vigueur est recalculé aussitôt.",
       "Croissance-Dividende---Action": "Croissance annuelle du dividende par action (YoY), en %. Une progression régulière signale une politique actionnariale soutenue.",
       "Payout-Ratios": "Dividende / Bénéfice net (Earnings) et Dividende / Free Cash Flow (FCF). > 80 % = dividende peu soutenable. Historique limité aux ~5 derniers exercices.",
       "Shareholder-Payout-Ratios": "(Dividendes + rachats) / Bénéfice net ou FCF. Mesure l'effort total de retour à l'actionnaire.",
