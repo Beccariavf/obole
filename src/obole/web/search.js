@@ -81,7 +81,7 @@ export const searchMixin = {
     // `data` et le hash, rouvrant la fiche que l'utilisateur venait de quitter.
     const generation = (this._loadGeneration || 0) + 1;
     this._loadGeneration = generation;
-    this.loading = true; this.error = "";
+    this.loading = !keepData; this.error = "";
     if (!keepData) this.data = null;
     try {
       if (this.isRatioQuery()) {
@@ -99,21 +99,23 @@ export const searchMixin = {
       // pas de fenêtre fixe — pour que la droite, les KPI et la watchlist lisent
       // la même régression. L'utilisateur peut ensuite recocher les dividendes
       // ou décocher la synchro pour explorer (le KPI redevient live).
-      if (this.data?.watch?.ref?.start) {
-        this.withDividends = false;
-        this.syncRegression = true;
-        this.winLocked = false;
-        this._winPrevSync = null;
+      if (!keepData) {
+        if (this.data?.watch?.ref?.start) {
+          this.withDividends = false;
+          this.syncRegression = true;
+          this.winLocked = false;
+          this._winPrevSync = null;
+        }
+        this.initRange();
+        this.compareKeys = [];  // nouvelle fiche : comparateur remis à zéro
+        // Calculatrice de valorisation : (re)initialise ses paramètres depuis les
+        // valeurs enregistrées (ou les défauts) pour la fiche qui vient d'arriver.
+        if (typeof this.initValuation === "function") this.initValuation();
       }
-      this.initRange();
-      this.compareKeys = [];  // nouvelle fiche : comparateur remis à zéro
       // Les marqueurs de transactions ne se chargent qu'à l'activation de la case
       // « Transactions » (paresseux). Si elle est DÉJÀ active, on recharge pour le
       // nouveau ticker ; sinon aucune requête à vide à chaque fiche.
       if (this.showTx && typeof this.loadTxMarkers === "function") this.loadTxMarkers();
-      // Calculatrice de valorisation : (re)initialise ses paramètres depuis les
-      // valeurs enregistrées (ou les défauts) pour la fiche qui vient d'arriver.
-      if (typeof this.initValuation === "function") this.initValuation();
       this.$nextTick(() => {
         // Le retour à l'accueil a pu survenir pendant ce tick : on ne réécrit
         // alors ni le hash ni la section.

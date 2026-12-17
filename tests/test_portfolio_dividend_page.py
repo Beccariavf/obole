@@ -38,13 +38,16 @@ def _isolated_db():
 
 
 def _recent_events() -> dict[str, float]:
-    """Deux versements DANS la fenêtre TTM (le DPA courant se lit sur 365 jours).
+    """Deux versements récents, dans deux années civiles distinctes (1 chacun).
 
-    Les dates sont relatives à aujourd'hui : une fixture figée en 2024 sortirait
-    de la fenêtre au fil du temps et ferait tomber silencieusement le rendement.
+    Dates relatives à aujourd'hui : une fixture figée sortirait de la fenêtre au
+    fil du temps. 440 jours séparent les deux dates, elles ne peuvent donc jamais
+    tomber dans la même année civile — la cadence déduite reste 1 toute l'année
+    (sinon le 1er janvier les deux versements basculent dans l'année précédente
+    et la cadence passe à 2, changeant le DPA retenu).
     """
     today = pd.Timestamp.today().normalize()
-    first = (today - pd.Timedelta(days=200)).strftime("%Y-%m-%d")
+    first = (today - pd.Timedelta(days=500)).strftime("%Y-%m-%d")
     second = (today - pd.Timedelta(days=60)).strftime("%Y-%m-%d")
     return {first: 3.5, second: 4.0}
 

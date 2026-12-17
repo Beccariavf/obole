@@ -159,11 +159,12 @@ flowchart LR
   étant la cadence déduite des années civiles passées (mode sur 3 années parmi les
   4 dernières, borné à [1, 4], 1 sans historique). Un versement marqué
   `exceptionnel` est exclu ; un acompte marqué conserve le rendement d'avant
-  l'acompte jusqu'au solde ; une suspension au-delà de 1,5 cycle met le rendement à
-  0 (le trou BCE 2020-2021 d'ACA reste visible) ; `rhythm_alerts` signale un
-  versement non marqué des 365 derniers jours à moins de 0,6 cycle du précédent.
-  Constants dans `config.py` (`DIVIDEND_CADENCE_*`, `DIVIDEND_SUSPENSION_*`,
-  `DIVIDEND_RHYTHM_ALERT_CYCLE`, `DIVIDEND_MARK_KINDS`).
+  l'acompte jusqu'au solde ; une suspension au-delà de 1,5 cycle (cadence 1) ou
+  1,5 cycle + 60 jours (cadence > 1) met le rendement à 0 (le trou BCE 2020-2021
+  d'ACA reste visible) ; `rhythm_alerts` signale un versement non marqué des 365
+  derniers jours à moins de 0,6 cycle du précédent. Constantes dans `config.py`
+  (`DIVIDEND_CADENCE_*`, `DIVIDEND_SUSPENSION_*`, `DIVIDEND_RHYTHM_ALERT_CYCLE`,
+  `DIVIDEND_MARK_KINDS`).
 - Journal des changements (#36) : `indicator_snapshots` (PK `ticker, day`) garde une
   photo quotidienne des indicateurs de watchlist — tier, cours, z, marge, Pot. 5A,
   écart à la droite, tendance. Chaque `watchlist.run` l'alimente (upsert : la dernière

@@ -264,9 +264,12 @@ def _in_force_value(
     if gap_days > config.DIVIDEND_SUSPENSION_CYCLES * 365 / cadence + margin:
         return 0.0
     if last_kind == "acompte":
-        # On garde le rendement d'avant l'acompte jusqu'au solde : somme des
-        # k(année de l'acompte) versements précédents (hors l'acompte lui-même).
-        cadence_before = _cadence_cached(active, last_ts.year, cadence_cache)
+        # On garde le rendement d'avant l'acompte jusqu'au solde : somme des k
+        # versements précédents (hors l'acompte lui-même). La cadence d'avant
+        # tient compte des acomptes déjà marqués STRICTEMENT avant celui-ci
+        # (un second acompte annuel garde donc k = 2, pas la cadence brute).
+        prior_acompte = any(item[3] == "acompte" for item in active[: count - 1])
+        cadence_before = _effective_cadence_for(active, last_ts, prior_acompte, cadence_cache)
         start = max(0, count - 1 - cadence_before)
         return prefix[count - 1] - prefix[start]
     start = max(0, count - cadence)

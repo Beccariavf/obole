@@ -358,6 +358,25 @@ class TestInForcePerShare:
         # Avec le rythme semestriel actif, le versement de septembre 2026 n'alerte pas.
         assert d.rhythm_alerts(events, marks=marks, today="2026-12-17") == []
 
+    def test_bnp_deux_acomptes_marques_successifs(self):
+        """Un second acompte annuel garde aussi le rendement d'avant l'acompte (k=2)."""
+        events = {
+            "2023-05-16": 3.90,
+            "2024-05-16": 4.60,
+            "2025-05-19": 4.79,
+            "2025-09-26": 2.59,
+            "2026-05-18": 2.57,
+            "2026-09-24": 3.23,
+        }
+        marks = {"2025-09-26": "acompte", "2026-09-24": "acompte"}
+        # Veille du 2e acompte : les deux derniers versements actifs (2026-05-18 + 2025-09-26).
+        assert d.in_force_per_share(events, "2026-09-23", marks) == pytest.approx(5.16)
+        # Au 2e acompte marqué : on conserve exactement le rendement d'avant.
+        assert d.in_force_per_share(events, "2026-09-24", marks) == pytest.approx(5.16)
+        # Puis le solde de mai 2027 ramène la somme des 2 versements les plus récents.
+        events["2027-05-17"] = 2.80
+        assert d.in_force_per_share(events, "2027-12-17", marks) == pytest.approx(6.03)
+
     def test_totalenergies_exceptionnel_excluded(self):
         events = {
             "2022-03-28": 0.69,

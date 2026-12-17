@@ -469,11 +469,10 @@ describe("Dividende — carte Versements et marques (#52)", () => {
     const comp = fiche();
     comp.data.fundamentals.dividend.marks = { "2025-12-15": "acompte" };
     comp.data.fundamentals.dividend.rhythm_alerts = ["2025-12-15"];
-    expect(comp.dividendMarkKind("2025-12-15")).toBe("acompte");
-    expect(comp.dividendMarkKind("2025-06-15")).toBe("");
     const first = comp.dividendPayments()[0];
     expect(first.mark).toBe("acompte");
     expect(first.alert).toBe(true);
+    expect(comp.dividendPayments()[1].mark).toBe("");
   });
 
   it("formate le bandeau d'alerte de rythme en mois et en date JJ/MM/AAAA", () => {
@@ -484,6 +483,14 @@ describe("Dividende — carte Versements et marques (#52)", () => {
     expect(messages[0]).toBe(
       "Rythme de versement à vérifier : le versement du 15/12/2025 arrive 6 mois après le précédent. Acompte ? Marquez-le pour stabiliser le rendement.",
     );
+  });
+
+  it("ignore un versement exceptionnel dans le précédent de l'alerte", () => {
+    const comp = fiche();
+    comp.data.fundamentals.dividend.events["2025-09-15"] = 2.0;
+    comp.data.fundamentals.dividend.marks = { "2025-09-15": "exceptionnel" };
+    comp.data.fundamentals.dividend.rhythm_alerts = ["2025-12-15"];
+    expect(comp.dividendAlertMessage("2025-12-15")).toContain("15/12/2025 arrive 6 mois");
   });
 
   it("l'info-bulle du Dividend Yield explique la règle en vigueur", () => {

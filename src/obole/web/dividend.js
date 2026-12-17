@@ -129,10 +129,6 @@ export const dividendMixin = {
 
   // --- Versements et marques utilisateur (#52) ------------------------------
 
-  dividendMarkKind(payDate) {
-    return this.data?.fundamentals?.dividend?.marks?.[payDate] || "";
-  },
-
   // Options du sélecteur : « Ordinaire » (aucune marque) + les types servis par
   // /api/meta (`acompte`, `exceptionnel`) — aucun type recopié côté front.
   dividendMarkOptions() {
@@ -169,8 +165,14 @@ export const dividendMixin = {
   },
 
   _previousPaymentDate(alertDate) {
-    const events = this.data?.fundamentals?.dividend?.events || {};
-    const dates = Object.keys(events).sort();
+    const div = this.data?.fundamentals?.dividend || {};
+    const events = div.events || {};
+    const marks = div.marks || {};
+    // Même périmètre que l'engine : un versement exceptionnel ne sert pas de
+    // précédent au calcul de l'écart affiché dans l'alerte.
+    const dates = Object.keys(events)
+      .filter((date) => marks[date] !== "exceptionnel")
+      .sort();
     const index = dates.indexOf(alertDate);
     return index > 0 ? dates[index - 1] : null;
   },

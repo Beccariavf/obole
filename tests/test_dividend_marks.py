@@ -92,7 +92,8 @@ class TestMarkVisibleInStock:
     """Une marque modifiée est visible au rechargement de /api/stock sans TTL."""
 
     def _fixtures(self):
-        idx = pd.bdate_range(end="2026-12-17", periods=300)
+        today = pd.Timestamp.today().normalize()
+        idx = pd.bdate_range(end=today, periods=300)
         # Série croissante non constante (sinon sigma = 0 dans la régression).
         raw = pd.Series([100.0 + i * 0.05 for i in range(len(idx))], index=idx)
         prices = PriceSeries(raw=raw, adjusted=raw.copy(), fetched_at=idx[-1].date())
@@ -105,12 +106,16 @@ class TestMarkVisibleInStock:
             payout_ratio=0.5,
             last_dividend_value=1.13,
         )
-        events = {
-            "2024-05-29": 1.05,
-            "2025-05-26": 1.10,
-            "2026-05-26": 1.13,
-            "2026-10-13": 0.57,
-        }
+        # Dates relatives à aujourd'hui : solde 140 jours après le versement
+        # annuel précédent (écart suspect pour une cadence annuelle), avec un
+        # historique d'un versement par an avant. Indépendant du passage d'année.
+        solde = today - pd.Timedelta(days=140)
+        previous = solde - pd.Timedelta(days=140)
+        solde_day = solde.strftime("%Y-%m-%d")
+        events = {solde_day: 0.57, previous.strftime("%Y-%m-%d"): 1.13}
+        for offset in range(1, 5):
+            older = pd.Timestamp(year=previous.year - offset, month=6, day=15)
+            events[older.strftime("%Y-%m-%d")] = round(1.05 + 0.05 * (4 - offset), 2)
         fund = Fundamentals(
             table=pd.DataFrame({2025: [10.0]}, index=["Chiffre d'affaires"]),
             kind=CompanyKind.INDUSTRIAL,
@@ -118,10 +123,10 @@ class TestMarkVisibleInStock:
             fetched_at=idx[-1].date(),
             dividend={"events": events},
         )
-        return prices, identity, fund
+        return prices, identity, fund, solde_day
 
     def test_mark_changes_payload_on_reload(self, client):
-        prices, identity, fund = self._fixtures()
+        prices, identity, fund, solde = self._fixtures()
         with (
             patch("obole.services.analysis.yahoo.fetch_prices", return_value=prices),
             patch("obole.services.analysis.yahoo.fetch_identity", return_value=identity),
@@ -133,11 +138,11 @@ class TestMarkVisibleInStock:
         div = before.json()["fundamentals"]["dividend"]
         last_price = float(prices.raw.iloc[-1])
         assert div["yield_pct"] == pytest.approx(round(0.57 / last_price * 100, 2))
-        assert div["rhythm_alerts"] == ["2026-10-13"]
+        assert div["rhythm_alerts"] == [solde]
         assert div["marks"] == {}
         assert div["cadence"] == 1
 
-        put = client.put("/api/dividends/ACA.PA/marks/2026-10-13", json={"kind": "acompte"})
+        put = client.put(f"/api/dividends/ACA.PA/marks/{solde}", json={"kind": "acompte"})
         assert put.status_code == 200
         with (
             patch("obole.services.analysis.yahoo.fetch_prices", return_value=prices),
@@ -149,10 +154,10 @@ class TestMarkVisibleInStock:
         div2 = after.json()["fundamentals"]["dividend"]
         assert div2["yield_pct"] == pytest.approx(round(1.13 / last_price * 100, 2))
         assert div2["rhythm_alerts"] == []
-        assert div2["marks"] == {"2026-10-13": "acompte"}
+        assert div2["marks"] == {solde: "acompte"}
         assert div2["cadence"] == 2
 
-        client.delete("/api/dividends/ACA.PA/marks/2026-10-13")
+        client.delete(f"/api/dividends/ACA.PA/marks/{solde}")
         with (
             patch("obole.services.analysis.yahoo.fetch_prices", return_value=prices),
             patch("obole.services.analysis.yahoo.fetch_identity", return_value=identity),
