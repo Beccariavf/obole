@@ -353,6 +353,7 @@ class TestMeta:
         "markowitz",
         "risk",
         "quant_groups",
+        "financial_quant_groups",
         "dividend_groups",
         "portfolio_dividend_groups",
         "portfolio_dividend_polarity",
@@ -422,6 +423,21 @@ class TestMeta:
         # `peg` (bandeau de chiffres) a été retiré avec la section Valorisation #20 :
         # aucun producteur de ce type ne subsiste côté config ni côté front.
         types = {c["type"] for g in data["quant_groups"] for c in g["cards"]}
+        assert types <= {"line", "bars", "shares", "cagr"}
+
+    def test_financial_quant_groups_from_config(self, client):
+        """#51 : /api/meta expose la taxonomie du Quantitatif par profil financier."""
+        from obole import config
+
+        data = client.get("/api/meta").json()
+        assert data["financial_quant_groups"] == config.FINANCIAL_QUANT_GROUPS
+        assert set(data["financial_quant_groups"]) == {"bank", "insurer", "other"}
+        types = {
+            c["type"]
+            for profile in data["financial_quant_groups"].values()
+            for g in profile
+            for c in g["cards"]
+        }
         assert types <= {"line", "bars", "shares", "cagr"}
 
     def test_dividend_groups_from_config(self, client):

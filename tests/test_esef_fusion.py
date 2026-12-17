@@ -167,7 +167,7 @@ class TestFetchFundamentalsFusion:
         assert fund.table.at["Chiffre d'affaires", 2018] == 70.0
         assert fund.table.at["Marge nette", 2025] == pytest.approx(10.0)
         assert fund.table.at["Marge nette", 2020] == pytest.approx(10.0)
-        assert fund.model_version == yahoo.MODEL_VERSION == 11
+        assert fund.model_version == yahoo.MODEL_VERSION == 12
 
     def test_devise_differente_ignore_esef_et_avertit(self, monkeypatch, caplog):
         _patch_sources(monkeypatch, currency="USD")

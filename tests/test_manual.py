@@ -211,6 +211,14 @@ def test_import_csv_all_source_metrics_recognized():
     assert {e["metric"] for e in report.entries} == set(manual.SOURCE_METRICS)
 
 
+def test_import_csv_ratio_combine_reconnu():
+    """#51 : « Ratio combiné » est un poste source accepté à l'import CSV."""
+    csv = "year;Ratio combiné;CSM\n2025;96,5;200"
+    report = manual.import_csv("TEST", csv)
+    assert report.accepted == 2
+    assert {e["metric"] for e in report.entries} == {"Ratio combiné", "CSM"}
+
+
 def test_import_csv_financial_schema_recognized():
     """Le template d'une financière (schéma bancaire) est reconnu à l'import.
 

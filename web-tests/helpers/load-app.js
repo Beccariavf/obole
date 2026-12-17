@@ -9,7 +9,7 @@ const CONVICTION_JS_PATH = __CONVICTION_JS_PATH__;
 // #04 : `app.js` est désormais un module ES (plus de script classique évalué
 // par `vm`). On importe les modules réels : le composant Alpine vient de
 // `app.js`, les maths/seuils de `thresholds.js`, la charte de `theme.js`.
-import { applyMeta, applyPortfolioMeta, periodLabel, olsLog, classify, scored, ratioGood, LABELS, RATIO_THRESHOLDS, LABEL_POLARITY, REG_YEARS_DEFAULT, REG_YEARS_FINANCIAL, BETA_MIN_POINTS, CORR_MIN_POINTS, POTENTIAL_HORIZONS, QUANT_GROUPS, METRIC_UNITS, FUNDAMENTAL_METRICS, DIVIDEND_GROUPS, DIVIDEND_COLORS, DIVIDEND_CAGR_HORIZONS, DIVIDEND_DEFAULT_WINDOW_YEARS, DIVIDEND_MIN_WINDOW_YEARS, CHART_HEIGHTS, PORTFOLIO_BENCHMARKS, PORTFOLIO_BENCHMARK_DEFAULT, PORTFOLIO_PERIODS, PORTFOLIO_PERIOD_DEFAULT, PORTFOLIO_DETAIL_HORIZONS, PORTFOLIO_DETAIL_HORIZON_DEFAULT, PORTFOLIO_TOP_N, PORTFOLIO_TAG_MAX, PORTFOLIO_CORR_MIN_OBS, PORTFOLIO_CORR_ANNOTATE_MAX, VALUATION_METRICS, VALUATION_GROUPS, VALUATION_HORIZON_YEARS, VALUATION_PERIODS, VALUATION_MATRIX, VALUATION_COLOR_RATIOS, VALUATION_CHART, WATCH_TIERS, WATCH_MIN_REF_POINTS, WATCH_MAX_ITEMS, CALENDAR, MARKOWITZ, RISK } from "../../src/obole/web/thresholds.js";
+import { applyMeta, applyPortfolioMeta, periodLabel, olsLog, classify, scored, ratioGood, LABELS, RATIO_THRESHOLDS, LABEL_POLARITY, REG_YEARS_DEFAULT, REG_YEARS_FINANCIAL, BETA_MIN_POINTS, CORR_MIN_POINTS, POTENTIAL_HORIZONS, QUANT_GROUPS, FINANCIAL_QUANT_GROUPS, METRIC_UNITS, FUNDAMENTAL_METRICS, DIVIDEND_GROUPS, DIVIDEND_COLORS, DIVIDEND_CAGR_HORIZONS, DIVIDEND_DEFAULT_WINDOW_YEARS, DIVIDEND_MIN_WINDOW_YEARS, CHART_HEIGHTS, PORTFOLIO_BENCHMARKS, PORTFOLIO_BENCHMARK_DEFAULT, PORTFOLIO_PERIODS, PORTFOLIO_PERIOD_DEFAULT, PORTFOLIO_DETAIL_HORIZONS, PORTFOLIO_DETAIL_HORIZON_DEFAULT, PORTFOLIO_TOP_N, PORTFOLIO_TAG_MAX, PORTFOLIO_CORR_MIN_OBS, PORTFOLIO_CORR_ANNOTATE_MAX, VALUATION_METRICS, VALUATION_GROUPS, VALUATION_HORIZON_YEARS, VALUATION_PERIODS, VALUATION_MATRIX, VALUATION_COLOR_RATIOS, VALUATION_CHART, WATCH_TIERS, WATCH_MIN_REF_POINTS, WATCH_MAX_ITEMS, CALENDAR, MARKOWITZ, RISK } from "../../src/obole/web/thresholds.js";
 import { C } from "../../src/obole/web/theme.js";
 import { obole } from "../../src/obole/web/app.js";
 import { chartsMixin } from "../../src/obole/web/charts.js";
@@ -40,6 +40,7 @@ export function loadApp() {
     get CORR_MIN_POINTS() { return CORR_MIN_POINTS; },
     get POTENTIAL_HORIZONS() { return POTENTIAL_HORIZONS; },
     get QUANT_GROUPS() { return QUANT_GROUPS; },
+    get FINANCIAL_QUANT_GROUPS() { return FINANCIAL_QUANT_GROUPS; },
     get METRIC_UNITS() { return METRIC_UNITS; },
     get FUNDAMENTAL_METRICS() { return FUNDAMENTAL_METRICS; },
     get DIVIDEND_GROUPS() { return DIVIDEND_GROUPS; },
@@ -121,6 +122,11 @@ export function loadApp() {
 
 export function appSource() {
   return readFileSync(APP_PATH, "utf8");
+}
+
+// Source du module Graphes (vérif « aucun titre/métrique littéral » des cartes).
+export function readChartsSource() {
+  return readFileSync(APP_PATH.replace(/app\.js$/, "charts.js"), "utf8");
 }
 
 export function readConfigSource() {
@@ -263,8 +269,12 @@ export function parsePyStatGroups(source) {
 export function parsePyQuantGroups(source) {
   const block = source.match(/QUANT_GROUPS\s*=\s*\[([\s\S]*?)\n\]/);
   if (!block) throw new Error("QUANT_GROUPS introuvable dans config.py");
-  const body = block[1].replace(/\s+/g, " ");
-  const parts = body.split(/\{\s*"title":\s*"([^"]+)",\s*"cards":\s*\[/);
+  return parseQuantGroupsBody(block[1]);
+}
+
+function parseQuantGroupsBody(body) {
+  const flat = body.replace(/\s+/g, " ");
+  const parts = flat.split(/\{\s*"title":\s*"([^"]+)",\s*"cards":\s*\[/);
   const groups = [];
   for (let i = 1; i < parts.length; i += 2) {
     const title = parts[i];
@@ -286,6 +296,30 @@ export function parsePyQuantGroups(source) {
   }
   if (groups.length === 0) throw new Error("Aucun groupe Quantitatif parsé");
   return groups;
+}
+
+// Extrait `FINANCIAL_QUANT_GROUPS` (dict par profil bank/insurer/other, même
+// forme que QUANT_GROUPS). Découpage par profil puis parseur commun.
+export function parsePyFinancialQuantGroups(source) {
+  const block = source.match(/FINANCIAL_QUANT_GROUPS[^=]*=\s*\{([\s\S]*?)\n\}/);
+  if (!block) throw new Error("FINANCIAL_QUANT_GROUPS introuvable dans config.py");
+  const body = block[1];
+  const out = {};
+  const re = /"(bank|insurer|other)":\s*\[/g;
+  let m;
+  while ((m = re.exec(body))) {
+    const start = m.index + m[0].length;
+    let depth = 1;
+    let i = start;
+    for (; i < body.length && depth > 0; i++) {
+      if (body[i] === "[") depth += 1;
+      else if (body[i] === "]") depth -= 1;
+    }
+    const inner = body.slice(start, i - 1);
+    out[m[1]] = parseQuantGroupsBody(inner);
+  }
+  if (Object.keys(out).length === 0) throw new Error("Aucun groupe financier Quantitatif parsé");
+  return out;
 }
 
 // Parse `config.METRIC_UNITS` (dict Python `nom -> "pct"|"mult"`).
@@ -394,6 +428,7 @@ export function metaFromConfig(source) {
       default_years: Number(source.match(/RISK_DEFAULT_YEARS\s*=\s*(\d+)/)[1]),
     },
     quant_groups: parsePyQuantGroups(source),
+    financial_quant_groups: parsePyFinancialQuantGroups(source),
     dividend_groups: parsePyDividendGroups(source),
     dividend_colors: parsePyDividendColors(source),
     dividend_cagr_horizons: [
