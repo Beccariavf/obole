@@ -1,6 +1,6 @@
 # #52 — Rendement du dividende « en vigueur » (sans pics de calendrier)
 
-> **Statut :** en cours · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟠
 > **Branche proposée :** `feat/dividende-en-vigueur` · **Taille :** ~1 session
 > **Plan :** `aidd_docs/tasks/2026_12/2026_12_17_dividende-en-vigueur/plan.md`
 
