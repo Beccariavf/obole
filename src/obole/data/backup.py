@@ -7,7 +7,7 @@ l'utilisateur) :
     manual_fundamentals, custom_categories, custom_indices, settings, events,
     portfolio_accounts, portfolio_transactions, portfolio_dividends, theses,
     checkpoints, import_drafts, watchlist_items, ticker_refs, company_sources,
-    earnings_reports
+    earnings_reports, dividend_marks
 
 Elles vivent dans `cache.sqlite`, qui est gitignoré : un `rm`, une corruption WAL
 ou un disque qui lâche les détruit sans filet. Ce module fournit l'export (JSON
@@ -167,6 +167,14 @@ _TABLE_COLUMNS: dict[str, dict[str, tuple[type, ...]]] = {
         "created_at": (int, float),
         "updated_at": (int, float),
     },
+    # Marques de versement (#52) : jugement humain sur un versement précis
+    # (acompte / exceptionnel), impossible à reconstruire depuis la source.
+    "dividend_marks": {
+        "ticker": (str,),
+        "pay_date": (str,),
+        "kind": (str,),
+        "created_at": (str,),
+    },
 }
 
 _TABLE_NAMES = tuple(_TABLE_COLUMNS)
@@ -189,6 +197,7 @@ _TABLE_SINCE: dict[int, tuple[str, ...]] = {
     6: ("import_drafts",),
     8: ("watchlist_items", "ticker_refs"),
     10: ("company_sources", "earnings_reports"),
+    12: ("dividend_marks",),
 }
 
 # Colonnes introduites APRÈS la création de leur table (hors baseline) :

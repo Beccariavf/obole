@@ -56,17 +56,16 @@ def _market_snapshot(identity) -> dict:
 def _apply_dividend_snapshot(fundamentals, identity) -> None:
     """Complète `fundamentals.dividend` avec les instantanés `info` de l'identité.
 
-    `_build_dividend` ne lit plus `info` : yield TTM, payout TTM et dernier
-    paiement sont posés ici, à la requête (#49 4.1). On ne remplace jamais un
+    `_build_dividend` ne lit plus `info` : payout TTM et dernier paiement sont
+    posés ici, à la requête (#49 4.1). Le rendement (`yield_pct`) n'est PLUS lu
+    de `identity.dividend_yield` (#52) : il vient de la règle « dividende en
+    vigueur » calculée dans `engine/dividends.py`. On ne remplace jamais un
     champ par None quand l'identité ne le porte pas (identité factice / champ
     absent), pour ne pas effacer un dividende déjà calculé.
     """
     if fundamentals is None:
         return
     snap = {
-        "yield_pct": (
-            round(identity.dividend_yield, 2) if identity.dividend_yield is not None else None
-        ),
         "payout_pct": (
             round(identity.payout_ratio * 100, 1) if identity.payout_ratio is not None else None
         ),
@@ -484,12 +483,19 @@ def analyze(ticker: str, prices: PriceSeries) -> StockAnalysis:
     fundamentals = yahoo.fetch_fundamentals(ticker, identity.kind)
     _apply_dividend_snapshot(fundamentals, identity)
 
-    # Rendement continu (dividende, puis dividende + rachats) : série dérivée du
-    # cours, calculée en pleine résolution puis décimée comme le cours (même
+    # Rendement en vigueur (dividende, puis dividende + rachats) : série dérivée
+    # du cours, calculée en pleine résolution puis décimée comme le cours (même
     # principe que les moyennes mobiles). Seul `services/` voit prix + dividendes.
     if fundamentals is not None and fundamentals.dividend:
         div = fundamentals.dividend
         events = div.get("events") or {}
+        # Marques utilisateur lues À LA REQUÊTE (jamais figées dans le cache des
+        # comptes) : modifier une marque est visible au rechargement sans TTL.
+        marks = cache.get_dividend_marks(identity.ticker)
+        today = pd.Timestamp.today().normalize()
+        div["marks"] = marks
+        div["rhythm_alerts"] = dividends_mod.rhythm_alerts(events, marks, today)
+        div["cadence"] = dividends_mod.effective_cadence(events, today, marks)
         # Statistiques de la section Dividende (régularité, CAGR, fréquence,
         # croissance annuelle) : calculées par `engine/dividends` (pur) — source
         # unique, exposée au front via le payload. Le front ne les recalcule pas.
@@ -501,18 +507,26 @@ def analyze(ticker: str, prices: PriceSeries) -> StockAnalysis:
         div["buybacks_per_share"] = dividends_mod.buybacks_per_share(
             div.get("buyback_history"), _shares_by_year(ticker, fundamentals)
         )
+        # Rendement courant : dividende en vigueur au dernier cours / cours brut.
+        last_raw = float(prices.raw.iloc[-1]) if len(prices.raw) else float("nan")
+        last_at = prices.raw.index[-1] if len(prices.raw) else today
+        per_share = dividends_mod.in_force_per_share(events, last_at, marks)
+        if per_share is not None and pd.notna(last_raw) and last_raw > 0:
+            div["yield_pct"] = round(per_share / last_raw * 100, 2)
+        else:
+            div["yield_pct"] = None
         if events:
-            fundamentals.dividend_yield = dividends_mod.rolling_yield_series(
-                prices.raw.index, prices.raw, events
+            fundamentals.dividend_yield = dividends_mod.in_force_yield_series(
+                prices.raw, events, marks
             )
             # Shareholder Yield = dividendes + rachats, en % du cours (même calcul
             # que Dividend Yield). Toujours calculé, même sans rachats : la
             # composante rachat vaut alors 0 et la courbe se confond avec le
             # rendement du dividende (continuité voulue).
-            fundamentals.shareholder_yield = dividends_mod.rolling_yield_series(
-                prices.raw.index,
+            fundamentals.shareholder_yield = dividends_mod.in_force_yield_series(
                 prices.raw,
                 events,
+                marks,
                 extra_by_year=div.get("buybacks_per_share"),
             )
 

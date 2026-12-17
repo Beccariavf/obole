@@ -23,6 +23,7 @@ from obole.data import screener as screener_data
 from obole.data import thesis_assets, yahoo
 from obole.services import calendar as calendar_service
 from obole.services import checkpoints as checkpoints_service
+from obole.services import dividend_marks as dividend_marks_service
 from obole.services import earnings as earnings_service
 from obole.services import esef as esef_service
 from obole.services import events as events_service
@@ -1555,6 +1556,38 @@ def delete_earnings_report(ticker: str, period: str) -> dict:
         return earnings_service.delete_earnings_report(ticker, period)
     except EarningsNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+# --- Marques de versement de dividendes (#52) --------------------------------
+# Donnée utilisateur (jugement humain, jamais écrite par le MCP) : routes fines,
+# la validation et la persistance vivent dans `services/dividend_marks.py`.
+
+
+@app.get("/api/dividends/{ticker}/marks")
+def get_dividend_marks(ticker: str) -> dict[str, str]:
+    """Marques du ticker, `{date ISO: "acompte"|"exceptionnel"}` (vide si aucune)."""
+    try:
+        return dividend_marks_service.get_marks(ticker)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@app.put("/api/dividends/{ticker}/marks/{pay_date}")
+def put_dividend_mark(ticker: str, pay_date: str, body: dict) -> dict[str, str]:
+    """Marque un versement (`acompte` ou `exceptionnel`). 422 si invalide."""
+    try:
+        return dividend_marks_service.set_mark(ticker, pay_date, body.get("kind"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@app.delete("/api/dividends/{ticker}/marks/{pay_date}")
+def delete_dividend_mark(ticker: str, pay_date: str) -> dict[str, str]:
+    """Retire la marque d'un versement. 422 si ticker ou date invalide."""
+    try:
+        return dividend_marks_service.delete_mark(ticker, pay_date)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 

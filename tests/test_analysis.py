@@ -233,6 +233,50 @@ class TestAnalyze:
         # Aucun rachat disponible -> les deux courbes coïncident (continuité voulue).
         assert sh.equals(div)
 
+    def test_yield_pct_uses_in_force_rule_and_ignores_identity_yield(self):
+        """#52 : yield_pct = dividende en vigueur / dernier cours, pas info.dividendYield."""
+        from obole.data import cache
+        from obole.engine import dividends as dividends_mod
+        from obole.models import Fundamentals
+
+        prices = _make_prices()
+        events = {"2010-06-15": 1.0, "2010-12-15": 1.0}
+        fund = Fundamentals(
+            table=pd.DataFrame(),
+            kind=CompanyKind.INDUSTRIAL,
+            available_years=0,
+            fetched_at=pd.Timestamp("today").date(),
+            dividend={"events": events},
+        )
+        identity = Identity(
+            ticker="FAKE",
+            name="Fake Corp",
+            kind=CompanyKind.INDUSTRIAL,
+            last_price=float(prices.raw.iloc[-1]),
+            dividend_yield=99.0,
+            payout_ratio=0.4,
+            last_dividend_value=1.0,
+        )
+        with (
+            patch("obole.services.analysis.yahoo.fetch_identity", return_value=identity),
+            patch("obole.services.analysis.yahoo.fetch_fundamentals", return_value=fund),
+            patch.object(cache, "get_dividend_marks", return_value={}),
+        ):
+            analysis = analyze("FAKE", prices)
+
+        last_price = float(prices.raw.iloc[-1])
+        expected = round(
+            dividends_mod.in_force_per_share(events, prices.raw.index[-1]) / last_price * 100,
+            2,
+        )
+        div = analysis.fundamentals.dividend
+        assert div["yield_pct"] == pytest.approx(expected)
+        assert div["yield_pct"] != pytest.approx(99.0)
+        assert div["marks"] == {}
+        assert div["rhythm_alerts"] == []
+        # La cadence exposée est celle d'aujourd'hui (aucun versement récent ici).
+        assert div["cadence"] == 1
+
 
 class TestAnalyzeRatio:
     def test_returns_tuple_with_ratio_analysis(self):
@@ -453,7 +497,9 @@ class TestMarketSnapshotAtRequest:
         assert rows["per"].value == pytest.approx(7.2)
         assert rows["p_b"].value == pytest.approx(0.56)
         assert analysis.fundamentals is not None
-        assert analysis.fundamentals.dividend["yield_pct"] == pytest.approx(7.0)
+        # #52 : `identity.dividend_yield` n'alimente plus `yield_pct` ; sans
+        # versement exploitable, le rendement en vigueur est None.
+        assert analysis.fundamentals.dividend["yield_pct"] is None
         assert analysis.fundamentals.dividend["payout_pct"] == pytest.approx(50.0)
         assert analysis.fundamentals.dividend["last_payment_value"] == pytest.approx(1.1)
         assert identity.dividend_yield == pytest.approx(7.0)

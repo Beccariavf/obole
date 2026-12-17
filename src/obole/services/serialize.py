@@ -554,11 +554,13 @@ def _dividend_payload(fundamentals) -> dict | None:
     """Sous-ensemble du dividende consommé par le front (pas le dict brut).
 
     Le dict interne (`data/yahoo._build_dividend`) porte des clés de travail
-    (`events`, `payout_history`, `buyback_history`, `dividend_paid_history`) qui
-    servent au serveur mais ne sont PAS lues par le front — les séries dérivées
-    passent déjà par `dividend_series`. On ne sérialise que ce qui est affiché :
-    instantanés (yield, payout), disponibilité des rachats, dividende par action,
-    dernier paiement et stats précalculées.
+    (`payout_history`, `buyback_history`, `dividend_paid_history`) qui servent
+    au serveur mais ne sont PAS lues par le front — les séries dérivées passent
+    déjà par `dividend_series`. On sérialise ce qui est affiché ou éditable :
+    instantanés (yield, payout), disponibilité des rachats, dividende par
+    action, dernier paiement, stats précalculées, et depuis #52 la liste
+    `events` (carte Versements), les `marks` utilisateur, les `rhythm_alerts`
+    et la `cadence` en vigueur.
     """
     div = fundamentals.dividend if fundamentals else None
     if not div:
@@ -571,6 +573,10 @@ def _dividend_payload(fundamentals) -> dict | None:
         "last_payment_value",
         "last_payment_date",
         "stats",
+        "events",
+        "marks",
+        "rhythm_alerts",
+        "cadence",
     )
     return {k: div.get(k) for k in keys}
 

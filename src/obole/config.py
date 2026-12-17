@@ -151,7 +151,7 @@ HEALTH_FAILURE_WINDOW_S = 300
 # Une base d'une version antérieure est mise à niveau automatiquement à la
 # première ouverture de la base ; `PRAGMA user_version` porte la version
 # réellement appliquée.
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 # --- Comptes officiels ESEF (#50) -------------------------------------------
 # Source officielle : API info-financière (DILA/AMF), jeu des flux AMF. La
@@ -1354,6 +1354,9 @@ DIVIDEND_GROUPS = [
     {
         "title": "Dividende par action",
         "cards": [
+            # Carte #52 : 12 derniers versements + sélecteur de marque
+            # (ordinaire / acompte / exceptionnel) et bandeau d'alerte de rythme.
+            {"type": "payments", "title": "Versements", "wide": True},
             {"type": "divbars", "title": "Dividende / Action"},
             {"type": "divgrowth", "title": "Croissance Dividende / Action"},
         ],
@@ -1561,6 +1564,26 @@ DIVIDEND_CAGR_HORIZONS = (5, 10)
 # SOURCE UNIQUE servie par /api/meta (`dividend_default_window_years`).
 DIVIDEND_DEFAULT_WINDOW_YEARS = 10
 DIVIDEND_MIN_WINDOW_YEARS = 5
+
+# --- Rendement du dividende « en vigueur » (#52) -----------------------------
+# Règle de rendement récurrent : au lieu d'une fenêtre glissante de 365 jours
+# (qui crée des pics quand une date glisse et additionne deux exercices au
+# passage à l'acompte), le rendement vaut la somme des k derniers versements,
+# k étant la cadence déduite des années civiles PASSÉES.
+#
+# Nombre d'années civiles dont on prend le mode des versements par an.
+DIVIDEND_CADENCE_YEARS = 3
+# Profondeur maximale du regard en arrière (on peut sauter une année blanche).
+DIVIDEND_CADENCE_LOOKBACK_YEARS = 4
+# Une société ne verse pas plus de 4 fois par an dans cette méthode (trimestriel).
+DIVIDEND_CADENCE_MAX = 4
+# Suspension du rendement au-delà de 1,5 cycle sans versement (+ marge).
+DIVIDEND_SUSPENSION_CYCLES = 1.5
+DIVIDEND_SUSPENSION_MARGIN_DAYS = 60
+# Alerte de rythme : un versement à moins de 0,6 cycle du précédent est suspect.
+DIVIDEND_RHYTHM_ALERT_CYCLE = 0.6
+# Marques utilisateur sur un versement précis (jamais écrites par le MCP).
+DIVIDEND_MARK_KINDS = ("acompte", "exceptionnel")
 
 # --- Section « Valorisation » : calculatrice de prix juste --------------------
 # Modèle de rendement estimé, VALIDÉ par rétro-ingénierie de la matrice Baggr

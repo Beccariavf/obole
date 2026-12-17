@@ -365,6 +365,7 @@ class TestMeta:
         "dividend_cagr_horizons",
         "dividend_default_window_years",
         "dividend_min_window_years",
+        "dividend",
         "chart_heights",
         "metric_units",
         "fundamental_metrics",
@@ -448,7 +449,7 @@ class TestMeta:
         assert data["dividend_groups"] == config.DIVIDEND_GROUPS
         assert data["dividend_colors"] == {k: list(v) for k, v in config.DIVIDEND_COLORS.items()}
         types = {c["type"] for g in data["dividend_groups"] for c in g["cards"]}
-        assert types <= {"kpi", "yield", "divbars", "divgrowth", "lines", "stacked"}
+        assert types <= {"kpi", "yield", "divbars", "divgrowth", "lines", "stacked", "payments"}
         # Les unités du dividende sont fusionnées dans `metric_units` (source unique).
         assert data["metric_units"]["Earnings Payout Ratio"] == "pct"
         assert data["metric_units"]["Rachats d'actions"] == "money"
@@ -459,6 +460,13 @@ class TestMeta:
 
         data = client.get("/api/meta").json()
         assert data["dividend_cagr_horizons"] == list(config.DIVIDEND_CAGR_HORIZONS)
+
+    def test_dividend_mark_kinds_from_config(self, client):
+        """#52 : les types de marque exposés au front viennent de config.py."""
+        from obole import config
+
+        data = client.get("/api/meta").json()
+        assert data["dividend"] == {"mark_kinds": list(config.DIVIDEND_MARK_KINDS)}
 
     def test_fundamental_metrics_from_config(self, client):
         """Taxonomie des comptes (CSV) : source unique config.py (union des schémas)."""
