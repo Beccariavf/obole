@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { C } from "../src/obole/web/theme.js";
 import {
   applyIndexPerfMeta,
   indexPerfMixin,
@@ -12,6 +13,11 @@ import {
   clampRange,
   presetRange,
   visibleRange,
+  stackLabels,
+  tooltipRows,
+  formatBase100,
+  seriesColor,
+  BENCHMARK_KEY,
 } from "../src/obole/web/index-perf.js";
 
 // #53 — performance comparée des indices : helpers purs (rebasage base 100,
@@ -121,6 +127,122 @@ describe("presets -> dates bornées et rognage signalé", () => {
     const dates = ["2020-01-01", "2021-01-01", "2022-01-01"];
     expect(visibleRange(dates, "2020-06-01", "2021-06-01")).toEqual([0, 1]);
     expect(visibleRange(dates, "2030-01-01", "2031-01-01")).toBeNull();
+  });
+});
+
+describe("étiquettes en bout de ligne (empilement)", () => {
+  it("écarte les étiquettes qui se chevauchent sans changer l'ordre", () => {
+    const out = stackLabels(
+      [
+        { key: "a", y: 40 },
+        { key: "b", y: 42 },
+        { key: "c", y: 43 },
+      ],
+      { minGap: 14, top: 0, bottom: 300 },
+    );
+    expect(out.map((o) => o.key)).toEqual(["a", "b", "c"]);
+    expect(out[0].y).toBe(40);
+    expect(out[1].y).toBe(54);
+    expect(out[2].y).toBe(68);
+    for (let i = 1; i < out.length; i++) {
+      expect(out[i].y - out[i - 1].y).toBeGreaterThanOrEqual(14);
+    }
+  });
+
+  it("pousse vers le bas puis recale dans la borne basse", () => {
+    const out = stackLabels(
+      [
+        { key: "a", y: 250 },
+        { key: "b", y: 250 },
+        { key: "c", y: 250 },
+      ],
+      { minGap: 14, top: 0, bottom: 260 },
+    );
+    expect(out.map((o) => o.y)).toEqual([232, 246, 260]);
+    expect(out.every((o) => o.y >= 0 && o.y <= 260)).toBe(true);
+  });
+
+  it("une seule étiquette reste dans les bornes, liste vide sans effet", () => {
+    expect(stackLabels([{ key: "a", y: -20 }], { minGap: 14, top: 0, bottom: 100 })[0].y).toBe(0);
+    expect(stackLabels([{ key: "a", y: 400 }], { minGap: 14, top: 0, bottom: 100 })[0].y).toBe(100);
+    expect(stackLabels([], { minGap: 14, top: 0, bottom: 100 })).toEqual([]);
+  });
+
+  it("onze étiquettes tiennent sans chevauchement dans la hauteur du tracé", () => {
+    const items = Array.from({ length: 11 }, (_, i) => ({
+      key: `s${i}`,
+      y: 100 + i * 0.2,
+    }));
+    const out = stackLabels(items, { minGap: 14, top: 8, bottom: 292 });
+    expect(out).toHaveLength(11);
+    expect(out[0].y).toBeGreaterThanOrEqual(8);
+    expect(out[10].y).toBeLessThanOrEqual(292);
+    for (let i = 1; i < out.length; i++) {
+      expect(out[i].y - out[i - 1].y).toBeGreaterThanOrEqual(14);
+      expect(out[i].key).toBe(`s${i}`);
+    }
+  });
+});
+
+describe("info-bulle à points (tooltipRows)", () => {
+  const dates = ["2025-06-02", "2025-06-03", "2025-06-04", "2025-06-05", "2025-06-06"];
+  const series = [
+    { index_id: 1, name: "B", values: [100, 112.4, 101, 103, 104] },
+    { index_id: 2, name: "A", values: [100, 130.6, 120, 121, 122] },
+    { index_id: 3, name: "Trou", values: [100, null, 100, 100, 100] },
+  ];
+  const bench = { label: "CAC 40", values: [100, 115.2, 110, 111, 112] };
+
+  it("trie de la plus haute à la plus basse, CAC 40 inclus, valeurs nulles exclues", () => {
+    const { date, rows } = tooltipRows(dates, series, bench, 1);
+    expect(date).toBe("3 juin 2025");
+    expect(rows.map((r) => r.name)).toEqual(["A", "CAC 40", "B"]);
+    expect(rows.map((r) => r.text)).toEqual(["131", "115", "112"]);
+    expect(rows.map((r) => r.key)).toEqual([2, BENCHMARK_KEY, 1]);
+    expect(rows[1].color).toBe(C.ma2);
+    expect(rows[0].color).toBe(C.series[1]);
+    expect(rows[2].color).toBe(C.series[0]);
+    expect(rows.find((r) => r.name === "Trou")).toBeUndefined();
+  });
+
+  it("format français entier et date mensuelle selon le pas", () => {
+    expect(formatBase100(1234.6)).toBe("1\u202f235");
+    expect(formatBase100(99.4)).toBe("99");
+    expect(formatBase100(null)).toBe("—");
+    const monthly = ["2024-12-01", "2025-01-01", "2025-02-01"];
+    const res = tooltipRows(
+      monthly,
+      [{ index_id: 1, name: "I", values: [100, 110, 120] }],
+      null,
+      1,
+    );
+    expect(res.date).toBe("janvier 2025");
+    expect(res.rows.map((r) => r.text)).toEqual(["110"]);
+  });
+});
+
+describe("couleur par indice (ordre de catégorie)", () => {
+  it("suit la position dans la catégorie et reboucle au-delà de 10", () => {
+    expect(seriesColor(0)).toBe(C.series[0]);
+    expect(seriesColor(9)).toBe(C.series[9]);
+    expect(seriesColor(10)).toBe(C.series[0]);
+    expect(seriesColor(11)).toBe(C.series[1]);
+  });
+
+  it("idxPerfColor lit l'ordre de la catégorie, jamais le rang, CAC 40 en encre", () => {
+    const app = { ...indexPerfMixin, idxPerf: {} };
+    const st = app.idxPerfState(1);
+    st.data = {
+      series: Array.from({ length: 12 }, (_, i) => ({
+        index_id: 100 + i,
+        name: `I${i}`,
+      })),
+      perf: [],
+    };
+    expect(app.idxPerfColor(1, 100)).toBe(C.series[0]);
+    expect(app.idxPerfColor(1, 109)).toBe(C.series[9]);
+    expect(app.idxPerfColor(1, 111)).toBe(C.series[1]);
+    expect(app.idxPerfColor(1, app.idxPerfBenchmarkKey())).toBe(C.ma2);
   });
 });
 

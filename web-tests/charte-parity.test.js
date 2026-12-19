@@ -133,6 +133,22 @@ describe("charte #48 — parité config.py <-> theme.js::C <-> :root", () => {
     expect(norm(root["--text"])).toBe(norm(parsePyColor("COLOR_INK")));
   });
 
+  it("palette catégorielle des indices (#53) : 10 teintes en parité triple", () => {
+    const py = [...configSource.match(/^COLOR_SERIES\s*=\s*\(([\s\S]*?)\n\)/m)?.[1].matchAll(/#[0-9A-Fa-f]{6}/g) ?? []].map(
+      (m) => norm(m[0]),
+    );
+    expect(py).toHaveLength(10);
+    expect(themeSource).toMatch(/series:\s*\[[\s\S]*?\]/);
+    const jsMatch = themeSource.match(/series:\s*\[([\s\S]*?)\]/);
+    const js = [...(jsMatch?.[1].matchAll(/#[0-9A-Fa-f]{6}/g) ?? [])].map((m) => norm(m[0]));
+    expect(js).toHaveLength(10);
+    for (let i = 0; i < 10; i++) {
+      const cssVar = `--series-${i + 1}`;
+      expect(js[i], `C.series[${i}] vs COLOR_SERIES`).toBe(py[i]);
+      expect(root[cssVar], `${cssVar} vs C.series[${i}]`).toBe(js[i]);
+    }
+  });
+
   it("C porte la palette et les polices de la charte", () => {
     expect(parseJsColor("ma1")).toBe("#55566E");
     expect(parseJsColor("ma2")).toBe("#1A1A2E");
