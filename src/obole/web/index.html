@@ -1792,6 +1792,131 @@
                 </template>
               </tbody>
             </table>
+            <!-- Performance comparée (#53) : bloc replié par défaut, données
+                 chargées à la première ouverture seulement. -->
+            <div class="idx-perf">
+              <button type="button" class="idx-perf-toggle"
+                      :aria-expanded="idxPerfState(cat.id).open ? 'true' : 'false'"
+                      @click="toggleIndexPerf(cat.id)">
+                <span class="idx-perf-chevron" :class="{ open: idxPerfState(cat.id).open }"
+                      aria-hidden="true">▸</span>
+                <span>Performance comparée</span>
+              </button>
+              <div class="idx-perf-body" x-show="idxPerfState(cat.id).open">
+                <p class="idx-hint" x-show="idxPerfState(cat.id).loading">Chargement de la performance…</p>
+                <p class="idx-hint idx-perf-error" x-show="idxPerfState(cat.id).error"
+                   x-text="idxPerfState(cat.id).error"></p>
+                <template x-if="idxPerfState(cat.id).data">
+                  <div class="idx-perf-content">
+                    <p class="idx-hint" x-show="!idxPerfState(cat.id).data.series.length">
+                      Aucune série exploitable pour cette catégorie.
+                    </p>
+                    <div class="idx-perf-bar">
+                      <div class="period-presets" role="group" aria-label="Période du graphe de performance">
+                        <template x-for="p in idxPerfPresets()" :key="p">
+                          <button type="button" class="period-chip"
+                                  :class="{ active: idxPerfState(cat.id).period === p }"
+                                  :aria-pressed="idxPerfState(cat.id).period === p ? 'true' : 'false'"
+                                  @click="setIndexPerfPeriod(cat.id, p)"
+                                  x-text="idxPerfPresetLabel(p)"></button>
+                        </template>
+                      </div>
+                      <div class="idx-perf-dates">
+                        <label class="idx-perf-date">
+                          <span>Début</span>
+                          <input type="date" class="search-input"
+                                 :min="idxPerfState(cat.id).data.start || null"
+                                 :max="idxPerfState(cat.id).data.end || null"
+                                 :value="idxPerfState(cat.id).from"
+                                 @change="setIndexPerfDate(cat.id, 'from', $event.target.value)" />
+                        </label>
+                        <label class="idx-perf-date">
+                          <span>Fin</span>
+                          <input type="date" class="search-input"
+                                 :min="idxPerfState(cat.id).data.start || null"
+                                 :max="idxPerfState(cat.id).data.end || null"
+                                 :value="idxPerfState(cat.id).to"
+                                 @change="setIndexPerfDate(cat.id, 'to', $event.target.value)" />
+                        </label>
+                      </div>
+                    </div>
+                    <p class="idx-hint idx-perf-clip" x-show="idxPerfClipped(cat.id)"
+                       x-text="idxPerfClippedText(cat.id)"></p>
+                    <template x-for="(w, wi) in idxPerfWarnings(cat.id)" :key="wi">
+                      <p class="idx-hint idx-perf-warn" x-text="w"></p>
+                    </template>
+                    <template x-for="(e, ei) in idxPerfErrors(cat.id)" :key="ei">
+                      <p class="idx-hint idx-perf-warn" x-text="e"></p>
+                    </template>
+                    <div class="idx-perf-chart" :id="'idx-perf-chart-' + cat.id"></div>
+                    <div class="idx-perf-legend" aria-label="Lignes du graphe de performance">
+                      <template x-for="s in idxPerfState(cat.id).data.series" :key="s.index_id">
+                        <button type="button" class="idx-perf-leg"
+                                :class="{ on: idxPerfState(cat.id).highlight === s.index_id }"
+                                :aria-pressed="idxPerfState(cat.id).pinned === s.index_id ? 'true' : 'false'"
+                                @mouseenter="idxPerfHover(cat.id, s.index_id)"
+                                @mouseleave="idxPerfHover(cat.id, null)"
+                                @focus="idxPerfHover(cat.id, s.index_id)"
+                                @blur="idxPerfHover(cat.id, null)"
+                                @click="idxPerfLegendClick(cat.id, s.index_id)">
+                          <span class="idx-perf-sw" aria-hidden="true"></span>
+                          <span x-text="s.name"></span>
+                        </button>
+                      </template>
+                      <template x-if="idxPerfState(cat.id).data.benchmark">
+                        <button type="button" class="idx-perf-leg idx-perf-leg-bench"
+                                :class="{ on: idxPerfState(cat.id).highlight === idxPerfBenchmarkKey() }"
+                                :aria-pressed="idxPerfState(cat.id).pinned === idxPerfBenchmarkKey() ? 'true' : 'false'"
+                                @mouseenter="idxPerfHover(cat.id, idxPerfBenchmarkKey())"
+                                @mouseleave="idxPerfHover(cat.id, null)"
+                                @focus="idxPerfHover(cat.id, idxPerfBenchmarkKey())"
+                                @blur="idxPerfHover(cat.id, null)"
+                                @click="idxPerfLegendClick(cat.id, idxPerfBenchmarkKey())">
+                          <span class="idx-perf-sw bench" aria-hidden="true"></span>
+                          <span x-text="idxPerfBenchmarkLabel(cat.id)"></span>
+                        </button>
+                      </template>
+                    </div>
+                    <table class="cell-table idx-perf-table">
+                      <thead>
+                        <tr>
+                          <th>Indice</th>
+                          <template x-for="h in idxPerfState(cat.id).data.horizons" :key="h.key">
+                            <th class="idx-perf-num" x-text="idxPerfPresetLabel(h.key)"></th>
+                          </template>
+                          <th class="idx-perf-num">Période</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <template x-for="row in idxPerfState(cat.id).data.perf" :key="row.index_id">
+                          <tr>
+                            <td x-text="row.name"></td>
+                            <template x-for="h in idxPerfState(cat.id).data.horizons" :key="h.key">
+                              <td class="idx-perf-num"
+                                  :class="idxPerfHorizonClass(row, h.key)"
+                                  x-text="idxPerfPct(row.cagr[h.key])"></td>
+                            </template>
+                            <td class="idx-perf-num"
+                                :class="idxPerfPeriodClass(cat.id, row.index_id)"
+                                x-text="idxPerfPeriodText(cat.id, row.index_id)"></td>
+                          </tr>
+                        </template>
+                        <template x-if="idxPerfState(cat.id).data.benchmark">
+                          <tr class="idx-perf-bench-row">
+                            <td x-text="idxPerfBenchmarkLabel(cat.id)"></td>
+                            <template x-for="h in idxPerfState(cat.id).data.horizons" :key="h.key">
+                              <td class="idx-perf-num"
+                                  x-text="idxPerfPct(idxPerfState(cat.id).data.benchmark_perf?.[h.key])"></td>
+                            </template>
+                            <td class="idx-perf-num" x-text="idxPerfBenchmarkPeriodText(cat.id)"></td>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
+                </template>
+              </div>
+            </div>
           </div>
         </template>
       </div>

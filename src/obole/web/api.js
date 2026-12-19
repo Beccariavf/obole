@@ -83,6 +83,9 @@ export const api = {
     if (!r.ok) throw new Error((await _json(r)).detail || "Erreur de recalcul");
     return r.json();
   },
+  indexCategoryPerformance(id) {
+    return _loadOrThrow(`/api/indices/categories/${encodeURIComponent(id)}/performance`);
+  },
   createCategory(name) { return _send("/api/indices/categories", "POST", { name }); },
   createIndex(payload) { return _send("/api/indices", "POST", payload); },
   updateIndex(id, payload) { return _send(`/api/indices/${id}`, "PUT", payload); },

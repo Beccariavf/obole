@@ -96,6 +96,20 @@ def meta_payload() -> dict[str, Any]:
                 "benchmark": config.RISK_BENCHMARK,
                 "default_years": config.RISK_DEFAULT_YEARS,
             },
+            # Performance comparée des indices d'une catégorie (#53) : puces,
+            # période par défaut, horizons, seuils d'intensité, plafond de points
+            # et benchmark — aucune constante en dur dans index-perf.js.
+            "index_perf": {
+                "presets": list(config.INDEX_PERF_PRESETS),
+                "default_period": config.INDEX_PERF_DEFAULT_PERIOD,
+                "horizons": config.INDEX_PERF_HORIZONS,
+                "levels_pts": list(config.INDEX_PERF_LEVELS_PTS),
+                "max_points": config.INDEX_PERF_MAX_POINTS,
+                "benchmark": {
+                    "ticker": config.INDEX_PERF_BENCHMARK,
+                    "label": config.INDEX_PERF_BENCHMARK_LABEL,
+                },
+            },
             "quant_groups": config.QUANT_GROUPS,
             "financial_quant_groups": config.FINANCIAL_QUANT_GROUPS,
             "dividend_groups": config.DIVIDEND_GROUPS,

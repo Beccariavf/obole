@@ -352,6 +352,7 @@ class TestMeta:
         "potential_horizons",
         "markowitz",
         "risk",
+        "index_perf",
         "quant_groups",
         "financial_quant_groups",
         "dividend_groups",

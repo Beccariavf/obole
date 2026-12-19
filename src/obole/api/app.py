@@ -185,6 +185,15 @@ def get_indices() -> list[dict]:
     return indices_service.list_indices()
 
 
+@app.get("/api/indices/categories/{category_id}/performance")
+def get_index_category_performance(category_id: int) -> dict:
+    """Performance comparée des indices d'une catégorie face au CAC 40 (#53)."""
+    try:
+        return indices_service.category_performance(category_id)
+    except IndexNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+
+
 @app.get("/api/index/{index_id}")
 def get_index(index_id: int) -> dict:
     """Analyse complète d'un indice personnalisé. 404 si inconnu."""
