@@ -1354,9 +1354,6 @@ DIVIDEND_GROUPS = [
     {
         "title": "Dividende par action",
         "cards": [
-            # Carte #52 : 12 derniers versements + sélecteur de marque
-            # (ordinaire / acompte / exceptionnel) et bandeau d'alerte de rythme.
-            {"type": "payments", "title": "Versements", "wide": True},
             {"type": "divbars", "title": "Dividende / Action"},
             {"type": "divgrowth", "title": "Croissance Dividende / Action"},
         ],
@@ -1387,6 +1384,15 @@ DIVIDEND_GROUPS = [
                 "title": "Shareholder Returns",
                 "metrics": ["Dividendes versés", "Rachats d'actions"],
             },
+        ],
+    },
+    {
+        # Carte #52 : 12 derniers versements + sélecteur de marque (ordinaire /
+        # acompte / exceptionnel) et bandeau d'alerte de rythme. Placée EN BAS de
+        # la section : c'est un réglage ponctuel, pas une lecture quotidienne.
+        "title": "Détail des versements",
+        "cards": [
+            {"type": "payments", "title": "Versements", "wide": True},
         ],
     },
 ]

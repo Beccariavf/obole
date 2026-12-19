@@ -240,7 +240,7 @@ Le langage visuel : charte, jetons et conventions de graphiques.
   masqué quand `fundamentals.esef_years` est vide.
 - **Dividende « en vigueur »** (#52) : sous le graphe **Dividend Yield**, l'info-bulle ⓘ
   explique la règle en une phrase (les k derniers versements en vigueur, acompte
-  conservé jusqu'au solde, exceptionnels exclus). La carte **Versements** (wide) liste
+  conservé jusqu'au solde, exceptionnels exclus). La carte **Versements** (wide, groupe « Détail des versements » en **bas** de la section : un réglage ponctuel) liste
   les 12 derniers versements (date FR, montant, sélecteur Ordinaire / Acompte /
   Exceptionnel construit depuis `config.DIVIDEND_MARK_KINDS`). Changer le sélecteur
   écrit la marque via l'API puis recharge la fiche. Quand `rhythm_alerts` est non vide,
