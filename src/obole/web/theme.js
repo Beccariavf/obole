@@ -19,6 +19,21 @@ export const C = {
   // sert les séries secondaires (rachats, 2e ligne de ratios, dividende) sans
   // rouge ni vert.
   teal: "#0D7A70",
+  // Palette catégorielle des indices (#53) : une teinte par indice dans l'ordre
+  // de la catégorie (jamais son rang), reboucle au-delà de 10. Miroir de
+  // `config.COLOR_SERIES` et de `--series-1…10` (parité testée).
+  series: [
+    "#2D4BFF",
+    "#0D7A70",
+    "#9550B4",
+    "#C9611E",
+    "#1B33B8",
+    "#6B2E86",
+    "#7A3509",
+    "#4FB3A9",
+    "#8FA0FF",
+    "#E39A5C",
+  ],
   // Bleu clair : anneau de la diagonale de la matrice de corrélation (#17.3).
   // Contraste sur la cellule la plus saturée (corrélation 100 %) où l'accent
   // serait noyé.
