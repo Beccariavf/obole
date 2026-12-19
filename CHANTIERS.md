@@ -118,7 +118,7 @@ chantier est classé selon ce qu'il risque de casser :
 | 50 | **Base de comptes officiels ESEF** (collecte AMF/DILA, historique 2020+, mise à jour hebdomadaire) | 🟡 Q2 | 🟠 | 2 jalons | **fait** | [→](chantiers/50-base-comptes-esef.md) |
 | 51 | **Quantitatif des financières** (banque / assureur / autre, ratio combiné, capitaux propres + CSM) | 🟡 Q2 | 🟢 | 1 session | **fait** | [→](chantiers/51-quantitatif-financieres.md) |
 | 52 | **Rendement du dividende « en vigueur »** (sans pics de calendrier, marques de versement) | 🟡 Q2 | 🟠 | 1 session | fait | [→](chantiers/52-dividende-en-vigueur.md) |
-| 53 | **Performance comparée des indices d'une catégorie** (base 100, CAGR, médiane) | 🟡 Q2 | 🟢 | 1 session | en cours | [→](chantiers/53-perf-comparee-indices.md) |
+| 53 | **Performance comparée des indices d'une catégorie** (base 100, CAGR, médiane) | 🟡 Q2 | 🟢 | 1 session | fait | [→](chantiers/53-perf-comparee-indices.md) |
 | — | Screener (J0–J5ter ✅ · J6 Europe restant) | 🔵 Q3 | 🟠 | — | en cours | [→](chantiers/screener.md) |
 
 ### Sous-fiches Portefeuille (#17)

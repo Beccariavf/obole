@@ -1,7 +1,7 @@
 # #53 — Performance comparée des indices d'une catégorie
 
-> **Statut :** en cours · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
-> **Branche proposée :** `feat/perf-comparee-indices` · **Taille :** ~1 session
+> **Statut :** fait · **Priorité :** 🟡 Q2 · **Impact Pernod :** 🟢
+> **Branche (historique) :** `feat/perf-comparee-indices` · **Taille :** ~1 session
 
 > **Convention de traçabilité.** La branche est un **repère de travail**, pas une preuve : elle
 > n'est annotée « Branche (historique) » qu'une fois le chantier **clos** (jamais tant qu'il reste
@@ -86,5 +86,5 @@ annualisée 1A / 3A / 5A + Période coloré par écart à la médiane de la cat�
 
 Plan délégué à OpenCode (orchestration Claude) le 2026-12-19, branche `feat/perf-comparee-indices`.
 J1 (config, moteur `engine/index_perf.py`, service, route, `/api/meta`, tests pytest) et J2
-(front `index-perf.js`, bloc repliable, graphe, tableau, Vitest, docs) livrés ; PR en brouillon
-ouverte pour relecture. Aucun outil MCP, aucun `localStorage`, aucune donnée utilisateur touchée.
+(front `index-perf.js`, bloc repliable, graphe, tableau, Vitest, docs) livrés et fusionnés sur `main`
+après CI verte (backend, frontend, e2e). Aucun outil MCP, aucun `localStorage`, aucune donnée utilisateur touchée.
