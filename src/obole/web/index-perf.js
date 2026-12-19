@@ -359,6 +359,15 @@ export const indexPerfMixin = {
     const st = this.idxPerfState(catId);
     st.loading = true;
     st.error = "";
+    // Les constantes (puces, période par défaut, seuils d'intensité) viennent de
+    // /api/meta : attendre sa résolution si le bloc s'ouvre avant elle.
+    if (!this.metaReady && this._metaPromise) {
+      try {
+        await this._metaPromise;
+      } catch {
+        /* payload indisponible : le bloc reste servi sans seuils */
+      }
+    }
     try {
       const data = await api.indexCategoryPerformance(catId);
       st.data = data;
@@ -447,7 +456,7 @@ export const indexPerfMixin = {
     const stats = this.idxPerfPeriodStats(catId);
     const gap = stats.gaps[indexId];
     if (gap == null) return "";
-    return perfClassName(gap, this.idxPerfLevels());
+    return perfClassWithLevel(gap, stats.levels[indexId]);
   },
 
   idxPerfBenchmarkPeriodValue(catId) {
@@ -530,7 +539,7 @@ export const indexPerfMixin = {
       let line;
       if (isBenchmark) {
         line = {
-          color: active ? C.accent : C.text,
+          color: active ? C.accent : C.ma2,
           width: active ? 2.5 : 1.5,
           dash: "dash",
         };

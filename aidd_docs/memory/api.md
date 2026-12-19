@@ -158,7 +158,8 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `values`) ou `null`, `horizons`, `perf` (`cagr`, `gap_pts`, `level` par
   horizon), `benchmark_perf`, `median`, `errors` et `warnings`. Les CAGR, la
   médiane, les écarts et les intensités sont calculés sur la pleine résolution
-  au dernier jour commun ; le CAC 40 est exclu de la médiane et reste neutre.
+  dans la fenêtre commune, au dernier jour commun (un horizon non couvert vaut
+  `null`, donc « — ») ; le CAC 40 est exclu de la médiane et reste neutre.
   Un indice en erreur ou un benchmark indisponible n'empêche pas le reste.
 - `GET /api/stock` expose `watch.ref_stats` (`start`, `end`, `n_points`, `a`, `b`, `sigma`,
   `line`, `z`, `ecart_type_pct`, `trend_gap_pct`, `pente_pct`) : `a`/`b`/`sigma` permettent

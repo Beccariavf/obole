@@ -253,8 +253,8 @@ Le langage visuel : charte, jetons et conventions de graphiques.
 - **Performance comparée des indices (#53)** : sous le tableau de chaque
   catégorie de « Mes indices », un bloc repliable **fermé par défaut** (données
   chargées à la première ouverture seulement). Graphe multi-lignes en base 100
-  au début commun : lignes d'encre douce fines (`C.textSoft`, 1,25 px, opacité
-  ~0,55), CAC 40 pointillé encre (`C.text`, 1,5 px), une seule ligne mise en
+  au début commun : lignes d'encre douce fines (`C.text`, 1,25 px, opacité
+  ~0,55), CAC 40 pointillé encre (`C.ma2`, 1,5 px), une seule ligne mise en
   avant (`C.accent`, 2,5 px) au survol ou clic de la ligne ou de son nom de
   légende HTML `<button aria-pressed>` ; info-bulle `x unified`, valeurs triées
   décroissantes et virgule française ; ligne horizontale discrète à 100, grille

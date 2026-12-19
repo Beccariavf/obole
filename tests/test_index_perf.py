@@ -177,14 +177,17 @@ class TestService:
             assert len(s["values"]) == len(data["dates"])
             assert s["values"][0] == pytest.approx(100.0)
         assert data["benchmark"]["values"][0] == pytest.approx(100.0)
-        # Les écarts sont cohérents avec la médiane publiée.
-        med_5 = data["median"]["5a"]
-        assert med_5 is not None
+        # Les écarts sont cohérents avec la médiane publiée sur l'horizon 3A
+        # (l'historique commun ≈ 4,9 ans ne couvre pas 5A : « — »).
+        med_3 = data["median"]["3a"]
+        assert med_3 is not None
+        assert data["median"]["5a"] is None
         for row in data["perf"]:
-            v = row["cagr"]["5a"]
-            if v is not None:
-                assert row["gap_pts"]["5a"] == pytest.approx(v - med_5, abs=1e-4)
-                assert row["level"]["5a"] in (1, 2, 3)
+            v = row["cagr"]["3a"]
+            assert v is not None
+            assert row["gap_pts"]["3a"] == pytest.approx(v - med_3, abs=2e-4)
+            assert row["level"]["3a"] in (1, 2, 3)
+            assert row["cagr"]["5a"] is None
         assert data["warnings"] == []
 
     def test_indice_en_erreur_isole(self, client, category, hermetic_cache):
@@ -249,6 +252,57 @@ class TestService:
         # Avant l'arrivée du benchmark, ses valeurs sont nulles (pas d'invention).
         assert data["benchmark"]["values"][0] is None
         assert data["series"][0]["values"][0] == pytest.approx(100.0)
+
+    def test_cagr_horizons_bornes_a_l_historique_commun(self, client, category, hermetic_cache):
+        _create_index(client, category, name="Ancien", tickers=("A.PA", "B.PA"))
+        _create_index(client, category, name="Recent", tickers=("C.PA", "D.PA"))
+
+        def fake_prices(ticker):
+            if ticker == config.INDEX_PERF_BENCHMARK:
+                return _prices("2017-01-02", 2200, seed=90)
+            if ticker in ("A.PA", "B.PA"):
+                return _prices("2018-01-02", 1800, seed=31 if ticker == "A.PA" else 32)
+            return _prices("2022-01-03", 520, seed=33 if ticker == "C.PA" else 34)
+
+        with patch("obole.data.yahoo.fetch_prices", side_effect=fake_prices):
+            resp = client.get(f"/api/indices/categories/{category}/performance")
+
+        assert resp.status_code == 200
+        data = resp.json()
+        # Fenêtre commune ≈ 2 ans : 3A et 5A ne sont pas couverts, même pour
+        # l'indice ancien ; seul 1A est chiffré pour tous et le benchmark.
+        assert data["median"]["3a"] is None
+        assert data["median"]["5a"] is None
+        assert data["median"]["1a"] is not None
+        assert data["benchmark_perf"]["1a"] is not None
+        assert data["benchmark_perf"]["3a"] is None
+        assert data["benchmark_perf"]["5a"] is None
+        for row in data["perf"]:
+            assert row["cagr"]["1a"] is not None
+            assert row["cagr"]["3a"] is None
+            assert row["cagr"]["5a"] is None
+            assert row["gap_pts"]["3a"] is None
+            assert row["level"]["5a"] is None
+
+    def test_keep_positions_respecte_le_plafond(self):
+        assert indices_service._keep_positions(10, 0) == []
+        assert indices_service._keep_positions(10, 1) == [9]
+        assert indices_service._keep_positions(10, 2) == [0, 9]
+        assert indices_service._keep_positions(10, 20) == list(range(10))
+        pos = indices_service._keep_positions(100, 20)
+        assert len(pos) <= 20
+        assert pos[0] == 0 and pos[-1] == 99
+
+    def test_ffill_limited_borne_les_trous(self):
+        grid = pd.DatetimeIndex(
+            [pd.Timestamp(d) for d in ("2024-01-01", "2024-01-04", "2024-01-06", "2024-01-08")]
+        )
+        series = pd.Series([10.0], index=pd.DatetimeIndex([pd.Timestamp("2024-01-01")]))
+        out = indices_service._ffill_limited(series, grid, 5)
+        assert out.iloc[0] == 10.0
+        assert out.iloc[1] == 10.0  # trou de 3 jours
+        assert out.iloc[2] == 10.0  # trou de 5 jours
+        assert pd.isna(out.iloc[3])  # trou de 7 jours : pas de report
 
     def test_decimation_aligned_et_dernier_point_garde(
         self, client, category, hermetic_cache, monkeypatch

@@ -291,8 +291,12 @@ def category_performance(category_id: object) -> dict:
             "values": _levels(bench_aligned, bench_base, positions),
         }
 
+    # Les CAGR d'horizon se mesurent dans la fenêtre COMMUNE [start, end] : un
+    # indice plus ancien ne doit pas afficher un chiffre calculé avant le début
+    # commun de la catégorie (sinon « — » si l'horizon dépasse l'historique commun).
+    windowed = {iid: series.loc[start_ts:end_ts] for iid, series in raw_series.items()}
     raw_cagr: dict[int, dict[str, float | None]] = {}
-    for iid, series in raw_series.items():
+    for iid, series in windowed.items():
         raw_cagr[iid] = {
             key: index_perf_engine.cagr(series, years, end_ts)
             for key, years in config.INDEX_PERF_HORIZONS
@@ -326,8 +330,9 @@ def category_performance(category_id: object) -> dict:
         for iid in raw_series
     ]
     if bench_series is not None:
+        bench_window = bench_series.loc[start_ts:end_ts]
         payload["benchmark_perf"] = {
-            key: _round_or_none(index_perf_engine.cagr(bench_series, years, end_ts))
+            key: _round_or_none(index_perf_engine.cagr(bench_window, years, end_ts))
             for key, years in config.INDEX_PERF_HORIZONS
         }
     return payload
@@ -349,12 +354,12 @@ def _ffill_limited(series: pd.Series, grid: pd.DatetimeIndex, max_days: int) -> 
 
 def _keep_positions(length: int, max_points: int) -> list[int]:
     """Indices de lignes décimés, premier et dernier gardés, au plus `max_points`."""
-    if length <= 0:
+    if length <= 0 or max_points <= 0:
         return []
+    if max_points == 1:
+        return [length - 1]
     if length <= max_points:
         return list(range(length))
-    if max_points < 2:
-        return [0, length - 1]
     raw = np.linspace(0, length - 1, num=max_points)
     positions = sorted({int(round(float(x))) for x in raw})
     if positions[0] != 0:
