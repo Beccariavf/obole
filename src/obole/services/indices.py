@@ -15,13 +15,19 @@ vocabulaire (`api/` : HTTP 404/422 ; `mcp/` : erreur d'outil) :
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
+import numpy as np
+import pandas as pd
+
+from obole import config
 from obole.data import cache, indices, yahoo
+from obole.engine import basket as basket_mod
+from obole.engine import index_perf as index_perf_engine
+from obole.engine import ratio as ratio_mod
 
 if TYPE_CHECKING:
-    import pandas as pd
-
     from obole.models import BasketAnalysis
 
 
@@ -148,6 +154,242 @@ def analyze_index(index_id: int) -> tuple[BasketAnalysis, pd.Series]:
 
     definition = get_index(index_id)
     return analysis.analyze_index(index_id, definition)
+
+
+def category_performance(category_id: object) -> dict:
+    """Performance comparée des indices d'une catégorie face au CAC 40 (#53).
+
+    Séries de panier (total-return, mêmes clés cachées que `summarize_index`),
+    benchmark tronqué à la fenêtre commune, grille alignée puis décimée,
+    niveaux base 100 et CAGR 1A/3A/5A calculés sur la pleine résolution.
+    Chaque indice en erreur est isolé dans `errors` ; un benchmark indisponible
+    laisse `benchmark`/`benchmark_perf` à None avec un warning.
+    """
+    from obole.services import analysis
+
+    cid = _as_int(category_id, "category_id")
+    if not cache.category_exists(cid):
+        raise IndexNotFound(f"Catégorie inconnue : {cid}")
+    category = next((c for c in indices.list_indices() if c["id"] == cid), None)
+    if category is None:
+        raise IndexNotFound(f"Catégorie inconnue : {cid}")
+
+    errors: list[dict] = []
+    warnings: list[str] = []
+    raw_series: dict[int, pd.Series] = {}
+    names: dict[int, str] = {}
+    for ix in category["indices"]:
+        try:
+            members = {ticker: yahoo.fetch_prices(ticker) for ticker in ix["tickers"]}
+            frame = basket_mod.aligned_frame(
+                {ticker: prices.adjusted for ticker, prices in members.items()}
+            )
+            series = analysis._basket_series(ix["id"], frame)
+        except (yahoo.TickerNotFound, ValueError) as exc:
+            errors.append({"index_id": ix["id"], "name": ix["name"], "error": str(exc)})
+            continue
+        raw_series[ix["id"]] = series
+        names[ix["id"]] = ix["name"]
+
+    horizons_payload = [{"key": key, "years": years} for key, years in config.INDEX_PERF_HORIZONS]
+    payload: dict = {
+        "category_id": cid,
+        "name": category["name"],
+        "start": None,
+        "end": None,
+        "dates": [],
+        "series": [],
+        "benchmark": None,
+        "horizons": horizons_payload,
+        "perf": [],
+        "benchmark_perf": None,
+        "median": {key: None for key, _ in config.INDEX_PERF_HORIZONS},
+        "errors": errors,
+        "warnings": warnings,
+    }
+    if not raw_series:
+        return payload
+
+    bench_series: pd.Series | None = None
+    bench_ticker = config.INDEX_PERF_BENCHMARK
+    bench_label = config.INDEX_PERF_BENCHMARK_LABEL
+    try:
+        bench_prices = yahoo.fetch_prices(bench_ticker)
+        bench_series = ratio_mod._to_calendar_dates(bench_prices.adjusted.dropna())
+        if bench_series.empty:
+            bench_series = None
+    except (yahoo.TickerNotFound, ValueError):
+        bench_series = None
+    if bench_series is None:
+        warnings.append(f"Benchmark {bench_label} indisponible")
+
+    start_ts = index_perf_engine.common_start(raw_series)
+    if start_ts is None:
+        warnings.append("Historique commun insuffisant")
+        return payload
+    end_ts = min(pd.Timestamp(s.index[-1]) for s in raw_series.values() if not s.empty)
+    if end_ts < start_ts:
+        warnings.append("Historique commun insuffisant")
+        return payload
+
+    grid_dates: set[pd.Timestamp] = set()
+    for s in raw_series.values():
+        grid_dates.update(pd.Timestamp(d) for d in s.loc[start_ts:end_ts].index)
+    if not grid_dates:
+        warnings.append("Historique commun insuffisant")
+        return payload
+    grid = pd.DatetimeIndex(sorted(grid_dates))
+
+    aligned: dict[int, pd.Series] = {
+        iid: _ffill_limited(s.loc[:end_ts], grid, config.INDEX_PERF_FFILL_DAYS)
+        for iid, s in raw_series.items()
+    }
+
+    bench_aligned: pd.Series | None = None
+    if bench_series is not None:
+        candidate = _ffill_limited(bench_series.loc[:end_ts], grid, config.INDEX_PERF_FFILL_DAYS)
+        if candidate.notna().any():
+            bench_aligned = candidate
+            first_valid = bench_aligned.first_valid_index()
+            last_valid = bench_aligned.last_valid_index()
+            if first_valid is not None and pd.Timestamp(first_valid) > grid[0]:
+                warnings.append(
+                    f"Benchmark {bench_label} plus court que la fenêtre "
+                    f"(début {pd.Timestamp(first_valid):%d/%m/%Y})"
+                )
+            if last_valid is not None and pd.Timestamp(last_valid) < grid[-1]:
+                warnings.append(
+                    f"Benchmark {bench_label} plus court que la fenêtre "
+                    f"(fin {pd.Timestamp(last_valid):%d/%m/%Y})"
+                )
+        else:
+            warnings.append(f"Benchmark {bench_label} indisponible sur la période")
+
+    positions = _keep_positions(len(grid), config.INDEX_PERF_MAX_POINTS)
+    selected_dates = grid[positions]
+    payload["start"] = start_ts.strftime("%Y-%m-%d")
+    payload["end"] = end_ts.strftime("%Y-%m-%d")
+    payload["dates"] = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in selected_dates]
+
+    series_payload = []
+    for iid, aligned_series in aligned.items():
+        base = _first_valid_value(aligned_series)
+        series_payload.append(
+            {
+                "index_id": iid,
+                "name": names[iid],
+                "values": _levels(aligned_series, base, positions),
+            }
+        )
+    payload["series"] = series_payload
+
+    if bench_aligned is not None:
+        bench_base = _first_valid_value(bench_aligned)
+        payload["benchmark"] = {
+            "ticker": bench_ticker,
+            "label": bench_label,
+            "values": _levels(bench_aligned, bench_base, positions),
+        }
+
+    raw_cagr: dict[int, dict[str, float | None]] = {}
+    for iid, series in raw_series.items():
+        raw_cagr[iid] = {
+            key: index_perf_engine.cagr(series, years, end_ts)
+            for key, years in config.INDEX_PERF_HORIZONS
+        }
+
+    gaps_by_id: dict[int, dict[str, float | None]] = {iid: {} for iid in raw_series}
+    levels_by_id: dict[int, dict[str, int | None]] = {iid: {} for iid in raw_series}
+    for key, _years in config.INDEX_PERF_HORIZONS:
+        horizon_values = {iid: raw_cagr[iid][key] for iid in raw_series}
+        med, gaps = index_perf_engine.median_gaps(horizon_values)
+        payload["median"][key] = _round_or_none(med)
+        for iid in raw_series:
+            gap = gaps[iid]
+            gaps_by_id[iid][key] = _round_or_none(gap)
+            levels_by_id[iid][key] = (
+                index_perf_engine.intensity(gap, config.INDEX_PERF_LEVELS_PTS)
+                if gap is not None
+                else None
+            )
+
+    payload["perf"] = [
+        {
+            "index_id": iid,
+            "name": names[iid],
+            "cagr": {
+                key: _round_or_none(raw_cagr[iid][key]) for key, _ in config.INDEX_PERF_HORIZONS
+            },
+            "gap_pts": gaps_by_id[iid],
+            "level": levels_by_id[iid],
+        }
+        for iid in raw_series
+    ]
+    if bench_series is not None:
+        payload["benchmark_perf"] = {
+            key: _round_or_none(index_perf_engine.cagr(bench_series, years, end_ts))
+            for key, years in config.INDEX_PERF_HORIZONS
+        }
+    return payload
+
+
+def _ffill_limited(series: pd.Series, grid: pd.DatetimeIndex, max_days: int) -> pd.Series:
+    """Réindexe `series` sur `grid` en reportant la dernière valeur ≤ `max_days` jours."""
+    base = series.dropna().astype(float)
+    if base.empty or grid.empty:
+        return pd.Series(index=grid, dtype=float)
+    union = base.index.union(grid)
+    re = base.reindex(union).sort_index()
+    values = re.ffill().reindex(grid)
+    last_valid = pd.Series(re.index, index=re.index).where(re.notna()).ffill()
+    last_on_grid = last_valid.reindex(grid)
+    ages = (grid.to_series(index=grid) - pd.to_datetime(last_on_grid)).dt.days
+    return values.where(ages <= max_days)
+
+
+def _keep_positions(length: int, max_points: int) -> list[int]:
+    """Indices de lignes décimés, premier et dernier gardés, au plus `max_points`."""
+    if length <= 0:
+        return []
+    if length <= max_points:
+        return list(range(length))
+    if max_points < 2:
+        return [0, length - 1]
+    raw = np.linspace(0, length - 1, num=max_points)
+    positions = sorted({int(round(float(x))) for x in raw})
+    if positions[0] != 0:
+        positions.insert(0, 0)
+    if positions[-1] != length - 1:
+        positions.append(length - 1)
+    return positions
+
+
+def _first_valid_value(series: pd.Series) -> float | None:
+    valid = series.dropna()
+    if valid.empty:
+        return None
+    value = float(valid.iloc[0])
+    return value if math.isfinite(value) and value > 0 else None
+
+
+def _levels(series: pd.Series, base: float | None, positions: list[int]) -> list[float | None]:
+    if base is None:
+        return [None for _ in positions]
+    out: list[float | None] = []
+    for pos in positions:
+        value = series.iloc[pos]
+        if pd.isna(value):
+            out.append(None)
+            continue
+        number = float(value)
+        out.append(round(number / base * 100.0, 4) if math.isfinite(number) else None)
+    return out
+
+
+def _round_or_none(value: float | None, digits: int = 4) -> float | None:
+    if value is None or not math.isfinite(float(value)):
+        return None
+    return round(float(value), digits)
 
 
 def _as_int(value: object, what: str) -> int:

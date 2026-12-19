@@ -490,6 +490,26 @@ PORTFOLIO_BENCHMARKS = [
     {"key": "emerging", "ticker": "PAEEM.PA", "label": "MSCI Emerging"},
 ]
 PORTFOLIO_BENCHMARK_DEFAULT = "CW8.PA"
+
+# --- Indices : performance comparée (#53) ---
+# Benchmark de référence : l'entrée `cac40` de PORTFOLIO_BENCHMARKS (ETF
+# capitalisant, comparable aux paniers dividendes réinvestis) — jamais un second
+# littéral de ticker ni de libellé.
+_CAC40_BENCHMARK = next(b for b in PORTFOLIO_BENCHMARKS if b["key"] == "cac40")
+INDEX_PERF_BENCHMARK = _CAC40_BENCHMARK["ticker"]
+INDEX_PERF_BENCHMARK_LABEL = _CAC40_BENCHMARK["label"]
+# Horizons du tableau (clé affichée -> années) et puces de période du graphe.
+INDEX_PERF_HORIZONS = (("1a", 1), ("3a", 3), ("5a", 5))
+INDEX_PERF_PRESETS = ("1a", "3a", "5a", "10a", "max")
+INDEX_PERF_DEFAULT_PERIOD = "5a"
+# Seuils d'intensité couleur, en points de CAGR d'écart à la médiane de la
+# catégorie : |écart| < 1 pt -> intensité 1, < 3 pts -> 2, sinon 3.
+INDEX_PERF_LEVELS_PTS = (1.0, 3.0)
+# Plafond de points de la grille décimée servie au graphe.
+INDEX_PERF_MAX_POINTS = 800
+# Trous comblés au plus par report avant (ffill) lors de l'alignement sur la
+# grille commune : un titre non coté quelques jours reste lisible.
+INDEX_PERF_FFILL_DAYS = 5
 # Périodes proposées dans le sélecteur de la section Résumé (raccourcis) : `ytd`
 # = depuis le 1er janvier ; les autres = N dernières années ; `max` = tout.
 PORTFOLIO_PERIODS = ("ytd", "1a", "3a", "5a", "max")
