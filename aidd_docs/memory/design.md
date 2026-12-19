@@ -253,18 +253,27 @@ Le langage visuel : charte, jetons et conventions de graphiques.
 - **Performance comparée des indices (#53)** : sous le tableau de chaque
   catégorie de « Mes indices », un bloc repliable **fermé par défaut** (données
   chargées à la première ouverture seulement). Graphe multi-lignes en base 100
-  au début commun : lignes d'encre douce fines (`C.text`, 1,25 px, opacité
-  ~0,55), CAC 40 pointillé encre (`C.ma2`, 1,5 px), une seule ligne mise en
-  avant (`C.accent`, 2,5 px) au survol ou clic de la ligne ou de son nom de
-  légende HTML `<button aria-pressed>` ; info-bulle `x unified`, valeurs triées
-  décroissantes et virgule française ; ligne horizontale discrète à 100, grille
-  horizontale seule, aucune légende Plotly. Puces 1A/3A/5A/10A/MAX et champs
-  date début/fin bornés à l'historique commun (défaut 5A), rognage signalé.
-  Tableau Indice / 1A / 3A / 5A / Période : couleur bleu/rouge par écart à la
-  médiane de la catégorie, trois intensités en `color-mix()` sur les jetons de
-  `:root` (jamais de vert), CAC 40 neutre et exclu de la médiane, « — » si
-  l'horizon n'est pas couvert ; une catégorie d'un seul indice reste sans
-  couleur. Constantes dans `config.py` via `/api/meta` (`index_perf`).
+  au début commun : chaque indice a sa teinte de la palette catégorielle
+  `--series-1…10` (miroir `C.series` / `COLOR_SERIES`, reboucle au-delà de 10,
+  jamais selon le rang) en trait de 1,6 px opacité 1, CAC 40 pointillé en encre
+  (`--text`) ; ligne horizontale discrète à 100, grille horizontale seule,
+  aucune légende Plotly. À droite du tracé, une colonne d'**étiquettes en bout
+  de ligne** (`<button aria-pressed>`) porte pastille ronde, nom tronqué
+  (`title` complet) et valeur base 100 entière en français, empilées sans
+  chevauchement à la hauteur du dernier point visible (recalculées sur période,
+  mise en avant, redimensionnement) : **seules les étiquettes** mettent une
+  ligne en avant (survol/focus = aperçu, clic = fixation ; ligne 2,8 px, autres
+  à opacité ~0,12) ; le survol du graphe affiche trait vertical pointillé,
+  points à bord blanc et **info-bulle HTML** (date française, une ligne par
+  série pastillée, CAC 40 inclus, triée décroissante), à droite du curseur ou à
+  gauche dans la moitié droite du tracé. Puces 1A/3A/5A/10A/MAX et champs date
+  début/fin bornés à l'historique commun (défaut 5A), rognage signalé.
+  Tableau Indice / 1A / 3A / 5A / Période : pastille de la couleur de l'indice
+  devant chaque nom (CAC 40 en encre), couleur bleu/rouge des cellules par écart
+  à la médiane de la catégorie, trois intensités en `color-mix()` sur les
+  jetons de `:root` (jamais de vert), CAC 40 neutre et exclu de la médiane,
+  « — » si l'horizon n'est pas couvert ; une catégorie d'un seul indice reste
+  sans couleur. Constantes dans `config.py` via `/api/meta` (`index_perf`).
 - **Risque & dynamique** (#33) : deux étages à axe X partagé — chute
   depuis le plus haut (aire neutre gris/ardoise) et volatilité `RISK_VOL_WINDOW`
   (ligne d'accent). Le seuil d'anomalie est une pointillée neutre ; **seuls** les
