@@ -47,6 +47,11 @@ export const indicesMixin = {
     try {
       const data = await api.refreshIndicesSummary(categoryId);
       this.idxStats = { ...this.idxStats, ...this._summariesMap(data) };
+      // Les séries de panier ont été purgées : la performance comparée
+      // éventuellement chargée pour cette catégorie (ou toutes) est périmée.
+      if (typeof this.invalidateIndexPerf === "function") {
+        this.invalidateIndexPerf(categoryId);
+      }
     } catch (e) {
       this.summaryError = e.message;
     } finally {

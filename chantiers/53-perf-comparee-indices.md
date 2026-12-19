@@ -63,13 +63,13 @@ annualisée 1A / 3A / 5A + Période coloré par écart à la médiane de la cat�
 
 ## 5. Critères d'acceptation
 
-- [ ] Tests pytest hors réseau : CAGR, début commun, médiane et écart, catégorie d'un indice,
+- [x] Tests pytest hors réseau : CAGR, début commun, médiane et écart, catégorie d'un indice,
   indice en erreur, benchmark absent, route 404.
-- [ ] Tests Vitest du module front (rebasage, CAGR de période, classe d'intensité, rognage).
-- [ ] Portes `coding-assertions.md` vertes (ruff, format, mypy, pytest, `npm test`, e2e existants).
-- [ ] Vérifié dans le navigateur sur la catégorie France : fermé par défaut, ouverture, puces,
+- [x] Tests Vitest du module front (rebasage, CAGR de période, classe d'intensité, rognage).
+- [x] Portes `coding-assertions.md` vertes (ruff, format, mypy, pytest, `npm test`, e2e existants).
+- [x] Vérifié dans le navigateur sur la catégorie France : fermé par défaut, ouverture, puces,
   dates, mise en avant, info-bulle, tableau coloré.
-- [ ] `api.md`, `design.md`, `codebase-map.md` et `CHANTIERS.md` à jour.
+- [x] `api.md`, `design.md`, `codebase-map.md` et `CHANTIERS.md` à jour.
 
 ## 6. Invariants préservés
 
@@ -85,3 +85,6 @@ annualisée 1A / 3A / 5A + Période coloré par écart à la médiane de la cat�
 ## 8. Note de reprise
 
 Plan délégué à OpenCode (orchestration Claude) le 2026-12-19, branche `feat/perf-comparee-indices`.
+J1 (config, moteur `engine/index_perf.py`, service, route, `/api/meta`, tests pytest) et J2
+(front `index-perf.js`, bloc repliable, graphe, tableau, Vitest, docs) livrés ; PR en brouillon
+ouverte pour relecture. Aucun outil MCP, aucun `localStorage`, aucune donnée utilisateur touchée.

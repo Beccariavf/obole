@@ -9,6 +9,7 @@ import { searchMixin } from "./search.js";
 import { navMixin, RAIL_COLLAPSED_KEY } from "./nav.js";
 import { screenerMixin } from "./screener.js";
 import { indicesMixin } from "./indices.js";
+import { applyIndexPerfMeta, indexPerfMixin } from "./index-perf.js";
 import { chartsMixin } from "./charts.js";
 import { cursorMixin } from "./cursor.js";
 import { measureMixin } from "./measure.js";
@@ -99,6 +100,8 @@ export function obole() {
     idxStats: {},
     summariesLoading: false,
     summaryError: "",  // échec global du calcul des stats (visible près des boutons)
+    // Performance comparée par catégorie (#53) : état paresseux (id -> état).
+    idxPerf: {},
     // Contexte « retour » : fiche membre ouverte depuis un indice.
     backTo: null,
     // Screener (J4 : filtres + tableau triable)
@@ -183,6 +186,7 @@ export function obole() {
     ...navMixin,
     ...screenerMixin,
     ...indicesMixin,
+    ...indexPerfMixin,
     ...chartsMixin,
     ...cursorMixin,
     ...measureMixin,
@@ -226,7 +230,11 @@ export function obole() {
       this._metaPromise = (async () => {
         try {
           const m = await api.meta();
-          if (m) { applyMeta(m); this.metaReady = true; }
+          if (m) {
+            applyMeta(m);
+            applyIndexPerfMeta(m.index_perf);
+            this.metaReady = true;
+          }
         } catch { /* seuils indisponibles : on ne calcule rien de seuil-dépendant */ }
         // Seuils de la synthèse (grille « Résumé ») : même source unique config.py,
         // endpoint distinct. Silencieux si l'appel échoue (grille sans couleur).

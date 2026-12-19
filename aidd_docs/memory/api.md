@@ -14,6 +14,11 @@ La surface HTTP : son style, ses ressources et ses contrats.
 
 - Analyse : stock, ratio, recherche, refresh.
 - Indices personnalisés (catégories + compositions), événements, saisie manuelle.
+- Performance comparée d'une catégorie d'indices (#53) :
+  `GET /api/indices/categories/<id>/performance` (404 si catégorie inconnue) —
+  séries de panier et CAC 40 (`CACC.PA`) en base 100 au début commun, grille
+  alignée décimée, CAGR 1A/3A/5A sur pleine résolution, médiane/écart/intensité
+  par horizon, erreurs isolées par indice et benchmark indisponible signalé.
 - Imports pilotés : `GET/POST/DELETE /api/imports` — l'IA ne crée qu'un brouillon, seule
   une route REST applique (jamais un outil MCP).
 - Screener de l'univers français.
@@ -64,7 +69,9 @@ La surface HTTP : son style, ses ressources et ses contrats.
   `gap_ratio_limit`). Le Quantitatif y lit `quant_groups` (industrielles) et
   `financial_quant_groups` (#51 : taxonomie par profil `bank` / `insurer` / `other`).
   Le bloc `dividend` expose `mark_kinds` (#52 : `config.DIVIDEND_MARK_KINDS`) pour le
-  sélecteur de marque du front.
+  sélecteur de marque du front. Le bloc `index_perf` (#53) expose `presets`,
+  `default_period`, `horizons`, `levels_pts`, `max_points` et `benchmark`
+  (`ticker`, `label`) pour le graphe de performance comparée des indices.
 - **Résumé financier (#49)** : pour une valeur `kind="financial"`, `summary` omet
   les cartes/lignes sans objet (Marges, ROCE/ROIC, Dette nette/EBITDA, couverture des
   intérêts, P/FCF, P/OCF, P/S, croissance du CA). La carte Valorisation porte P/E, P/B,
@@ -144,6 +151,15 @@ La surface HTTP : son style, ses ressources et ses contrats.
   R² et la confiance `1 − R²` ; une fenêtre trop courte reste **présente** avec
   `error` et des mesures `null`. Le calcul porte sur la pleine résolution (la
   table JS, elle, travaille sur la série décimée). Lecture seule.
+- Performance comparée des indices (#53) :
+  `GET /api/indices/categories/<id>/performance` renvoie `category_id`, `name`,
+  `start`, `end`, `dates`, `series` (`index_id`, `name`, `values` base 100 au
+  début commun, arrondis à 4 décimales), `benchmark` (`ticker`, `label`,
+  `values`) ou `null`, `horizons`, `perf` (`cagr`, `gap_pts`, `level` par
+  horizon), `benchmark_perf`, `median`, `errors` et `warnings`. Les CAGR, la
+  médiane, les écarts et les intensités sont calculés sur la pleine résolution
+  au dernier jour commun ; le CAC 40 est exclu de la médiane et reste neutre.
+  Un indice en erreur ou un benchmark indisponible n'empêche pas le reste.
 - `GET /api/stock` expose `watch.ref_stats` (`start`, `end`, `n_points`, `a`, `b`, `sigma`,
   `line`, `z`, `ecart_type_pct`, `trend_gap_pct`, `pente_pct`) : `a`/`b`/`sigma` permettent
   au front de retracer exactement la droite persistée quand la fenêtre affichée est la
