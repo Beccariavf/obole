@@ -1,9 +1,10 @@
 // Obole — performance comparée des indices d'une catégorie (#53).
 //
 // Helpers PURS (rebasage base 100, CAGR de période, médiane/écart/intensité,
-// presets -> dates bornées) + mixin Alpine de l'état par catégorie. Toutes les
-// constantes (puces, période par défaut, seuils d'intensité, benchmark) viennent
-// de `config.py` via `/api/meta` (bloc `index_perf` appliqué par app.js).
+// presets -> dates bornées, empilement des étiquettes, lignes d'info-bulle) +
+// mixin Alpine de l'état par catégorie. Toutes les constantes (puces, période
+// par défaut, seuils d'intensité, benchmark) viennent de `config.py` via
+// `/api/meta` (bloc `index_perf` appliqué par app.js).
 import { api } from "./api.js";
 import { C } from "./theme.js";
 
@@ -176,68 +177,150 @@ export function visibleRange(dates, from, to) {
   return [i0, i1];
 }
 
+// Couleur d'un indice selon sa position dans l'ordre de la catégorie (jamais
+// son rang de valeur) : la palette de 10 jetons reboucle au-delà.
+export function seriesColor(position) {
+  const palette = Array.isArray(C.series) ? C.series : [];
+  if (!palette.length) return C.accent;
+  const n = palette.length;
+  const slot = ((Math.trunc(Number(position) || 0) % n) + n) % n;
+  return palette[slot];
+}
+
+// Valeur base 100 en entier, format français (« 1 235 »).
+export function formatBase100(value) {
+  if (!isFiniteNumber(value)) return "—";
+  return Number(value).toLocaleString("fr-FR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
+}
+
+const FR_MONTHS = [
+  "janvier", "février", "mars", "avril", "mai", "juin",
+  "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+];
+
+// Pas médian (en jours) des dates fournies : décide mois-année ou jour complet.
+function medianStepDays(dates) {
+  if (!Array.isArray(dates) || dates.length < 2) return null;
+  const gaps = [];
+  for (let i = 1; i < dates.length; i++) {
+    const a = parseIso(dates[i - 1]);
+    const b = parseIso(dates[i]);
+    if (a != null && b != null && b > a) gaps.push((b - a) / 86400000);
+  }
+  if (!gaps.length) return null;
+  gaps.sort((a, b) => a - b);
+  const mid = Math.floor(gaps.length / 2);
+  return gaps.length % 2 === 1 ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) / 2;
+}
+
+// Date française de l'info-bulle : « juin 2025 » pour un pas mensuel,
+// « 19 juin 2025 » pour un pas quotidien.
+export function tooltipDateLabel(dates, index) {
+  const iso = Array.isArray(dates) ? dates[index] : "";
+  const ms = parseIso(iso);
+  if (ms == null) return String(iso || "");
+  const d = new Date(ms);
+  const month = FR_MONTHS[d.getUTCMonth()];
+  const year = d.getUTCFullYear();
+  const step = medianStepDays(dates);
+  if (step != null && step >= 25) return `${month} ${year}`;
+  return `${d.getUTCDate()} ${month} ${year}`;
+}
+
+// Lignes de l'info-bulle à la date `index` : valeurs base 100 finies, CAC 40
+// inclus, triées de la plus haute à la plus basse (jamais l'ordre des traces).
+export function tooltipRows(dates, series, bench, index) {
+  const rows = [];
+  const list = Array.isArray(series) ? series : [];
+  list.forEach((s, pos) => {
+    const raw = s?.values?.[index];
+    if (!isFiniteNumber(raw)) return;
+    const value = Number(raw);
+    rows.push({
+      key: s.index_id ?? s.key ?? `series-${pos}`,
+      name: s.name || "",
+      value,
+      text: formatBase100(value),
+      color: s.color || seriesColor(pos),
+    });
+  });
+  if (bench) {
+    const raw = bench.values?.[index];
+    if (isFiniteNumber(raw)) {
+      const value = Number(raw);
+      rows.push({
+        key: BENCHMARK_KEY,
+        name: bench.label || bench.name || INDEX_PERF.benchmark?.label || "Benchmark",
+        value,
+        text: formatBase100(value),
+        color: C.ma2,
+      });
+    }
+  }
+  rows.sort((a, b) => b.value - a.value);
+  return { date: tooltipDateLabel(dates, index), rows };
+}
+
+// Empile des étiquettes verticalement dans [top, bottom] : ordre des valeurs
+// conservé (y croissant = valeur décroissante), poussées vers le bas puis
+// recalées dans la hauteur du tracé, écart minimal `minGap`.
+export function stackLabels(items, options = {}) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return [];
+  const gap = Math.max(0, Number(options.minGap) || 0);
+  const lo = Number.isFinite(Number(options.top)) ? Number(options.top) : -Infinity;
+  const hi = Number.isFinite(Number(options.bottom)) ? Number(options.bottom) : Infinity;
+  const sorted = list
+    .map((item, order) => ({
+      item,
+      order,
+      y: Number.isFinite(Number(item?.y)) ? Number(item.y) : 0,
+    }))
+    .sort((a, b) => a.y - b.y || a.order - b.order);
+  for (const entry of sorted) entry.y = Math.min(Math.max(entry.y, lo), hi);
+  for (let i = 1; i < sorted.length; i++) {
+    sorted[i].y = Math.max(sorted[i].y, sorted[i - 1].y + gap);
+  }
+  if (sorted[sorted.length - 1].y > hi) {
+    sorted[sorted.length - 1].y = hi;
+    for (let i = sorted.length - 2; i >= 0; i--) {
+      sorted[i].y = Math.min(sorted[i].y, sorted[i + 1].y - gap);
+    }
+  }
+  if (sorted[0].y < lo) {
+    const span = hi - lo;
+    const step =
+      sorted.length > 1 && Number.isFinite(span)
+        ? Math.min(gap, Math.max(0, span) / (sorted.length - 1))
+        : 0;
+    const start = Number.isFinite(lo) ? lo : sorted[0].y;
+    for (let i = 0; i < sorted.length; i++) sorted[i].y = start + i * step;
+  }
+  return sorted.map((entry) => ({ ...entry.item, y: entry.y }));
+}
+
 function nextFrame(fn) {
   if (typeof requestAnimationFrame === "function") requestAnimationFrame(fn);
   else setTimeout(fn, 16);
 }
 
-// Trie les lignes de l'info-bulle `x unified` par valeur décroissante : Plotly
-// 2.35 les rend dans l'ordre des traces, pas dans l'ordre de leur valeur.
-function sortHoverRows(node) {
-  const groups = node.querySelector(".hoverlayer .groups");
-  if (!groups) return false;
-  const rows = Array.from(groups.children).filter((el) => el.classList.contains("traces"));
-  if (rows.length < 2) return true;
-  const parsed = rows.map((row) => {
-    const text = row.querySelector(".legendtext")?.getAttribute("data-unformatted") || "";
-    const cut = text.lastIndexOf(" : ");
-    const raw = cut >= 0 ? text.slice(cut + 3) : "";
-    const value = Number(raw.replace(/\s/g, "").replace(",", "."));
-    return { row, value: Number.isFinite(value) ? value : -Infinity };
-  });
-  const sorted = [...parsed].sort((a, b) => b.value - a.value);
-  const match = /translate\(\s*([^,]+),\s*([^)]+)\)/.exec(
-    rows[0].getAttribute("transform") || "",
-  );
-  if (!match) return true;
-  const x = match[1];
-  const y0 = parseFloat(match[2]);
-  let rowH = 0;
-  if (rows.length > 1) {
-    const second = /translate\(\s*[^,]+,\s*([^)]+)\)/.exec(
-      rows[1].getAttribute("transform") || "",
-    );
-    if (second) rowH = parseFloat(second[1]) - y0;
-  }
-  if (!Number.isFinite(rowH) || rowH <= 0) return true;
-  const desired = sorted.map((item) => item.row);
-  if (desired.every((row, index) => row === rows[index])) return true;
-  sorted.forEach((item, index) => {
-    item.row.setAttribute("transform", `translate(${x},${y0 + index * rowH})`);
-    groups.appendChild(item.row);
-  });
-  return true;
-}
-
-// Ligne la plus proche du pointeur parmi les points de l'info-bulle unifiée.
-function nearestTraceKey(node, ev) {
-  const points = ev?.points || [];
-  if (!points.length) return undefined;
-  const keys = node._idxPerfTraceKeys || [];
-  let key = keys[points[0].curveNumber];
-  const pointer = node._idxPerfPointer;
-  const yaxis = node._fullLayout?.yaxis;
-  if (!pointer || !yaxis || typeof yaxis.l2p !== "function") return key;
-  let best = Infinity;
-  for (const point of points) {
-    const pixelY = yaxis._offset + (yaxis._length - yaxis.l2p(point.y));
-    const distance = Math.abs(pixelY - pointer.y);
-    if (distance < best) {
-      best = distance;
-      key = keys[point.curveNumber];
+function nearestDateIndex(xs, ms) {
+  if (!Array.isArray(xs) || !xs.length || ms == null || !Number.isFinite(ms)) return -1;
+  let best = -1;
+  let bestDistance = Infinity;
+  for (let i = 0; i < xs.length; i++) {
+    const day = parseIso(xs[i]);
+    if (day == null) continue;
+    const distance = Math.abs(day - ms);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = i;
     }
   }
-  return key;
+  return best;
 }
 
 export const indexPerfMixin = {
@@ -256,6 +339,8 @@ export const indexPerfMixin = {
         highlight: null,
         pinned: null,
         clipped: false,
+        hover: null,
+        labels: [],
       };
     }
     return this.idxPerf[key];
@@ -286,6 +371,24 @@ export const indexPerfMixin = {
     const st = this.idxPerfState(catId);
     const label = st.data?.benchmark?.label || INDEX_PERF.benchmark?.label || "";
     return label ? `${label} (ETF capitalisant)` : "Benchmark";
+  },
+
+  idxPerfBenchmarkName(catId) {
+    const st = this.idxPerfState(catId);
+    return st.data?.benchmark?.label || INDEX_PERF.benchmark?.label || "Benchmark";
+  },
+
+  idxPerfLabelItems(catId) {
+    return this.idxPerfState(catId).labels || [];
+  },
+
+  // Couleur d'un indice : sa position dans l'ordre de la catégorie, jamais son
+  // rang de valeur ; le CAC 40 est en encre.
+  idxPerfColor(catId, key) {
+    if (key === BENCHMARK_KEY) return C.ma2;
+    const series = this.idxPerfState(catId).data?.series || [];
+    const pos = series.findIndex((s) => s.index_id === key);
+    return seriesColor(pos >= 0 ? pos : 0);
   },
 
   idxPerfDateFr(iso) {
@@ -373,6 +476,8 @@ export const indexPerfMixin = {
       st.data = data;
       st.pinned = null;
       st.highlight = null;
+      st.hover = null;
+      st.labels = [];
       st.period = INDEX_PERF.default_period || "";
       st._periodKey = null;
       st._periodStats = null;
@@ -475,6 +580,8 @@ export const indexPerfMixin = {
     return perfClassWithLevel(row?.gap_pts?.[key], row?.level?.[key]);
   },
 
+  // Mise en avant : uniquement par les étiquettes (survol/focus = aperçu,
+  // clic = fixation). Le survol du graphe ne met jamais une ligne en avant.
   idxPerfHover(catId, key) {
     const st = this.idxPerfState(catId);
     const next = key == null ? st.pinned : key;
@@ -502,9 +609,160 @@ export const indexPerfMixin = {
       st.error = "";
       st.highlight = null;
       st.pinned = null;
+      st.hover = null;
+      st.labels = [];
       st._periodKey = null;
       st._periodStats = null;
       if (st.open) this.loadIndexPerf(key);
+    }
+  },
+
+  _scheduleIndexPerfLabels(catId, node) {
+    const target =
+      node ||
+      (typeof document !== "undefined"
+        ? document.getElementById(`idx-perf-chart-${catId}`)
+        : null);
+    if (!target || target._idxPerfLabelScheduled) return;
+    target._idxPerfLabelScheduled = true;
+    nextFrame(() => {
+      target._idxPerfLabelScheduled = false;
+      this._positionIndexPerfLabels(catId);
+    });
+  },
+
+  // Étiquettes en bout de ligne : positionnées sur la valeur de fin de période
+  // visible, empilées sans chevauchement dans la hauteur du tracé.
+  _positionIndexPerfLabels(catId) {
+    const st = this.idxPerfState(catId);
+    const node =
+      typeof document !== "undefined"
+        ? document.getElementById(`idx-perf-chart-${catId}`)
+        : null;
+    if (!node) return;
+    const viz = node._idxPerfViz;
+    const fl = node._fullLayout;
+    const size = fl && fl._size;
+    if (
+      !viz ||
+      !size ||
+      !(size.h > 0) ||
+      !fl.yaxis ||
+      typeof fl.yaxis.d2p !== "function"
+    ) {
+      if (st.labels?.length) st.labels = [];
+      return;
+    }
+    const raw = [];
+    const pushLabel = (item) => {
+      let j = item.values.length - 1;
+      while (j >= 0 && !isFiniteNumber(item.values[j])) j -= 1;
+      if (j < 0) return;
+      const value = Number(item.values[j]);
+      raw.push({
+        key: item.key,
+        name: item.name,
+        color: item.color,
+        text: formatBase100(value),
+        y: size.t + fl.yaxis.d2p(value),
+      });
+    };
+    for (const s of viz.series) pushLabel(s);
+    if (viz.bench) pushLabel(viz.bench);
+    const stacked = stackLabels(raw, {
+      minGap: 14,
+      top: size.t + 8,
+      bottom: size.t + size.h - 8,
+    });
+    const labels = stacked.map((l) => ({
+      key: l.key,
+      name: l.name,
+      color: l.color,
+      text: l.text,
+      y: Math.round(l.y * 10) / 10,
+    }));
+    const sig = labels.map((l) => `${l.key}|${l.name}|${l.text}|${l.y}`).join(";");
+    if (node._idxPerfLabelSig === sig) return;
+    node._idxPerfLabelSig = sig;
+    st.labels = labels;
+  },
+
+  _showIndexPerfHover(catId, node, index, ev) {
+    const st = this.idxPerfState(catId);
+    const viz = node._idxPerfViz;
+    const fl = node._fullLayout;
+    const size = fl && fl._size;
+    if (!st.open || !viz || !size || !(size.w > 0) || !fl.xaxis || !fl.yaxis) return;
+    if (typeof fl.xaxis.d2p !== "function" || typeof fl.yaxis.d2p !== "function") return;
+    const i = Math.max(0, Math.min(index, viz.xs.length - 1));
+    const xVal = viz.xs[i];
+    if (node._idxPerfHoverIdx !== i) {
+      node._idxPerfHoverIdx = i;
+      if (typeof Plotly !== "undefined" && typeof Plotly.relayout === "function") {
+        try {
+          Plotly.relayout(node, {
+            "shapes[1].x0": xVal,
+            "shapes[1].x1": xVal,
+            "shapes[1].line.width": 1,
+          });
+        } catch {
+          /* graph démonté */
+        }
+      }
+    }
+    const ms = parseIso(xVal);
+    const xPix = size.l + fl.xaxis.d2p(ms);
+    const dots = [];
+    const pushDot = (key, color, values) => {
+      const raw = values?.[i];
+      if (!isFiniteNumber(raw)) return;
+      const yPix = size.t + fl.yaxis.d2p(Number(raw));
+      dots.push({
+        key,
+        style: `left:${xPix.toFixed(1)}px;top:${yPix.toFixed(1)}px;background:${color}`,
+      });
+    };
+    for (const s of viz.series) pushDot(s.key, s.color, s.values);
+    if (viz.bench) pushDot(viz.bench.key, viz.bench.color, viz.bench.values);
+    const tip = tooltipRows(viz.xs, viz.series, viz.bench, i);
+    let pointer = null;
+    if (ev?.event && typeof ev.event.clientX === "number") {
+      const rect = node.getBoundingClientRect();
+      pointer = {
+        x: ev.event.clientX - rect.left,
+        y: ev.event.clientY - rect.top,
+      };
+      node._idxPerfPointer = pointer;
+    }
+    if (!pointer) pointer = node._idxPerfPointer || { x: xPix, y: size.t + size.h / 2 };
+    const side = pointer.x > size.l + size.w / 2 ? "left" : "right";
+    const height = Number(fl.height) || node.clientHeight || 320;
+    const estHeight = 34 + tip.rows.length * 20;
+    const top = Math.max(
+      4,
+      Math.min(pointer.y - 8, Math.max(4, height - estHeight - 4)),
+    );
+    st.hover = {
+      date: tip.date,
+      rows: tip.rows,
+      dots,
+      side,
+      style: `left:${pointer.x.toFixed(1)}px;top:${top.toFixed(1)}px`,
+    };
+  },
+
+  _hideIndexPerfHover(catId, node) {
+    const st = this.idxPerfState(catId);
+    st.hover = null;
+    if (node && node._idxPerfHoverIdx != null) {
+      node._idxPerfHoverIdx = null;
+      if (typeof Plotly !== "undefined" && typeof Plotly.relayout === "function") {
+        try {
+          Plotly.relayout(node, { "shapes[1].line.width": 0 });
+        } catch {
+          /* graph démonté */
+        }
+      }
     }
   },
 
@@ -523,6 +781,11 @@ export const indexPerfMixin = {
         /* jamais monté */
       }
       node._idxPerfBound = false;
+      node._idxPerfViz = null;
+      node._idxPerfHoverIdx = null;
+      node._idxPerfLabelSig = null;
+      st.labels = [];
+      st.hover = null;
       return;
     }
     if (!node.clientWidth && retry < 20) {
@@ -531,51 +794,65 @@ export const indexPerfMixin = {
     }
     const [i0, i1] = range;
     const xs = data.dates.slice(i0, i1 + 1);
-    const traceKeys = [];
+    const vizSeries = [];
     const traces = [];
-    const addTrace = (key, name, values, isBenchmark) => {
-      const y = rebase100(values, i0).slice(i0, i1 + 1);
+    const addTrace = (key, name, values, color, isBenchmark) => {
+      const rebased = rebase100(values, i0).slice(i0, i1 + 1);
       const active = st.highlight === key;
-      let line;
-      if (isBenchmark) {
-        line = {
-          color: active ? C.accent : C.ma2,
-          width: active ? 2.5 : 1.5,
-          dash: "dash",
-        };
-      } else {
-        line = {
-          color: active ? C.accent : C.text,
-          width: active ? 2.5 : 1.25,
-        };
-      }
+      const dimmed = st.highlight != null && !active;
+      const line = {
+        color,
+        width: active ? 2.8 : 1.6,
+      };
+      if (isBenchmark) line.dash = "dash";
       traces.push({
         x: xs,
-        y,
+        y: rebased,
         mode: "lines",
         name,
         line,
-        opacity: isBenchmark || active ? 1 : 0.55,
+        opacity: dimmed ? 0.12 : 1,
+        hoverinfo: "none",
       });
-      traceKeys.push(key);
+      return rebased;
     };
-    for (const s of data.series) {
-      addTrace(s.index_id, s.name, s.values, false);
-    }
+    data.series.forEach((s, pos) => {
+      const color = seriesColor(pos);
+      const values = addTrace(s.index_id, s.name, s.values, color, false);
+      vizSeries.push({
+        index_id: s.index_id,
+        key: s.index_id,
+        name: s.name,
+        color,
+        values,
+      });
+    });
+    let vizBench = null;
     if (data.benchmark) {
-      addTrace(
+      const benchName = this.idxPerfBenchmarkName(catId);
+      const values = addTrace(
         BENCHMARK_KEY,
-        this.idxPerfBenchmarkLabel(catId),
+        benchName,
         data.benchmark.values,
+        C.ma2,
         true,
       );
+      vizBench = { key: BENCHMARK_KEY, name: benchName, color: C.ma2, values };
     }
-
-    Plotly.react(
+    const plot = node.parentElement;
+    const compact = node.clientWidth > 0 && node.clientWidth < 560;
+    const labelMargin = compact ? 96 : 132;
+    if (plot) plot.style.setProperty("--idx-perf-label-w", `${labelMargin - 6}px`);
+    node._idxPerfCompact = compact;
+    const firstX = xs[0] || "";
+    node._idxPerfViz = { xs, series: vizSeries, bench: vizBench };
+    node._idxPerfHoverIdx = null;
+    st.hover = null;
+    const plotted = Plotly.react(
       node,
       traces,
       {
-        margin: { l: 48, r: 12, t: 10, b: 28 },
+        margin: { l: 48, r: labelMargin, t: 10, b: 28 },
         height: 320,
         paper_bgcolor: "transparent",
         plot_bgcolor: "transparent",
@@ -589,7 +866,6 @@ export const indexPerfMixin = {
           showline: false,
           ticks: "",
           tickfont: { size: 12, color: C.text },
-          hoverformat: "%d/%m/%Y",
         },
         yaxis: {
           color: C.text,
@@ -599,7 +875,6 @@ export const indexPerfMixin = {
           showline: false,
           ticks: "",
           tickfont: { size: 12, color: C.text },
-          hoverformat: ".2f",
         },
         shapes: [
           {
@@ -612,19 +887,29 @@ export const indexPerfMixin = {
             y1: 100,
             line: { color: C.axis, width: 1 },
           },
+          {
+            type: "line",
+            xref: "x",
+            yref: "paper",
+            x0: firstX,
+            x1: firstX,
+            y0: 0,
+            y1: 1,
+            layer: "above",
+            line: { color: C.text, width: 0, dash: "dot" },
+          },
         ],
         showlegend: false,
         hovermode: "x unified",
-        hoverlabel: {
-          bgcolor: C.card,
-          bordercolor: C.axis,
-          namelength: -1,
-          font: { family: C.fontText, size: 12, color: C.text },
-        },
       },
       { displayModeBar: false, responsive: true },
     );
-    node._idxPerfTraceKeys = traceKeys;
+    const finish = () => {
+      if (!node.isConnected) return;
+      this._positionIndexPerfLabels(catId);
+    };
+    if (plotted && typeof plotted.then === "function") plotted.then(finish, () => {});
+    else finish();
     if (!node._idxPerfBound) {
       node.addEventListener("mousemove", (ev) => {
         const rect = node.getBoundingClientRect();
@@ -634,27 +919,39 @@ export const indexPerfMixin = {
         node._idxPerfPointer = null;
       });
       node.on("plotly_hover", (ev) => {
-        const key = nearestTraceKey(node, ev);
-        if (key !== undefined) this.idxPerfHover(catId, key);
-        nextFrame(() => sortHoverRows(node));
+        const pts = (ev && ev.points) || [];
+        if (!pts.length) return;
+        const viz = node._idxPerfViz;
+        if (!viz || !viz.xs.length) return;
+        let idx = Number.isInteger(pts[0].pointIndex) ? pts[0].pointIndex : -1;
+        if (idx < 0 || idx >= viz.xs.length) {
+          const px = pts[0].x;
+          const ms =
+            typeof px === "number" ? px : parseIso(String(px || "").slice(0, 10));
+          idx = nearestDateIndex(viz.xs, ms);
+        }
+        if (idx >= 0) this._showIndexPerfHover(catId, node, idx, ev);
       });
-      node.on("plotly_unhover", () => this.idxPerfHover(catId, null));
-      node.on("plotly_click", (ev) => {
-        const key = nearestTraceKey(node, ev);
-        if (key !== undefined) this.idxPerfLegendClick(catId, key);
+      node.on("plotly_unhover", () => this._hideIndexPerfHover(catId, node));
+      node.on("plotly_relayout", (ev) => {
+        const keys = Object.keys(ev || {});
+        if (keys.length && keys.every((k) => k.startsWith("shapes"))) return;
+        this._scheduleIndexPerfLabels(catId, node);
       });
-      if (typeof MutationObserver !== "undefined" && !node._idxPerfSortObserver) {
-        let scheduled = false;
-        const observer = new MutationObserver(() => {
-          if (scheduled) return;
-          scheduled = true;
-          nextFrame(() => {
-            scheduled = false;
-            sortHoverRows(node);
-          });
+      if (typeof ResizeObserver !== "undefined") {
+        const observer = new ResizeObserver(() => {
+          const compact = node.clientWidth > 0 && node.clientWidth < 560;
+          if (
+            node._idxPerfCompact !== undefined &&
+            compact !== node._idxPerfCompact
+          ) {
+            this.drawIndexPerf(catId);
+          } else {
+            this._scheduleIndexPerfLabels(catId, node);
+          }
         });
-        observer.observe(node, { childList: true, subtree: true });
-        node._idxPerfSortObserver = observer;
+        observer.observe(node);
+        node._idxPerfResizeObserver = observer;
       }
       node._idxPerfBound = true;
     }

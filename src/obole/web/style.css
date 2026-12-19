@@ -35,6 +35,19 @@
   --warn-bg: #FDF1DC;
   --warn-ink: #8A4B0F;
   --warn-border: #F2D3A0;
+  /* Palette catégorielle des indices (#53) : une teinte par indice dans
+     l'ordre de la catégorie (reboucle au-delà de 10). Miroir de
+     `config.COLOR_SERIES` et de `C.series` (parité testée). */
+  --series-1: #2D4BFF;
+  --series-2: #0D7A70;
+  --series-3: #9550B4;
+  --series-4: #C9611E;
+  --series-5: #1B33B8;
+  --series-6: #6B2E86;
+  --series-7: #7A3509;
+  --series-8: #4FB3A9;
+  --series-9: #8FA0FF;
+  --series-10: #E39A5C;
   --on-accent: #FFFFFF;
   --on-accent-soft: rgba(255,255,255,.22);
   --focus: rgba(45,75,255,.35);
@@ -2173,23 +2186,60 @@ input:focus-visible, a:focus-visible {
 .idx-perf-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .idx-perf-date { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-soft); }
 .idx-perf-date .search-input { height: 32px; padding: 0 8px; font-size: 12px; }
-.idx-perf-chart { width: 100%; height: 320px; margin-top: 6px; }
-.idx-perf-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
-.idx-perf-leg {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
-  border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--card);
-  color: var(--text-soft); font-family: inherit; font-size: 12px; cursor: pointer;
+.idx-perf-plot { position: relative; margin-top: 6px; }
+.idx-perf-chart { width: 100%; height: 320px; }
+.idx-perf-labels {
+  position: absolute; top: 0; right: 0; bottom: 0;
+  width: var(--idx-perf-label-w, 126px); pointer-events: none;
 }
-.idx-perf-leg:hover { border-color: var(--accent); color: var(--text); }
-.idx-perf-leg.on { border-color: var(--accent); color: var(--text); background: var(--good-bg); }
-.idx-perf-leg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.idx-perf-sw {
-  width: 16px; height: 2px; border-radius: 2px; flex: none;
-  background: color-mix(in srgb, var(--text-soft) 60%, transparent);
+.idx-perf-label {
+  position: absolute; right: 0; transform: translateY(-50%);
+  display: flex; align-items: center; gap: 4px;
+  max-width: 100%; padding: 1px 2px; border: none; border-radius: 4px;
+  background: none; color: var(--text-soft); font-family: inherit;
+  font-size: 12px; line-height: 16px; cursor: pointer; pointer-events: auto;
 }
-.idx-perf-sw.bench { height: 0; background: none; border-top: 1.5px dashed var(--text); }
-.idx-perf-leg.on .idx-perf-sw { background: var(--accent); }
-.idx-perf-leg.on .idx-perf-sw.bench { background: none; border-top-color: var(--accent); }
+.idx-perf-label:hover, .idx-perf-label.on { color: var(--text); }
+.idx-perf-label.on .idx-perf-label-name { font-weight: 600; }
+.idx-perf-label:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.idx-perf-label-name {
+  min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.idx-perf-label-val {
+  flex: none; color: var(--text); font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.idx-perf-swatch {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none;
+  margin-right: 6px; vertical-align: middle;
+}
+.idx-perf-label .idx-perf-swatch { margin-right: 0; }
+.idx-perf-hover { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.idx-perf-hover-dot {
+  position: absolute; width: 8px; height: 8px; border-radius: 50%;
+  border: 1.5px solid var(--card); transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 0.5px var(--border-strong);
+}
+.idx-perf-tooltip {
+  position: absolute; z-index: 3; pointer-events: none;
+  min-width: 170px; max-width: 300px; padding: 8px 10px;
+  background: var(--card); border: 1px solid var(--border-strong);
+  border-radius: var(--r-ctl); box-shadow: var(--shadow);
+  transform: translateX(12px);
+}
+.idx-perf-tooltip.left { transform: translateX(calc(-100% - 12px)); }
+.idx-perf-tt-date { font-weight: 700; font-size: 12px; color: var(--text); margin-bottom: 4px; }
+.idx-perf-tt-row { display: flex; align-items: center; gap: 6px; height: 20px; font-size: 12px; }
+.idx-perf-tt-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.idx-perf-tt-name {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: var(--text-soft);
+}
+.idx-perf-tt-val {
+  flex: none; margin-left: auto; color: var(--text); font-weight: 600;
+  font-variant-numeric: tabular-nums; text-align: right;
+}
 .idx-perf-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .idx-perf-table thead th {
   height: 32px; padding: 0 10px; background: var(--bg-sunk); color: var(--text-soft);

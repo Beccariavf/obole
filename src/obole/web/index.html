@@ -1848,34 +1848,51 @@
                     <template x-for="(e, ei) in idxPerfErrors(cat.id)" :key="ei">
                       <p class="idx-hint idx-perf-warn" x-text="e"></p>
                     </template>
-                    <div class="idx-perf-chart" :id="'idx-perf-chart-' + cat.id"></div>
-                    <div class="idx-perf-legend" aria-label="Lignes du graphe de performance">
-                      <template x-for="s in idxPerfState(cat.id).data.series" :key="s.index_id">
-                        <button type="button" class="idx-perf-leg"
-                                :class="{ on: idxPerfState(cat.id).highlight === s.index_id }"
-                                :aria-pressed="idxPerfState(cat.id).pinned === s.index_id ? 'true' : 'false'"
-                                @mouseenter="idxPerfHover(cat.id, s.index_id)"
-                                @mouseleave="idxPerfHover(cat.id, null)"
-                                @focus="idxPerfHover(cat.id, s.index_id)"
-                                @blur="idxPerfHover(cat.id, null)"
-                                @click="idxPerfLegendClick(cat.id, s.index_id)">
-                          <span class="idx-perf-sw" aria-hidden="true"></span>
-                          <span x-text="s.name"></span>
-                        </button>
-                      </template>
-                      <template x-if="idxPerfState(cat.id).data.benchmark">
-                        <button type="button" class="idx-perf-leg idx-perf-leg-bench"
-                                :class="{ on: idxPerfState(cat.id).highlight === idxPerfBenchmarkKey() }"
-                                :aria-pressed="idxPerfState(cat.id).pinned === idxPerfBenchmarkKey() ? 'true' : 'false'"
-                                @mouseenter="idxPerfHover(cat.id, idxPerfBenchmarkKey())"
-                                @mouseleave="idxPerfHover(cat.id, null)"
-                                @focus="idxPerfHover(cat.id, idxPerfBenchmarkKey())"
-                                @blur="idxPerfHover(cat.id, null)"
-                                @click="idxPerfLegendClick(cat.id, idxPerfBenchmarkKey())">
-                          <span class="idx-perf-sw bench" aria-hidden="true"></span>
-                          <span x-text="idxPerfBenchmarkLabel(cat.id)"></span>
-                        </button>
-                      </template>
+                    <div class="idx-perf-plot">
+                      <div class="idx-perf-chart" :id="'idx-perf-chart-' + cat.id"></div>
+                      <div class="idx-perf-labels" role="group"
+                           aria-label="Étiquettes du graphe de performance">
+                        <template x-for="l in idxPerfLabelItems(cat.id)" :key="l.key">
+                          <button type="button" class="idx-perf-label"
+                                  :class="{ on: idxPerfState(cat.id).highlight === l.key }"
+                                  :style="'top:' + l.y + 'px'"
+                                  :title="l.name"
+                                  :aria-pressed="idxPerfState(cat.id).pinned === l.key ? 'true' : 'false'"
+                                  @mouseenter="idxPerfHover(cat.id, l.key)"
+                                  @mouseleave="idxPerfHover(cat.id, null)"
+                                  @focus="idxPerfHover(cat.id, l.key)"
+                                  @blur="idxPerfHover(cat.id, null)"
+                                  @click="idxPerfLegendClick(cat.id, l.key)">
+                            <span class="idx-perf-swatch" :style="'background:' + l.color"
+                                  aria-hidden="true"></span>
+                            <span class="idx-perf-label-name" x-text="l.name"></span>
+                            <span class="idx-perf-label-val" x-text="l.text"></span>
+                          </button>
+                        </template>
+                      </div>
+                      <div class="idx-perf-hover" x-show="idxPerfState(cat.id).hover" aria-hidden="true">
+                        <template x-for="d in (idxPerfState(cat.id).hover ? idxPerfState(cat.id).hover.dots : [])" :key="d.key">
+                          <span class="idx-perf-hover-dot" :style="d.style"></span>
+                        </template>
+                      </div>
+                      <div class="idx-perf-tooltip" x-show="idxPerfState(cat.id).hover"
+                           :class="{ left: idxPerfState(cat.id).hover && idxPerfState(cat.id).hover.side === 'left' }"
+                           :style="idxPerfState(cat.id).hover ? idxPerfState(cat.id).hover.style : ''">
+                        <template x-if="idxPerfState(cat.id).hover">
+                          <div>
+                            <div class="idx-perf-tt-date" x-text="idxPerfState(cat.id).hover.date"></div>
+                            <template x-for="row in idxPerfState(cat.id).hover.rows" :key="row.key">
+                              <div class="idx-perf-tt-row">
+                                <span class="idx-perf-tt-dot" :style="'background:' + row.color"
+                                      aria-hidden="true"></span>
+                                <span class="idx-perf-tt-name" :title="row.name"
+                                      x-text="row.name"></span>
+                                <span class="idx-perf-tt-val" x-text="row.text"></span>
+                              </div>
+                            </template>
+                          </div>
+                        </template>
+                      </div>
                     </div>
                     <table class="cell-table idx-perf-table">
                       <thead>
@@ -1890,7 +1907,12 @@
                       <tbody>
                         <template x-for="row in idxPerfState(cat.id).data.perf" :key="row.index_id">
                           <tr>
-                            <td x-text="row.name"></td>
+                            <td>
+                              <span class="idx-perf-swatch"
+                                    :style="'background:' + idxPerfColor(cat.id, row.index_id)"
+                                    aria-hidden="true"></span>
+                              <span x-text="row.name"></span>
+                            </td>
                             <template x-for="h in idxPerfState(cat.id).data.horizons" :key="h.key">
                               <td class="idx-perf-num"
                                   :class="idxPerfHorizonClass(row, h.key)"
@@ -1903,7 +1925,12 @@
                         </template>
                         <template x-if="idxPerfState(cat.id).data.benchmark">
                           <tr class="idx-perf-bench-row">
-                            <td x-text="idxPerfBenchmarkLabel(cat.id)"></td>
+                            <td>
+                              <span class="idx-perf-swatch"
+                                    :style="'background:' + idxPerfColor(cat.id, idxPerfBenchmarkKey())"
+                                    aria-hidden="true"></span>
+                              <span x-text="idxPerfBenchmarkLabel(cat.id)"></span>
+                            </td>
                             <template x-for="h in idxPerfState(cat.id).data.horizons" :key="h.key">
                               <td class="idx-perf-num"
                                   x-text="idxPerfPct(idxPerfState(cat.id).data.benchmark_perf?.[h.key])"></td>

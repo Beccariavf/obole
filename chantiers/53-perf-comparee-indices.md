@@ -81,6 +81,10 @@ annualisée 1A / 3A / 5A + Période coloré par écart à la médiane de la cat�
 
 - **J1** — Engine + service + route + `/api/meta` + tests pytest.
 - **J2** — Front (bloc repliable, graphe, tableau) + Vitest + docs.
+- **J3** — Maquette C : palette catégorielle `--series-1…10`, étiquettes en bout
+  de ligne empilées, mise en avant par étiquettes seulement, trait/points et
+  info-bulle HTML au survol du graphe, pastilles du tableau ; Vitest + preuve
+  navigateur.
 
 ## 8. Note de reprise
 
@@ -88,3 +92,6 @@ Plan délégué à OpenCode (orchestration Claude) le 2026-12-19, branche `feat/
 J1 (config, moteur `engine/index_perf.py`, service, route, `/api/meta`, tests pytest) et J2
 (front `index-perf.js`, bloc repliable, graphe, tableau, Vitest, docs) livrés et fusionnés sur `main`
 après CI verte (backend, frontend, e2e). Aucun outil MCP, aucun `localStorage`, aucune donnée utilisateur touchée.
+J3 (maquette C : couleurs, étiquettes en bout de ligne, info-bulle à points, mise en avant par
+étiquettes seulement, pastilles du tableau) livré sur la branche `feat/perf-indices-maquette-c`
+en PR brouillon, sans changement back-end hors `config.COLOR_SERIES`.

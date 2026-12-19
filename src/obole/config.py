@@ -2028,3 +2028,18 @@ COLOR_MAUVE_SOFT = "#F4E9F8"  # fond mauve clair (Écart-type du Résumé, suite
 COLOR_NEUTRAL = "#5F6074"
 COLOR_TEXT = "#55566E"  # encre des libellés de graphes (miroir C.text / --text-soft)
 COLOR_INK = "#1A1A2E"  # encre principale (miroir --text)
+# Palette catégorielle des indices (#53) : une teinte par indice dans l'ordre de
+# la catégorie (jamais son rang), reboucle au-delà de 10. Miroir de `C.series`
+# et des jetons `--series-1…10` de `style.css` (parité testée).
+COLOR_SERIES = (
+    "#2D4BFF",
+    "#0D7A70",
+    "#9550B4",
+    "#C9611E",
+    "#1B33B8",
+    "#6B2E86",
+    "#7A3509",
+    "#4FB3A9",
+    "#8FA0FF",
+    "#E39A5C",
+)
